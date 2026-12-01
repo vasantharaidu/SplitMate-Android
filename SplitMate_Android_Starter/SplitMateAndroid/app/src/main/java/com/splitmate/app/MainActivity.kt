@@ -31,6 +31,37 @@ data class Expense(
     val createdAt: Long = System.currentTimeMillis()
 )
 data class Group(val id: String = "", val name: String = "", val inviteCode: String = "", val members: List<Friend> = emptyList())
+data class Settlement(
+    val id: String = "", val fromUid: String = "", val fromName: String = "",
+    val toUid: String = "", val toName: String = "", val amount: Double = 0.0,
+    val createdAt: Long = System.currentTimeMillis()
+)
+data class SettlementSuggestion(val from: Friend, val to: Friend, val amount: Double)
+
+private fun suggestSettlements(members: List<Friend>, balances: Map<String, Double>): List<SettlementSuggestion> {
+    val debtors = members.mapNotNull { m ->
+        val value = -(balances[m.uid] ?: 0.0)
+        if (value > 0.01) m to value else null
+    }.toMutableList()
+    val creditors = members.mapNotNull { m ->
+        val value = balances[m.uid] ?: 0.0
+        if (value > 0.01) m to value else null
+    }.toMutableList()
+    val result = mutableListOf<SettlementSuggestion>()
+    var debtorIndex = 0
+    var creditorIndex = 0
+    while (debtorIndex < debtors.size && creditorIndex < creditors.size) {
+        val debtor = debtors[debtorIndex]
+        val creditor = creditors[creditorIndex]
+        val payment = minOf(debtor.second, creditor.second)
+        if (payment > 0.01) result.add(SettlementSuggestion(debtor.first, creditor.first, payment))
+        debtors[debtorIndex] = debtor.first to (debtor.second - payment)
+        creditors[creditorIndex] = creditor.first to (creditor.second - payment)
+        if (debtors[debtorIndex].second < 0.01) debtorIndex++
+        if (creditors[creditorIndex].second < 0.01) creditorIndex++
+    }
+    return result
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -52,6 +83,7 @@ fun SplitMateApp() {
     var groups by remember { mutableStateOf(listOf<Group>()) }
     var selected by remember { mutableStateOf<Group?>(null) }
     var expenses by remember { mutableStateOf(listOf<Expense>()) }
+    var settlements by remember { mutableStateOf(listOf<Settlement>()) }
     var groupName by remember { mutableStateOf("") }
     var joinCode by remember { mutableStateOf("") }
     var expenseTitle by remember { mutableStateOf("") }
@@ -86,6 +118,19 @@ fun SplitMateApp() {
                 d.getString("paidBy") ?: "", d.getString("paidByName") ?: "",
                 (d.get("shares") as? Map<String, Double>) ?: emptyMap(),
                 d.getLong("createdAt") ?: 0L)
+        }
+        val settlementSnap = db.collection("groups").document(group.id)
+            .collection("settlements").orderBy("createdAt").get().await()
+        settlements = settlementSnap.documents.map { d ->
+            Settlement(
+                id = d.id,
+                fromUid = d.getString("fromUid") ?: "",
+                fromName = d.getString("fromName") ?: "",
+                toUid = d.getString("toUid") ?: "",
+                toName = d.getString("toName") ?: "",
+                amount = d.getDouble("amount") ?: 0.0,
+                createdAt = d.getLong("createdAt") ?: 0L
+            )
         }
     }
 
@@ -263,9 +308,66 @@ fun SplitMateApp() {
                 net[e.paidBy] = (net[e.paidBy] ?: 0.0) + e.amount
                 e.shares.forEach { (id, share) -> net[id] = (net[id] ?: 0.0) - share }
             }
+            // A completed payment reduces the debtor's outstanding debt and the creditor's receivable.
+            settlements.forEach { payment ->
+                net[payment.fromUid] = (net[payment.fromUid] ?: 0.0) + payment.amount
+                net[payment.toUid] = (net[payment.toUid] ?: 0.0) - payment.amount
+            }
+            val suggestions = suggestSettlements(g.members, net)
             g.members.forEach { m ->
                 val v = net[m.uid] ?: 0.0
                 Text("${m.name}: ${if (v >= 0) "gets back" else "owes"} ₹${"%.2f".format(abs(v))}")
+            }
+            Text("Settle up", style = MaterialTheme.typography.titleLarge)
+            if (suggestions.isEmpty()) {
+                Text("All balances are settled. No payments are due.", color = Color(0xFF2E7D32))
+            } else {
+                suggestions.forEach { suggestion ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("${suggestion.from.name} pays ${suggestion.to.name}", style = MaterialTheme.typography.titleMedium)
+                            Text("₹${"%.2f".format(suggestion.amount)}", style = MaterialTheme.typography.titleLarge)
+                            Button(enabled = !busy, onClick = {
+                                scope.launch {
+                                    busy = true
+                                    try {
+                                        db.collection("groups").document(g.id).collection("settlements").add(
+                                            mapOf(
+                                                "fromUid" to suggestion.from.uid,
+                                                "fromName" to suggestion.from.name,
+                                                "toUid" to suggestion.to.uid,
+                                                "toName" to suggestion.to.name,
+                                                "amount" to suggestion.amount,
+                                                "recordedBy" to uid,
+                                                "createdAt" to System.currentTimeMillis()
+                                            )
+                                        ).await()
+                                        loadExpenses(g)
+                                        status = "Settlement recorded"
+                                    } catch (e: Exception) {
+                                        status = e.localizedMessage ?: "Could not record settlement"
+                                    }
+                                    busy = false
+                                }
+                            }) { Text("Record payment") }
+                        }
+                    }
+                }
+            }
+            Text("Settlement history • ${settlements.size}", style = MaterialTheme.typography.titleLarge)
+            if (settlements.isEmpty()) {
+                Text("No settlements recorded yet.", style = MaterialTheme.typography.bodySmall)
+            } else {
+                settlements.reversed().forEach { payment ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(10.dp)) {
+                            Text("${payment.fromName} paid ${payment.toName}", style = MaterialTheme.typography.titleMedium)
+                            Text("₹${"%.2f".format(payment.amount)}")
+                            Text(SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(payment.createdAt)),
+                                style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { csvExport() }) { Text("Export / share CSV") }
