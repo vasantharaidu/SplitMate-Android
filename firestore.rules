@@ -1,0 +1,77 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isGroupMember(groupId) {
+      return signedIn() &&
+        request.auth.uid in
+        get(/databases/$(database)/documents/groups/$(groupId)).data.memberIds;
+    }
+
+    match /groups/{groupId} {
+      allow create: if signedIn()
+        && request.resource.data.memberIds is list
+        && request.resource.data.memberIds.size() == 1
+        && request.auth.uid in request.resource.data.memberIds
+        && request.resource.data.name is string
+        && request.resource.data.inviteCode is string
+        && request.resource.data.memberNames is map;
+
+      allow read: if isGroupMember(groupId);
+
+      // A signed-in non-member may add only their own UID and display name.
+      // All other group fields remain immutable through this client operation.
+      allow update: if signedIn()
+        && !(request.auth.uid in resource.data.memberIds)
+        && request.auth.uid in request.resource.data.memberIds
+        && request.resource.data.memberIds.size() == resource.data.memberIds.size() + 1
+        && request.resource.data.memberNames is map
+        && request.resource.data.memberNames[request.auth.uid] is string
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['memberIds', 'memberNames']);
+
+      allow delete: if false;
+
+      match /expenses/{expenseId} {
+        allow read: if isGroupMember(groupId);
+
+        allow create: if isGroupMember(groupId)
+          && request.resource.data.title is string
+          && request.resource.data.amount is number
+          && request.resource.data.amount > 0
+          && request.resource.data.paidBy is string
+          && request.resource.data.paidBy in
+             get(/databases/$(database)/documents/groups/$(groupId)).data.memberIds
+          && request.resource.data.shares is map
+          && request.resource.data.shares.keys().hasOnly(
+             get(/databases/$(database)/documents/groups/$(groupId)).data.memberIds
+          );
+
+        allow update, delete: if false;
+      }
+
+      match /settlements/{settlementId} {
+        allow read: if isGroupMember(groupId);
+        allow create, update, delete: if false;
+      }
+    }
+
+    // Invite codes are separate lookup documents. A signed-in user can
+    // read a code to resolve its group, but only group members can create one.
+    match /invites/{inviteCode} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.inviteCode == inviteCode
+        && request.resource.data.groupId is string
+        && request.resource.data.groupName is string
+        && isGroupMember(request.resource.data.groupId)
+        && get(/databases/$(database)/documents/groups/$(request.resource.data.groupId)).data.inviteCode == inviteCode;
+      allow update, delete: if false;
+    }
+  }
+}

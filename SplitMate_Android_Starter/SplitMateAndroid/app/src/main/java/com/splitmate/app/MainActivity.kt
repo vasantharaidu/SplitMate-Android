@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.google.firebase.FirebaseApp
@@ -70,6 +71,13 @@ fun SplitMateApp() {
             Group(d.id, d.getString("name") ?: "Group", d.getString("inviteCode") ?: "",
                 memberIds.map { Friend(it, names[it] ?: "Friend") })
         }
+        // Create private lookup records for older groups that predate invite records.
+        groups.filter { it.inviteCode.isNotBlank() }.forEach { group ->
+            val inviteRef = db.collection("invites").document(group.inviteCode)
+            if (!inviteRef.get().await().exists()) {
+                inviteRef.set(mapOf("groupId" to group.id, "groupName" to group.name, "inviteCode" to group.inviteCode)).await()
+            }
+        }
     }
     suspend fun loadExpenses(group: Group) {
         val snap = db.collection("groups").document(group.id).collection("expenses").orderBy("createdAt").get().await()
@@ -112,15 +120,23 @@ fun SplitMateApp() {
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column(Modifier.weight(1f)) {
-                Text("பங்கு", style = MaterialTheme.typography.headlineLarge)
-                Text("Friends • Shared expenses • Cloud sync", style = MaterialTheme.typography.bodyMedium)
+                Text("Pangu", style = MaterialTheme.typography.headlineLarge)
+                Text("Split expenses with friends", style = MaterialTheme.typography.bodyMedium)
             }
-            TextButton(onClick = {
-                selected = null
-                expenses = emptyList()
-                status = "Home"
-            }) { Text("⌂ Home") }
-            TextButton(onClick = { showExitDialog = true }) { Text("↪ Exit") }
+            Button(
+                onClick = {
+                    selected = null
+                    expenses = emptyList()
+                    status = "Home"
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32), contentColor = Color.White),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+            ) { Text("⌂ Home") }
+            Button(
+                onClick = { showExitDialog = true },
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC62828), contentColor = Color.White),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+            ) { Text("↪ Exit") }
         }
         Text(status, style = MaterialTheme.typography.labelSmall)
         if (selected == null) {
@@ -134,7 +150,11 @@ fun SplitMateApp() {
                         val data = mapOf("name" to groupName.trim(), "inviteCode" to code,
                             "memberIds" to listOf(uid), "memberNames" to mapOf(uid to displayName.trim()),
                             "createdAt" to System.currentTimeMillis())
-                        val ref = db.collection("groups").add(data).await()
+                        val ref = db.collection("groups").document()
+                        ref.set(data).await()
+                        db.collection("invites").document(code).set(
+                            mapOf("groupId" to ref.id, "groupName" to groupName.trim(), "inviteCode" to code)
+                        ).await()
                         val g = Group(ref.id, groupName.trim(), code, listOf(Friend(uid, displayName.trim())))
                         groups = groups + g; groupName = ""; selected = g
                         status = "Group created"
@@ -147,14 +167,31 @@ fun SplitMateApp() {
                 scope.launch {
                     busy = true
                     try {
-                        val q = db.collection("groups").whereEqualTo("inviteCode", joinCode).get().await()
-                        val doc = q.documents.firstOrNull() ?: error("Invite code not found")
-                        val ids = (doc.get("memberIds") as? List<String> ?: emptyList()).toMutableList()
-                        val names = (doc.get("memberNames") as? Map<String, String> ?: emptyMap()).toMutableMap()
-                        if (uid !in ids) ids.add(uid)
-                        names[uid] = displayName.trim()
-                        doc.reference.update(mapOf("memberIds" to ids, "memberNames" to names)).await()
-                        loadGroups(uid); joinCode = ""; status = "Joined group"
+                        val code = joinCode.trim()
+                        val invite = db.collection("invites").document(code).get().await()
+                        if (!invite.exists() || invite.getString("inviteCode") != code) error("Invite code not found")
+                        val groupId = invite.getString("groupId") ?: error("Invalid invite")
+                        val groupRef = db.collection("groups").document(groupId)
+                        val existing = groups.firstOrNull { it.id == groupId }
+                        if (existing != null) {
+                            selected = existing
+                            loadExpenses(existing)
+                            joinCode = ""
+                            status = "You are already a member of this group"
+                        } else {
+                            groupRef.update(
+                                mapOf(
+                                    "memberIds" to com.google.firebase.firestore.FieldValue.arrayUnion(uid),
+                                    "memberNames.$uid" to displayName.trim()
+                                )
+                            ).await()
+                            loadGroups(uid)
+                            val joined = groups.firstOrNull { it.id == groupId } ?: error("Group joined, but could not refresh its details")
+                            selected = joined
+                            loadExpenses(joined)
+                            joinCode = ""
+                            status = "Joined group"
+                        }
                     } catch (e: Exception) { status = e.localizedMessage ?: "Could not join group" }
                     busy = false
                 }
@@ -259,7 +296,7 @@ fun SplitMateApp() {
         if (showExitDialog) {
             AlertDialog(
                 onDismissRequest = { showExitDialog = false },
-                title = { Text("பங்கு-வை மூடவா?") },
+                title = { Text("Exit Pangu?") },
                 text = { Text("Are you sure you want to close the application?") },
                 confirmButton = {
                     TextButton(onClick = {
