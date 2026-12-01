@@ -1,5 +1,6 @@
 package com.splitmate.app
 
+import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -59,6 +60,7 @@ fun SplitMateApp() {
     var customShares by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("Connecting to cloud…") }
     var busy by remember { mutableStateOf(false) }
+    var showExitDialog by remember { mutableStateOf(false) }
 
     suspend fun loadGroups(userId: String) {
         val snap = db.collection("groups").whereArrayContains("memberIds", userId).get().await()
@@ -108,8 +110,18 @@ fun SplitMateApp() {
     }
 
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("SplitMate", style = MaterialTheme.typography.headlineLarge)
-        Text("Friends • Shared expenses • Cloud sync", style = MaterialTheme.typography.bodyMedium)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Column(Modifier.weight(1f)) {
+                Text("SplitMate", style = MaterialTheme.typography.headlineLarge)
+                Text("Friends • Shared expenses • Cloud sync", style = MaterialTheme.typography.bodyMedium)
+            }
+            TextButton(onClick = {
+                selected = null
+                expenses = emptyList()
+                status = "Home"
+            }) { Text("⌂ Home") }
+            TextButton(onClick = { showExitDialog = true }) { Text("↪ Exit") }
+        }
         Text(status, style = MaterialTheme.typography.labelSmall)
         if (selected == null) {
             OutlinedTextField(value = displayName, onValueChange = { displayName = it }, label = { Text("Your display name") }, modifier = Modifier.fillMaxWidth())
@@ -243,6 +255,22 @@ fun SplitMateApp() {
                     }
                 }
             }
+        }
+        if (showExitDialog) {
+            AlertDialog(
+                onDismissRequest = { showExitDialog = false },
+                title = { Text("Exit SplitMate?") },
+                text = { Text("Are you sure you want to close the application?") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        showExitDialog = false
+                        (context as? Activity)?.finishAffinity()
+                    }) { Text("Exit") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showExitDialog = false }) { Text("Cancel") }
+                }
+            )
         }
     }
 }
