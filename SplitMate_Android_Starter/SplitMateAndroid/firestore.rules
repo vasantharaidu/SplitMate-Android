@@ -1,0 +1,20 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isMember(groupId) {
+      return signedIn() &&
+        request.auth.uid in get(/databases/$(database)/documents/groups/$(groupId)).data.memberIds;
+    }
+    match /groups/{groupId} {
+      allow read: if signedIn() && request.auth.uid in resource.data.memberIds;
+      // Starter rules: group creation and membership updates are open to signed-in users.
+      // Tighten membership/invite-code operations with Cloud Functions before public launch.
+      allow create: if signedIn() && request.auth.uid in request.resource.data.memberIds;
+      allow update: if signedIn();
+      match /expenses/{expenseId} {
+        allow read, create, update, delete: if isMember(groupId);
+      }
+    }
+  }
+}
