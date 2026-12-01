@@ -112,7 +112,7 @@ fun SplitMateApp() {
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column(Modifier.weight(1f)) {
-                Text("SplitMate", style = MaterialTheme.typography.headlineLarge)
+                Text("பங்கு", style = MaterialTheme.typography.headlineLarge)
                 Text("Friends • Shared expenses • Cloud sync", style = MaterialTheme.typography.bodyMedium)
             }
             TextButton(onClick = {
@@ -259,7 +259,7 @@ fun SplitMateApp() {
         if (showExitDialog) {
             AlertDialog(
                 onDismissRequest = { showExitDialog = false },
-                title = { Text("Exit SplitMate?") },
+                title = { Text("பங்கு-வை மூடவா?") },
                 text = { Text("Are you sure you want to close the application?") },
                 confirmButton = {
                     TextButton(onClick = {
