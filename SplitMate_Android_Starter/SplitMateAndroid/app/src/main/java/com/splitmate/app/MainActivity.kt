@@ -110,14 +110,16 @@ fun SplitMateApp(pendingInviteCode: MutableStateFlow<String?>) {
     var showExitDialog by remember { mutableStateOf(false) }
     var menuExpanded by remember { mutableStateOf(false) }
 
-    suspend fun loadGroups(userId: String) {
+    suspend fun loadGroups(userId: String): List<Group> {
         val snap = db.collection("groups").whereArrayContains("memberIds", userId).get().await()
-        groups = snap.documents.map { d ->
+        val loadedGroups = snap.documents.map { d ->
             val memberIds = d.get("memberIds") as? List<String> ?: emptyList()
             val names = d.get("memberNames") as? Map<String, String> ?: emptyMap()
             Group(d.id, d.getString("name") ?: "Group", d.getString("inviteCode") ?: "",
                 memberIds.map { Friend(it, names[it] ?: "Friend") })
         }
+        groups = loadedGroups
+        return loadedGroups
     }
     suspend fun loadExpenses(group: Group) {
         val snap = db.collection("groups").document(group.id).collection("expenses").orderBy("createdAt").get().await()
@@ -156,9 +158,9 @@ fun SplitMateApp(pendingInviteCode: MutableStateFlow<String?>) {
         try {
             if (auth.currentUser == null) auth.signInAnonymously().await()
             uid = auth.currentUser!!.uid
-            loadGroups(uid)
+            val loadedGroups = loadGroups(uid)
             val lastGroupId = preferences.getString("last_group_id", null)
-            val lastGroup = groups.firstOrNull { it.id == lastGroupId }
+            val lastGroup = loadedGroups.firstOrNull { it.id == lastGroupId }
             if (lastGroup != null) {
                 selected = lastGroup
                 status = "Restoring ${lastGroup.name}…"
@@ -166,7 +168,7 @@ fun SplitMateApp(pendingInviteCode: MutableStateFlow<String?>) {
                 status = "Cloud connected • ${lastGroup.name} restored"
             } else {
                 if (!lastGroupId.isNullOrBlank()) preferences.edit().remove("last_group_id").apply()
-                status = "Cloud connected • ${groups.size} group(s) loaded"
+                status = "Cloud connected • ${loadedGroups.size} group(s) loaded"
             }
         } catch (e: Exception) {
             status = "Couldn’t load your cloud data. Your data has not been deleted. Check your connection and retry. ${e.localizedMessage ?: ""}"
@@ -278,8 +280,8 @@ fun SplitMateApp(pendingInviteCode: MutableStateFlow<String?>) {
                                     "memberNames.$uid" to displayName.trim()
                                 )
                             ).await()
-                            loadGroups(uid)
-                            val joined = groups.firstOrNull { it.id == groupId } ?: error("Group joined, but could not refresh its details")
+                            val refreshedGroups = loadGroups(uid)
+                            val joined = refreshedGroups.firstOrNull { it.id == groupId } ?: error("Group joined, but could not refresh its details")
                             selected = joined
                             loadExpenses(joined)
                             joinCode = ""
