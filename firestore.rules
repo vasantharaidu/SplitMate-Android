@@ -57,7 +57,25 @@ service cloud.firestore {
 
       match /settlements/{settlementId} {
         allow read: if isGroupMember(groupId);
-        allow create, update, delete: if false;
+
+        // Only a current group member can record a real payment between
+        // two different members. Settlement entries are immutable.
+        allow create: if isGroupMember(groupId)
+          && request.resource.data.fromUid is string
+          && request.resource.data.toUid is string
+          && request.resource.data.fromUid != request.resource.data.toUid
+          && request.resource.data.fromUid in
+             get(/databases/$(database)/documents/groups/$(groupId)).data.memberIds
+          && request.resource.data.toUid in
+             get(/databases/$(database)/documents/groups/$(groupId)).data.memberIds
+          && request.resource.data.fromName is string
+          && request.resource.data.toName is string
+          && request.resource.data.amount is number
+          && request.resource.data.amount > 0
+          && request.resource.data.recordedBy == request.auth.uid
+          && request.resource.data.createdAt is int;
+
+        allow update, delete: if false;
       }
     }
 
