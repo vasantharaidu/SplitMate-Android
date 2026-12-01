@@ -90,7 +90,8 @@ fun SplitMateApp() {
     var amount by remember { mutableStateOf("") }
     var payer by remember { mutableStateOf("") }
     var splitMode by remember { mutableStateOf("Equal") }
-    var customShares by remember { mutableStateOf("") }
+    var customShareMode by remember { mutableStateOf("Amount") }
+    var customShareInputs by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var status by remember { mutableStateOf("Connecting to cloud…") }
     var busy by remember { mutableStateOf(false) }
     var showExitDialog by remember { mutableStateOf(false) }
@@ -275,29 +276,75 @@ fun SplitMateApp() {
                 FilterChip(selected = splitMode == "Equal", onClick = { splitMode = "Equal" }, label = { Text("Equal split") })
                 FilterChip(selected = splitMode == "Custom", onClick = { splitMode = "Custom" }, label = { Text("Custom split") })
             }
+            val totalAmount = amount.toDoubleOrNull() ?: 0.0
+            val customEnteredTotal = g.members.sumOf { member -> customShareInputs[member.uid]?.toDoubleOrNull() ?: 0.0 }
+            val customExpectedTotal = if (customShareMode == "Percentage") 100.0 else totalAmount
+            val customSplitValid = splitMode != "Custom" || (
+                g.members.isNotEmpty() &&
+                g.members.all { member ->
+                    val value = customShareInputs[member.uid]?.toDoubleOrNull()
+                    value != null && value >= 0.0 && (customShareMode != "Percentage" || value <= 100.0)
+                } && abs(customEnteredTotal - customExpectedTotal) < 0.01
+            )
             if (splitMode == "Custom") {
-                OutlinedTextField(value = customShares, onValueChange = { customShares = it }, label = { Text("Custom shares: amount per member, comma-separated in member order") }, modifier = Modifier.fillMaxWidth())
-                Text("Example for 3 members: 100,150,50", style = MaterialTheme.typography.labelSmall)
+                Text("Custom split by member", style = MaterialTheme.typography.titleMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = customShareMode == "Amount", onClick = { customShareMode = "Amount" }, label = { Text("Share amount ₹") })
+                    FilterChip(selected = customShareMode == "Percentage", onClick = { customShareMode = "Percentage" }, label = { Text("Share %") })
+                }
+                g.members.forEach { member ->
+                    val entered = customShareInputs[member.uid].orEmpty()
+                    val enteredValue = entered.toDoubleOrNull() ?: 0.0
+                    val shareAmount = if (customShareMode == "Percentage") totalAmount * enteredValue / 100.0 else enteredValue
+                    val sharePercent = if (totalAmount > 0.0) shareAmount / totalAmount * 100.0 else 0.0
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(member.name, style = MaterialTheme.typography.titleMedium)
+                            OutlinedTextField(
+                                value = entered,
+                                onValueChange = { value ->
+                                    if (value.isEmpty() || value.matches(Regex("^[0-9]*(\\.[0-9]{0,2})?$"))) {
+                                        customShareInputs = customShareInputs + (member.uid to value)
+                                    }
+                                },
+                                label = { Text(if (customShareMode == "Percentage") "Share percentage (%)" else "Share amount (₹)") },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true
+                            )
+                            Text("Share value: ₹${"%.2f".format(shareAmount)}  •  ${"%.2f".format(sharePercent)}%", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+                Text("Entered total: ${"%.2f".format(customEnteredTotal)} ${if (customShareMode == "Percentage") "%" else "₹"} / ${"%.2f".format(customExpectedTotal)} ${if (customShareMode == "Percentage") "%" else "₹"}", style = MaterialTheme.typography.labelMedium)
+                Text(
+                    if (customSplitValid) "Custom split total matches." else "Shares must add up to ${"%.2f".format(customExpectedTotal)} ${if (customShareMode == "Percentage") "%" else "₹"}.",
+                    color = if (customSplitValid) Color(0xFF2E7D32) else MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall
+                )
             }
-            Button(enabled = !busy && expenseTitle.isNotBlank() && (amount.toDoubleOrNull() ?: 0.0) > 0 && g.members.isNotEmpty(), onClick = {
+            Button(enabled = !busy && expenseTitle.isNotBlank() && totalAmount > 0 && g.members.isNotEmpty() && customSplitValid, onClick = {
                 scope.launch {
                     busy = true
                     try {
-                        val total = amount.toDouble()
+                        val total = totalAmount
                         val shares = if (splitMode == "Equal") {
                             val each = total / g.members.size
                             g.members.mapIndexed { i, m -> m.uid to if (i == g.members.lastIndex) total - each * i else each }.toMap()
                         } else {
-                            val values = customShares.split(",").map { it.trim().toDouble() }
-                            require(values.size == g.members.size) { "Enter one share for each member in displayed order" }
-                            require(abs(values.sum() - total) < 0.01) { "Custom shares must add up to the total" }
-                            g.members.mapIndexed { i, m -> m.uid to values[i] }.toMap()
+                            val enteredValues = g.members.map { m -> customShareInputs[m.uid]?.toDoubleOrNull() ?: error("Enter a share for ${m.name}") }
+                            val expected = if (customShareMode == "Percentage") 100.0 else total
+                            require(abs(enteredValues.sum() - expected) < 0.01) {
+                                "Custom shares must add up to ${"%.2f".format(expected)} ${if (customShareMode == "Percentage") "%" else "₹"}"
+                            }
+                            g.members.mapIndexed { i, m ->
+                                m.uid to if (customShareMode == "Percentage") total * enteredValues[i] / 100.0 else enteredValues[i]
+                            }.toMap()
                         }
                         db.collection("groups").document(g.id).collection("expenses").add(
                             mapOf("title" to expenseTitle.trim(), "amount" to total, "paidBy" to payerId,
                                 "paidByName" to payerName, "shares" to shares, "createdAt" to System.currentTimeMillis())
                         ).await()
-                        expenseTitle = ""; amount = ""; customShares = ""; loadExpenses(g); status = "Expense saved to cloud"
+                        expenseTitle = ""; amount = ""; customShareInputs = emptyMap(); loadExpenses(g); status = "Expense saved to cloud"
                     } catch (e: Exception) { status = e.localizedMessage ?: "Could not save expense" }
                     busy = false
                 }
