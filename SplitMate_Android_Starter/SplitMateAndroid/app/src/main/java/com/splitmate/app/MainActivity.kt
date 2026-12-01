@@ -240,7 +240,11 @@ fun SplitMateApp(pendingInviteCode: MutableStateFlow<String?>) {
                     busy = false
                 }
             }, modifier = Modifier.fillMaxWidth()) { Text("Create group") }
-            OutlinedTextField(value = joinCode, onValueChange = { joinCode = it }, label = { Text("Join with invite code") }, modifier = Modifier.fillMaxWidth())
+            if (joinCode.isNotBlank()) {
+                Text("Invite link detected • Code: $joinCode", style = MaterialTheme.typography.bodyMedium)
+            } else {
+                Text("To join a group, open an invite link shared by a group member.", style = MaterialTheme.typography.bodyMedium)
+            }
             Button(enabled = !busy && joinCode.length == 6 && displayName.isNotBlank(), onClick = {
                 scope.launch {
                     busy = true
@@ -297,11 +301,10 @@ fun SplitMateApp(pendingInviteCode: MutableStateFlow<String?>) {
                 val apkLink = "https://github.com/vasantharaidu/SplitMate-Android/releases/latest/download/Pangu.apk"
                 shareText(
                     "Join my Pangu group '${g.name}'.\\n\\n" +
-                    "If Pangu is installed, tap this invite link: ${joinLink}\\n\\n" +
-                    "Download Pangu APK: ${apkLink}\\n" +
+                    "Tap this invite link to open the group in Pangu: ${joinLink}\\n\\n" +
+                    "If Pangu is not installed, download it here: ${apkLink}\\n" +
                     "After installing, tap the invite link again.\\n\\n" +
-                    "Invite code: ${g.inviteCode}\\n" +
-                    "Google Play version: Coming soon"
+                    "Invite code: ${g.inviteCode}"
                 )
             }, modifier = Modifier.fillMaxWidth()) { Text("Share group invite") }
             OutlinedTextField(value = expenseTitle, onValueChange = { expenseTitle = it }, label = { Text("Expense description") }, modifier = Modifier.fillMaxWidth())
