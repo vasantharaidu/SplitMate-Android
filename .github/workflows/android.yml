@@ -16,7 +16,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -27,11 +27,11 @@ jobs:
           gradle-version: '8.9'
 
       - name: Build debug APK
-        run: gradle --no-daemon assembleDebug
+        run: gradle --no-daemon -p SplitMate_Android_Starter/SplitMateAndroid assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: SplitMate-debug-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
