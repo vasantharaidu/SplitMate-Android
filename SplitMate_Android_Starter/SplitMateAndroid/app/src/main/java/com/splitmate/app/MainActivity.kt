@@ -300,10 +300,10 @@ fun SplitMateApp(pendingInviteCode: MutableStateFlow<String?>) {
                 val joinLink = "pangu://join?code=${g.inviteCode}"
                 val apkLink = "https://github.com/vasantharaidu/SplitMate-Android/releases/latest/download/Pangu.apk"
                 shareText(
-                    "Join my Pangu group '${g.name}'.\\n\\n" +
-                    "Tap this invite link to open the group in Pangu: ${joinLink}\\n\\n" +
-                    "If Pangu is not installed, download it here: ${apkLink}\\n" +
-                    "After installing, tap the invite link again.\\n\\n" +
+                    "Join my Pangu group '${g.name}'.\n\n" +
+                    "Tap this invite link to open the group in Pangu: ${joinLink}\n\n" +
+                    "If Pangu is not installed, download it here: ${apkLink}\n" +
+                    "After installing, tap the invite link again.\n\n" +
                     "Invite code: ${g.inviteCode}"
                 )
             }, modifier = Modifier.fillMaxWidth()) { Text("Share group invite") }
