@@ -38,6 +38,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SplitMateApp() {
     val auth = remember { FirebaseAuth.getInstance() }
