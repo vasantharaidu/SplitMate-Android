@@ -95,6 +95,7 @@ fun SplitMateApp() {
     var status by remember { mutableStateOf("Connecting to cloud…") }
     var busy by remember { mutableStateOf(false) }
     var showExitDialog by remember { mutableStateOf(false) }
+    var menuExpanded by remember { mutableStateOf(false) }
 
     suspend fun loadGroups(userId: String) {
         val snap = db.collection("groups").whereArrayContains("memberIds", userId).get().await()
@@ -169,20 +170,32 @@ fun SplitMateApp() {
                 Text("Pangu", style = MaterialTheme.typography.headlineLarge)
                 Text("Split expenses with friends", style = MaterialTheme.typography.bodyMedium)
             }
-            Button(
-                onClick = {
-                    selected = null
-                    expenses = emptyList()
-                    status = "Home"
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32), contentColor = Color.White),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-            ) { Text("⌂ Home") }
-            Button(
-                onClick = { showExitDialog = true },
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC62828), contentColor = Color.White),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-            ) { Text("↪ Exit") }
+            Box {
+                Button(
+                    onClick = { menuExpanded = true },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                ) { Text("☰", style = MaterialTheme.typography.titleLarge) }
+                DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                    DropdownMenuItem(
+                        text = { Text("⌂  Home", color = Color(0xFF2E7D32)) },
+                        onClick = {
+                            menuExpanded = false
+                            selected = null
+                            expenses = emptyList()
+                            settlements = emptyList()
+                            status = "Home"
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("↪  Exit", color = Color(0xFFC62828)) },
+                        onClick = {
+                            menuExpanded = false
+                            showExitDialog = true
+                        }
+                    )
+                }
+            }
         }
         Text(status, style = MaterialTheme.typography.labelSmall)
         if (selected == null) {
