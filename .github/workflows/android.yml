@@ -10,6 +10,9 @@ on:
     branches:
       - main
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -32,9 +35,22 @@ jobs:
       - name: Build debug APK
         run: gradle --no-daemon -p SplitMate_Android_Starter/SplitMateAndroid assembleDebug
 
+      - name: Rename APK for distribution
+        run: cp SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/debug/app-debug.apk SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/debug/Pangu.apk
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: SplitMate-debug-APK
-          path: SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/debug/app-debug.apk
+          name: Pangu-debug-APK
+          path: SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/debug/Pangu.apk
           if-no-files-found: error
+
+      - name: Publish APK release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Pangu Android build ${{ github.run_number }}
+          make_latest: true
+          files: |
+            SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/debug/Pangu.apk
