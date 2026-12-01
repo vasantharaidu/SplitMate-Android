@@ -18,6 +18,7 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.tasks.await
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -64,20 +65,30 @@ private fun suggestSettlements(members: List<Friend>, balances: Map<String, Doub
 }
 
 class MainActivity : ComponentActivity() {
+    private val pendingInviteCode = MutableStateFlow<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        pendingInviteCode.value = intent?.data?.getQueryParameter("code")
         FirebaseApp.initializeApp(this)
-        setContent { MaterialTheme { SplitMateApp() } }
+        setContent { MaterialTheme { SplitMateApp(pendingInviteCode) } }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        pendingInviteCode.value = intent.data?.getQueryParameter("code")
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SplitMateApp() {
+fun SplitMateApp(pendingInviteCode: MutableStateFlow<String?>) {
     val auth = remember { FirebaseAuth.getInstance() }
     val db = remember { FirebaseFirestore.getInstance() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val inviteCodeFromLink by pendingInviteCode.collectAsState()
     var uid by remember { mutableStateOf(auth.currentUser?.uid.orEmpty()) }
     var displayName by remember { mutableStateOf("") }
     var groups by remember { mutableStateOf(listOf<Group>()) }
@@ -133,6 +144,14 @@ fun SplitMateApp() {
                 amount = d.getDouble("amount") ?: 0.0,
                 createdAt = d.getLong("createdAt") ?: 0L
             )
+        }
+    }
+
+    LaunchedEffect(inviteCodeFromLink) {
+        if (!inviteCodeFromLink.isNullOrBlank()) {
+            joinCode = inviteCodeFromLink!!
+            status = "Invite link received. Enter your name, then tap Join group."
+            pendingInviteCode.value = null
         }
     }
 
@@ -273,7 +292,18 @@ fun SplitMateApp() {
                 TextButton(onClick = { selected = null }) { Text("All groups") }
             }
             Text("Invite code: ${g.inviteCode}")
-            Button(onClick = { shareText("Join my SplitMate group '${g.name}' with invite code ${g.inviteCode}.") }, modifier = Modifier.fillMaxWidth()) { Text("Share group invite") }
+            Button(onClick = {
+                val joinLink = "pangu://join?code=${g.inviteCode}"
+                val apkLink = "https://github.com/vasantharaidu/SplitMate-Android/releases/latest/download/Pangu.apk"
+                shareText(
+                    "Join my Pangu group '${g.name}'.\\n\\n" +
+                    "If Pangu is installed, tap this invite link: ${joinLink}\\n\\n" +
+                    "Download Pangu APK: ${apkLink}\\n" +
+                    "After installing, tap the invite link again.\\n\\n" +
+                    "Invite code: ${g.inviteCode}\\n" +
+                    "Google Play version: Coming soon"
+                )
+            }, modifier = Modifier.fillMaxWidth()) { Text("Share group invite") }
             OutlinedTextField(value = expenseTitle, onValueChange = { expenseTitle = it }, label = { Text("Expense description") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(value = amount, onValueChange = { amount = it.filter { c -> c.isDigit() || c == '.' } }, label = { Text("Amount (₹)") }, modifier = Modifier.fillMaxWidth())
             var payerId by remember(g.id) { mutableStateOf(uid) }
