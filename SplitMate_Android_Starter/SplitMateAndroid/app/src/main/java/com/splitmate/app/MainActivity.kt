@@ -88,6 +88,7 @@ fun SplitMateApp(pendingInviteCode: MutableStateFlow<String?>) {
     val db = remember { FirebaseFirestore.getInstance() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val preferences = remember { context.getSharedPreferences("pangu_preferences", android.content.Context.MODE_PRIVATE) }
     val inviteCodeFromLink by pendingInviteCode.collectAsState()
     var uid by remember { mutableStateOf(auth.currentUser?.uid.orEmpty()) }
     var displayName by remember { mutableStateOf("") }
@@ -105,6 +106,7 @@ fun SplitMateApp(pendingInviteCode: MutableStateFlow<String?>) {
     var customShareInputs by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var status by remember { mutableStateOf("Connecting to cloud…") }
     var busy by remember { mutableStateOf(false) }
+    var loadingGroups by remember { mutableStateOf(true) }
     var showExitDialog by remember { mutableStateOf(false) }
     var menuExpanded by remember { mutableStateOf(false) }
 
@@ -115,13 +117,6 @@ fun SplitMateApp(pendingInviteCode: MutableStateFlow<String?>) {
             val names = d.get("memberNames") as? Map<String, String> ?: emptyMap()
             Group(d.id, d.getString("name") ?: "Group", d.getString("inviteCode") ?: "",
                 memberIds.map { Friend(it, names[it] ?: "Friend") })
-        }
-        // Create private lookup records for older groups that predate invite records.
-        groups.filter { it.inviteCode.isNotBlank() }.forEach { group ->
-            val inviteRef = db.collection("invites").document(group.inviteCode)
-            if (!inviteRef.get().await().exists()) {
-                inviteRef.set(mapOf("groupId" to group.id, "groupName" to group.name, "inviteCode" to group.inviteCode)).await()
-            }
         }
     }
     suspend fun loadExpenses(group: Group) {
@@ -156,12 +151,32 @@ fun SplitMateApp(pendingInviteCode: MutableStateFlow<String?>) {
     }
 
     LaunchedEffect(Unit) {
+        loadingGroups = true
+        status = "Connecting to cloud…"
         try {
             if (auth.currentUser == null) auth.signInAnonymously().await()
             uid = auth.currentUser!!.uid
-            status = "Cloud connected"
             loadGroups(uid)
-        } catch (e: Exception) { status = "Firebase setup needed: ${e.localizedMessage}" }
+            val lastGroupId = preferences.getString("last_group_id", null)
+            val lastGroup = groups.firstOrNull { it.id == lastGroupId }
+            if (lastGroup != null) {
+                selected = lastGroup
+                status = "Restoring ${lastGroup.name}…"
+                loadExpenses(lastGroup)
+                status = "Cloud connected • ${lastGroup.name} restored"
+            } else {
+                if (!lastGroupId.isNullOrBlank()) preferences.edit().remove("last_group_id").apply()
+                status = "Cloud connected • ${groups.size} group(s) loaded"
+            }
+        } catch (e: Exception) {
+            status = "Couldn’t load your cloud data. Your data has not been deleted. Check your connection and retry. ${e.localizedMessage ?: ""}"
+        } finally {
+            loadingGroups = false
+        }
+    }
+
+    LaunchedEffect(selected?.id) {
+        selected?.id?.let { preferences.edit().putString("last_group_id", it).apply() }
     }
 
     fun shareText(text: String) {
@@ -220,7 +235,7 @@ fun SplitMateApp(pendingInviteCode: MutableStateFlow<String?>) {
         if (selected == null) {
             OutlinedTextField(value = displayName, onValueChange = { displayName = it }, label = { Text("Your display name") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(value = groupName, onValueChange = { groupName = it }, label = { Text("New group name") }, modifier = Modifier.fillMaxWidth())
-            Button(enabled = !busy && uid.isNotBlank() && groupName.isNotBlank() && displayName.isNotBlank(), onClick = {
+            Button(enabled = !loadingGroups && !busy && uid.isNotBlank() && groupName.isNotBlank() && displayName.isNotBlank(), onClick = {
                 scope.launch {
                     busy = true
                     try {
@@ -241,7 +256,7 @@ fun SplitMateApp(pendingInviteCode: MutableStateFlow<String?>) {
                 }
             }, modifier = Modifier.fillMaxWidth()) { Text("Create group") }
             OutlinedTextField(value = joinCode, onValueChange = { joinCode = it }, label = { Text("Join with invite code") }, modifier = Modifier.fillMaxWidth())
-            Button(enabled = !busy && joinCode.length == 6 && displayName.isNotBlank(), onClick = {
+            Button(enabled = !loadingGroups && !busy && joinCode.length == 6 && displayName.isNotBlank(), onClick = {
                 scope.launch {
                     busy = true
                     try {
@@ -275,9 +290,29 @@ fun SplitMateApp(pendingInviteCode: MutableStateFlow<String?>) {
                 }
             }, modifier = Modifier.fillMaxWidth()) { Text("Join group") }
             Text("Your groups", style = MaterialTheme.typography.titleLarge)
+            if (loadingGroups) {
+                Text("Loading your saved groups…", style = MaterialTheme.typography.bodyMedium)
+            } else if (groups.isEmpty() && status.startsWith("Couldn’t load")) {
+                Text("Groups could not be loaded. Do not create a new group yet; retry after checking your internet connection.", color = MaterialTheme.colorScheme.error)
+            } else if (groups.isEmpty()) {
+                Text("No groups found for this account. Existing groups are not deleted; check that you are using the same account/device session.", style = MaterialTheme.typography.bodySmall)
+            }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(groups) { g ->
-                    Card(onClick = { selected = g; scope.launch { try { loadExpenses(g) } catch (e: Exception) { status = e.localizedMessage ?: "Load failed" } } }, modifier = Modifier.fillMaxWidth()) {
+                    Card(onClick = {
+                        selected = g
+                        expenses = emptyList()
+                        settlements = emptyList()
+                        status = "Loading ${g.name}…"
+                        scope.launch {
+                            try {
+                                loadExpenses(g)
+                                status = "Cloud connected • ${g.name}"
+                            } catch (e: Exception) {
+                                status = "Couldn’t load this group’s expenses. Cloud data was not deleted. ${e.localizedMessage ?: ""}"
+                            }
+                        }
+                    }, modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(14.dp)) {
                             Text(g.name, style = MaterialTheme.typography.titleMedium)
                             Text("${g.members.size} members • Invite code ${g.inviteCode}")
