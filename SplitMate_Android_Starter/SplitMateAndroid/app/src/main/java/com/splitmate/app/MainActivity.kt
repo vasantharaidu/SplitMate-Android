@@ -6,6 +6,8 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -200,7 +202,7 @@ fun SplitMateApp(pendingInviteCode: MutableStateFlow<String?>) {
         shareText(header + rows)
     }
 
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column(Modifier.weight(1f)) {
                 Text("Pangu", style = MaterialTheme.typography.headlineLarge)
@@ -299,8 +301,8 @@ fun SplitMateApp(pendingInviteCode: MutableStateFlow<String?>) {
             } else if (groups.isEmpty()) {
                 Text("No groups found for this account. Existing groups are not deleted; check that you are using the same account/device session.", style = MaterialTheme.typography.bodySmall)
             }
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(groups) { g ->
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                groups.forEach { g ->
                     Card(onClick = {
                         selected = g
                         expenses = emptyList()
@@ -510,8 +512,8 @@ fun SplitMateApp(pendingInviteCode: MutableStateFlow<String?>) {
                 }) { Text("WhatsApp / share") }
             }
             Text("Expenses • ${expenses.size}", style = MaterialTheme.typography.titleLarge)
-            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(expenses.reversed()) { e ->
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                expenses.reversed().forEach { e ->
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp)) {
                             Text(e.title, style = MaterialTheme.typography.titleMedium)
