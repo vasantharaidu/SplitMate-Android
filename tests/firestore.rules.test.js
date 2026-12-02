@@ -154,9 +154,8 @@ test("a non-member cannot record a settlement", async () => {
 });
 
 test("expense records cannot be edited or deleted by clients", async () => {
-  const expenseRef = await testEnv.withSecurityRulesDisabled(async (context) => {
-    const ref = doc(context.firestore(), "groups", groupId, "expenses", "expense-1");
-    await setDoc(ref, {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "groups", groupId, "expenses", "expense-1"), {
       title: "Dinner",
       amount: 120,
       paidBy: ownerUid,
@@ -165,17 +164,15 @@ test("expense records cannot be edited or deleted by clients", async () => {
       category: "Food",
       createdAt: Date.now()
     });
-    return `groups/${groupId}/expenses/expense-1`;
   });
-  const ref = doc(db(ownerUid), expenseRef);
+  const ref = doc(db(ownerUid), "groups", groupId, "expenses", "expense-1");
   await assertFails(updateDoc(ref, { amount: 130 }));
   await assertFails(deleteDoc(ref));
 });
 
 test("settlement records cannot be edited or deleted by clients", async () => {
-  const settlementPath = await testEnv.withSecurityRulesDisabled(async (context) => {
-    const ref = doc(context.firestore(), "groups", groupId, "settlements", "settlement-1");
-    await setDoc(ref, {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "groups", groupId, "settlements", "settlement-1"), {
       fromUid: memberUid,
       fromName: "Member",
       toUid: ownerUid,
@@ -184,9 +181,8 @@ test("settlement records cannot be edited or deleted by clients", async () => {
       recordedBy: memberUid,
       createdAt: Date.now()
     });
-    return `groups/${groupId}/settlements/settlement-1`;
   });
-  const ref = doc(db(memberUid), settlementPath);
+  const ref = doc(db(memberUid), "groups", groupId, "settlements", "settlement-1");
   await assertFails(updateDoc(ref, { amount: 55 }));
   await assertFails(deleteDoc(ref));
 });
