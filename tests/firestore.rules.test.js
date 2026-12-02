@@ -1,0 +1,225 @@
+const fs = require("node:fs");
+const path = require("node:path");
+const {
+  initializeTestEnvironment,
+  assertSucceeds,
+  assertFails
+} = require("@firebase/rules-unit-testing");
+const {
+  doc,
+  setDoc,
+  getDoc,
+  updateDoc,
+  deleteDoc,
+  arrayUnion,
+  arrayRemove,
+  deleteField,
+  collection,
+  addDoc
+} = require("firebase/firestore");
+
+const PROJECT_ID = "demo-pangu-rules";
+const RULES = fs.readFileSync(path.join(__dirname, "..", "firestore.rules"), "utf8");
+
+let testEnv;
+const groupId = "group-test";
+const ownerUid = "owner-uid";
+const memberUid = "member-uid";
+const outsiderUid = "outsider-uid";
+
+function groupData() {
+  return {
+    name: "Pangu test group",
+    inviteCode: "482913",
+    memberIds: [ownerUid, memberUid],
+    memberNames: {
+      [ownerUid]: "Owner",
+      [memberUid]: "Member"
+    },
+    ownerUid,
+    createdAt: Date.now(),
+    categories: ["Food", "Travel"]
+  };
+}
+
+async function seedGroup() {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "groups", groupId), groupData());
+  });
+}
+
+function db(uid) {
+  return testEnv.authenticatedContext(uid).firestore();
+}
+
+async function createExpense(uid = ownerUid) {
+  return addDoc(collection(db(uid), "groups", groupId, "expenses"), {
+    title: "Dinner",
+    amount: 120,
+    paidBy: ownerUid,
+    paidByName: "Owner",
+    shares: {
+      [ownerUid]: 60,
+      [memberUid]: 60
+    },
+    category: "Food",
+    createdAt: Date.now()
+  });
+}
+
+async function createSettlement(uid = memberUid) {
+  return addDoc(collection(db(uid), "groups", groupId, "settlements"), {
+    fromUid: memberUid,
+    fromName: "Member",
+    toUid: ownerUid,
+    toName: "Owner",
+    amount: 50,
+    recordedBy: uid,
+    createdAt: Date.now()
+  });
+}
+
+before(async () => {
+  testEnv = await initializeTestEnvironment({
+    projectId: PROJECT_ID,
+    firestore: { rules: RULES }
+  });
+});
+
+beforeEach(async () => {
+  await testEnv.clearFirestore();
+  await seedGroup();
+});
+
+after(async () => {
+  await testEnv.cleanup();
+});
+
+test("owner can create a group containing only themselves", async () => {
+  const ownerDb = db(ownerUid);
+  await assertSucceeds(setDoc(doc(ownerDb, "groups", "new-group"), {
+    name: "New group",
+    inviteCode: "123456",
+    memberIds: [ownerUid],
+    memberNames: { [ownerUid]: "Owner" },
+    ownerUid,
+    createdAt: Date.now(),
+    categories: []
+  }));
+});
+
+test("user cannot create a group with other members already inserted", async () => {
+  await assertFails(setDoc(doc(db(ownerUid), "groups", "bad-group"), {
+    name: "Bad group",
+    inviteCode: "123456",
+    memberIds: [ownerUid, outsiderUid],
+    memberNames: { [ownerUid]: "Owner", [outsiderUid]: "Outsider" },
+    ownerUid,
+    categories: []
+  }));
+});
+
+test("a user can join by adding only their own UID and display name", async () => {
+  const joiningDb = db(outsiderUid);
+  await assertSucceeds(updateDoc(doc(joiningDb, "groups", groupId), {
+    memberIds: arrayUnion(outsiderUid),
+    ["memberNames." + outsiderUid]: "New member"
+  }));
+});
+
+test("a user cannot add another user's UID when joining", async () => {
+  const joiningDb = db(outsiderUid);
+  await assertFails(updateDoc(doc(joiningDb, "groups", groupId), {
+    memberIds: arrayUnion(memberUid, outsiderUid),
+    ["memberNames." + outsiderUid]: "New member"
+  }));
+});
+
+test("any current group member can create an expense", async () => {
+  await assertSucceeds(createExpense(memberUid));
+});
+
+test("a non-member cannot create an expense", async () => {
+  await assertFails(createExpense(outsiderUid));
+});
+
+test("a group member can record a settlement between current members", async () => {
+  await assertSucceeds(createSettlement(memberUid));
+});
+
+test("a non-member cannot record a settlement", async () => {
+  await assertFails(createSettlement(outsiderUid));
+});
+
+test("expense records cannot be edited or deleted by clients", async () => {
+  const expenseRef = await testEnv.withSecurityRulesDisabled(async (context) => {
+    const ref = doc(context.firestore(), "groups", groupId, "expenses", "expense-1");
+    await setDoc(ref, {
+      title: "Dinner",
+      amount: 120,
+      paidBy: ownerUid,
+      paidByName: "Owner",
+      shares: { [ownerUid]: 60, [memberUid]: 60 },
+      category: "Food",
+      createdAt: Date.now()
+    });
+    return ref.path;
+  });
+  const ref = doc(db(ownerUid), expenseRef);
+  await assertFails(updateDoc(ref, { amount: 130 }));
+  await assertFails(deleteDoc(ref));
+});
+
+test("settlement records cannot be edited or deleted by clients", async () => {
+  const settlementPath = await testEnv.withSecurityRulesDisabled(async (context) => {
+    const ref = doc(context.firestore(), "groups", groupId, "settlements", "settlement-1");
+    await setDoc(ref, {
+      fromUid: memberUid,
+      fromName: "Member",
+      toUid: ownerUid,
+      toName: "Owner",
+      amount: 50,
+      recordedBy: memberUid,
+      createdAt: Date.now()
+    });
+    return ref.path;
+  });
+  const ref = doc(db(memberUid), settlementPath);
+  await assertFails(updateDoc(ref, { amount: 55 }));
+  await assertFails(deleteDoc(ref));
+});
+
+test("a group member can append categories without changing other group fields", async () => {
+  await assertSucceeds(updateDoc(doc(db(memberUid), "groups", groupId), {
+    categories: ["Food", "Travel", "Shopping"]
+  }));
+});
+
+test("a non-admin cannot remove a group member", async () => {
+  await assertFails(updateDoc(doc(db(memberUid), "groups", groupId), {
+    memberIds: arrayRemove(ownerUid),
+    ["memberNames." + ownerUid]: deleteField()
+  }));
+});
+
+test("the owner can remove exactly one other member", async () => {
+  await assertSucceeds(updateDoc(doc(db(ownerUid), "groups", groupId), {
+    memberIds: arrayRemove(memberUid),
+    ["memberNames." + memberUid]: deleteField()
+  }));
+});
+
+test("a group member cannot delete the group", async () => {
+  await assertFails(deleteDoc(doc(db(ownerUid), "groups", groupId)));
+});
+
+test("signed-in users can resolve the current invite-code document", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "invites", "482913"), {
+      groupId,
+      groupName: "Pangu test group",
+      inviteCode: "482913"
+    });
+  });
+  await assertSucceeds(getDoc(doc(db(outsiderUid), "invites", "482913")));
+});
