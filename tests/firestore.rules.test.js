@@ -27,6 +27,7 @@ const groupId = "group-test";
 const ownerUid = "owner-uid";
 const memberUid = "member-uid";
 const outsiderUid = "outsider-uid";
+const otherUid = "other-uid";
 
 function groupData() {
   return {
@@ -131,7 +132,7 @@ test("a user can join by adding only their own UID and display name", async () =
 test("a user cannot add another user's UID when joining", async () => {
   const joiningDb = db(outsiderUid);
   await assertFails(updateDoc(doc(joiningDb, "groups", groupId), {
-    memberIds: arrayUnion(memberUid, outsiderUid),
+    memberIds: arrayUnion(otherUid, outsiderUid),
     ["memberNames." + outsiderUid]: "New member"
   }));
 });
@@ -164,7 +165,7 @@ test("expense records cannot be edited or deleted by clients", async () => {
       category: "Food",
       createdAt: Date.now()
     });
-    return ref.path;
+    return `groups/${groupId}/expenses/expense-1`;
   });
   const ref = doc(db(ownerUid), expenseRef);
   await assertFails(updateDoc(ref, { amount: 130 }));
@@ -183,7 +184,7 @@ test("settlement records cannot be edited or deleted by clients", async () => {
       recordedBy: memberUid,
       createdAt: Date.now()
     });
-    return ref.path;
+    return `groups/${groupId}/settlements/settlement-1`;
   });
   const ref = doc(db(memberUid), settlementPath);
   await assertFails(updateDoc(ref, { amount: 55 }));
