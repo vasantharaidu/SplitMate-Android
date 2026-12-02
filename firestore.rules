@@ -22,7 +22,10 @@ service cloud.firestore {
         && request.resource.data.inviteCode is string
         && request.resource.data.memberNames is map;
 
-      allow read: if isGroupMember(groupId);
+      // Use the document being queried. This lets a memberIds array-contains
+      // query prove membership to Firestore's rules engine.
+      allow read: if signedIn()
+        && request.auth.uid in resource.data.memberIds;
 
       // A signed-in non-member may add only their own UID and display name.
       // All other group fields remain immutable through this client operation.
