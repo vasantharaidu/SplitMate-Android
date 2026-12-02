@@ -5,540 +5,517 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
-import java.text.SimpleDateFormat
 import java.util.Date
+import java.text.SimpleDateFormat
 import java.util.Locale
 import kotlin.math.abs
 
 data class Friend(val uid: String = "", val name: String = "")
-data class Expense(
-    val id: String = "", val title: String = "", val amount: Double = 0.0,
-    val paidBy: String = "", val paidByName: String = "", val shares: Map<String, Double> = emptyMap(),
-    val createdAt: Long = System.currentTimeMillis()
-)
-data class Group(val id: String = "", val name: String = "", val inviteCode: String = "", val members: List<Friend> = emptyList())
-data class Settlement(
-    val id: String = "", val fromUid: String = "", val fromName: String = "",
-    val toUid: String = "", val toName: String = "", val amount: Double = 0.0,
-    val createdAt: Long = System.currentTimeMillis()
-)
+data class Expense(val id: String = "", val title: String = "", val amount: Double = 0.0, val paidBy: String = "", val paidByName: String = "", val shares: Map<String, Double> = emptyMap(), val createdAt: Long = System.currentTimeMillis(), val category: String = "Other")
+data class Group(val id: String = "", val name: String = "", val inviteCode: String = "", val members: List<Friend> = emptyList(), val ownerUid: String = "")
+data class Settlement(val id: String = "", val fromUid: String = "", val fromName: String = "", val toUid: String = "", val toName: String = "", val amount: Double = 0.0, val createdAt: Long = System.currentTimeMillis())
 data class SettlementSuggestion(val from: Friend, val to: Friend, val amount: Double)
 
-private fun suggestSettlements(members: List<Friend>, balances: Map<String, Double>): List<SettlementSuggestion> {
-    val debtors = members.mapNotNull { m ->
-        val value = -(balances[m.uid] ?: 0.0)
-        if (value > 0.01) m to value else null
-    }.toMutableList()
-    val creditors = members.mapNotNull { m ->
-        val value = balances[m.uid] ?: 0.0
-        if (value > 0.01) m to value else null
-    }.toMutableList()
-    val result = mutableListOf<SettlementSuggestion>()
-    var debtorIndex = 0
-    var creditorIndex = 0
-    while (debtorIndex < debtors.size && creditorIndex < creditors.size) {
-        val debtor = debtors[debtorIndex]
-        val creditor = creditors[creditorIndex]
-        val payment = minOf(debtor.second, creditor.second)
-        if (payment > 0.01) result.add(SettlementSuggestion(debtor.first, creditor.first, payment))
-        debtors[debtorIndex] = debtor.first to (debtor.second - payment)
-        creditors[creditorIndex] = creditor.first to (creditor.second - payment)
-        if (debtors[debtorIndex].second < 0.01) debtorIndex++
-        if (creditors[creditorIndex].second < 0.01) creditorIndex++
+private val baseCategories = listOf("Food & Drinks", "Groceries", "Travel", "Transport", "Accommodation", "Shopping", "Entertainment", "Utilities", "Medical", "Rent", "Other")
+
+private fun settleSuggestions(members: List<Friend>, balances: Map<String, Double>): List<SettlementSuggestion> {
+    val debtors = members.mapNotNull { m -> (-(balances[m.uid] ?: 0.0)).takeIf { it > .01 }?.let { m to it } }.toMutableList()
+    val creditors = members.mapNotNull { m -> (balances[m.uid] ?: 0.0).takeIf { it > .01 }?.let { m to it } }.toMutableList()
+    val out = mutableListOf<SettlementSuggestion>()
+    var d = 0; var c = 0
+    while (d < debtors.size && c < creditors.size) {
+        val amount = minOf(debtors[d].second, creditors[c].second)
+        out += SettlementSuggestion(debtors[d].first, creditors[c].first, amount)
+        debtors[d] = debtors[d].first to (debtors[d].second - amount)
+        creditors[c] = creditors[c].first to (creditors[c].second - amount)
+        if (debtors[d].second < .01) d++
+        if (creditors[c].second < .01) c++
     }
-    return result
+    return out
 }
 
 class MainActivity : ComponentActivity() {
-    private val pendingInviteCode = MutableStateFlow<String?>(null)
-
+    private val invite = MutableStateFlow<String?>(null)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        pendingInviteCode.value = intent?.data?.getQueryParameter("code")
+        invite.value = intent?.data?.getQueryParameter("code")
         FirebaseApp.initializeApp(this)
-        setContent { MaterialTheme { SplitMateApp(pendingInviteCode) } }
+        setContent { MaterialTheme { PanguApp(invite) } }
     }
-
     override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        pendingInviteCode.value = intent.data?.getQueryParameter("code")
+        super.onNewIntent(intent); setIntent(intent); invite.value = intent.data?.getQueryParameter("code")
     }
 }
 
+private enum class Page { HOME, GROUPS, DETAILS, CATEGORIES, CHARTS, EXPORT, SETTINGS }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SplitMateApp(pendingInviteCode: MutableStateFlow<String?>) {
+fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
     val auth = remember { FirebaseAuth.getInstance() }
     val db = remember { FirebaseFirestore.getInstance() }
-    val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val preferences = remember { context.getSharedPreferences("pangu_preferences", android.content.Context.MODE_PRIVATE) }
-    val inviteCodeFromLink by pendingInviteCode.collectAsState()
+    val prefs = remember { context.getSharedPreferences("pangu_preferences", android.content.Context.MODE_PRIVATE) }
+    val scope = rememberCoroutineScope()
+    val inviteCode by inviteFlow.collectAsState()
     var uid by remember { mutableStateOf(auth.currentUser?.uid.orEmpty()) }
-    var displayName by remember { mutableStateOf("") }
+    var myName by remember { mutableStateOf(prefs.getString("display_name", "") ?: "") }
     var groups by remember { mutableStateOf(listOf<Group>()) }
     var selected by remember { mutableStateOf<Group?>(null) }
     var expenses by remember { mutableStateOf(listOf<Expense>()) }
     var settlements by remember { mutableStateOf(listOf<Settlement>()) }
+    var categories by remember { mutableStateOf(baseCategories) }
+    var page by remember { mutableStateOf(Page.HOME) }
     var groupName by remember { mutableStateOf("") }
     var joinCode by remember { mutableStateOf("") }
-    var expenseTitle by remember { mutableStateOf("") }
-    var amount by remember { mutableStateOf("") }
-    var payer by remember { mutableStateOf("") }
+    var title by remember { mutableStateOf("") }
+    var amountText by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf("Food & Drinks") }
+    var payerId by remember { mutableStateOf("") }
+    var payerName by remember { mutableStateOf("") }
     var splitMode by remember { mutableStateOf("Equal") }
-    var customShareMode by remember { mutableStateOf("Amount") }
-    var customShareInputs by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-    var status by remember { mutableStateOf("Connecting to cloud…") }
+    var customMode by remember { mutableStateOf("Amount") }
+    var customShares by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var categoryToAdd by remember { mutableStateOf("") }
+    var menu by remember { mutableStateOf(false) }
+    var categoryMenu by remember { mutableStateOf(false) }
+    var payerMenu by remember { mutableStateOf(false) }
+    var loading by remember { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
-    var loadingGroups by remember { mutableStateOf(true) }
-    var showExitDialog by remember { mutableStateOf(false) }
-    var menuExpanded by remember { mutableStateOf(false) }
+    var exitDialog by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("Connecting to cloud…") }
 
-    suspend fun loadGroups(userId: String): List<Group> {
-        val snap = db.collection("groups").whereArrayContains("memberIds", userId).get().await()
-        val loadedGroups = snap.documents.map { d ->
-            val memberIds = d.get("memberIds") as? List<String> ?: emptyList()
+    suspend fun refreshGroups(): List<Group> {
+        val snap = db.collection("groups").whereArrayContains("memberIds", uid).get().await()
+        val list = snap.documents.map { d ->
+            val ids = d.get("memberIds") as? List<String> ?: emptyList()
             val names = d.get("memberNames") as? Map<String, String> ?: emptyMap()
-            Group(d.id, d.getString("name") ?: "Group", d.getString("inviteCode") ?: "",
-                memberIds.map { Friend(it, names[it] ?: "Friend") })
+            Group(d.id, d.getString("name") ?: "Group", d.getString("inviteCode") ?: "", ids.map { Friend(it, names[it] ?: "Friend") }, d.getString("ownerUid") ?: ids.firstOrNull().orEmpty())
         }
-        groups = loadedGroups
-        return loadedGroups
+        groups = list
+        return list
     }
-    suspend fun loadExpenses(group: Group) {
-        val snap = db.collection("groups").document(group.id).collection("expenses").orderBy("createdAt").get().await()
-        expenses = snap.documents.map { d ->
-            Expense(d.id, d.getString("title") ?: "", d.getDouble("amount") ?: 0.0,
-                d.getString("paidBy") ?: "", d.getString("paidByName") ?: "",
-                (d.get("shares") as? Map<String, Double>) ?: emptyMap(),
-                d.getLong("createdAt") ?: 0L)
+
+    suspend fun refreshGroupData(g: Group) {
+        val ref = db.collection("groups").document(g.id)
+        val doc = ref.get().await()
+        categories = (baseCategories + (doc.get("categories") as? List<String> ?: emptyList())).distinct()
+        val es = ref.collection("expenses").orderBy("createdAt").get().await()
+        val newExpenses = es.documents.map { d ->
+            Expense(d.id, d.getString("title") ?: "", d.getDouble("amount") ?: 0.0, d.getString("paidBy") ?: "", d.getString("paidByName") ?: "", d.get("shares") as? Map<String, Double> ?: emptyMap(), d.getLong("createdAt") ?: 0L, d.getString("category") ?: "Other")
         }
-        val settlementSnap = db.collection("groups").document(group.id)
-            .collection("settlements").orderBy("createdAt").get().await()
-        settlements = settlementSnap.documents.map { d ->
-            Settlement(
-                id = d.id,
-                fromUid = d.getString("fromUid") ?: "",
-                fromName = d.getString("fromName") ?: "",
-                toUid = d.getString("toUid") ?: "",
-                toName = d.getString("toName") ?: "",
-                amount = d.getDouble("amount") ?: 0.0,
-                createdAt = d.getLong("createdAt") ?: 0L
-            )
+        val ss = ref.collection("settlements").orderBy("createdAt").get().await()
+        val newSettlements = ss.documents.map { d ->
+            Settlement(d.id, d.getString("fromUid") ?: "", d.getString("fromName") ?: "", d.getString("toUid") ?: "", d.getString("toName") ?: "", d.getDouble("amount") ?: 0.0, d.getLong("createdAt") ?: 0L)
+        }
+        expenses = newExpenses
+        settlements = newSettlements
+    }
+
+    fun openGroup(g: Group) {
+        selected = g; page = Page.DETAILS; expenses = emptyList(); settlements = emptyList()
+        message = "Loading ${g.name}…"
+        scope.launch {
+            try { refreshGroupData(g); message = "Cloud synced • ${g.name}" }
+            catch (e: Exception) { message = "Could not load group. Your data was not deleted. ${e.localizedMessage}" }
         }
     }
 
-    LaunchedEffect(inviteCodeFromLink) {
-        if (!inviteCodeFromLink.isNullOrBlank()) {
-            joinCode = inviteCodeFromLink!!
-            status = "Invite link received. Enter your name, then tap Join group."
-            pendingInviteCode.value = null
-        }
+    fun share(text: String) {
+        val intent = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, text) }
+        context.startActivity(Intent.createChooser(intent, "Share with friends"))
+    }
+
+    val xlsxLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")) { uri ->
+        if (uri != null) scope.launch { try {
+            val g = selected ?: return@launch
+            context.contentResolver.openOutputStream(uri)?.use { it.write(buildPanguXlsx(g.name, expenses, g.members)) }
+            message = "Excel report exported"
+        } catch (e: Exception) { message = "Excel export failed: ${e.localizedMessage}" } }
+    }
+    val pdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        if (uri != null) scope.launch { try {
+            val g = selected ?: return@launch
+            context.contentResolver.openOutputStream(uri)?.use { it.write(buildPanguPdf(g.name, expenses, g.members)) }
+            message = "PDF report exported"
+        } catch (e: Exception) { message = "PDF export failed: ${e.localizedMessage}" } }
     }
 
     LaunchedEffect(Unit) {
-        loadingGroups = true
-        status = "Connecting to cloud…"
         try {
             if (auth.currentUser == null) auth.signInAnonymously().await()
             uid = auth.currentUser!!.uid
-            val loadedGroups = loadGroups(uid)
-            val lastGroupId = preferences.getString("last_group_id", null)
-            val lastGroup = loadedGroups.firstOrNull { it.id == lastGroupId }
-            if (lastGroup != null) {
-                selected = lastGroup
-                status = "Restoring ${lastGroup.name}…"
-                loadExpenses(lastGroup)
-                status = "Cloud connected • ${lastGroup.name} restored"
-            } else {
-                if (!lastGroupId.isNullOrBlank()) preferences.edit().remove("last_group_id").apply()
-                status = "Cloud connected • ${loadedGroups.size} group(s) loaded"
-            }
-        } catch (e: Exception) {
-            status = "Couldn’t load your cloud data. Your data has not been deleted. Check your connection and retry. ${e.localizedMessage ?: ""}"
-        } finally {
-            loadingGroups = false
+            val list = refreshGroups()
+            val last = list.firstOrNull { it.id == prefs.getString("last_group_id", null) }
+            if (last != null) { selected = last; page = Page.DETAILS; refreshGroupData(last); message = "Restored ${last.name}" }
+            else message = "Cloud connected • ${list.size} group(s)"
+        } catch (e: Exception) { message = "Cloud load failed; existing data is safe. ${e.localizedMessage}" }
+        loading = false
+    }
+    LaunchedEffect(selected?.id) { selected?.id?.let { prefs.edit().putString("last_group_id", it).apply() } }
+    LaunchedEffect(inviteCode) {
+        if (!inviteCode.isNullOrBlank()) { joinCode = inviteCode!!; page = Page.HOME; inviteFlow.value = null; message = "Invite link received. Enter your name and join." }
+    }
+
+    val g = selected
+    val balances = remember(g, expenses, settlements) {
+        val net = (g?.members ?: emptyList()).associate { it.uid to 0.0 }.toMutableMap()
+        expenses.forEach { e ->
+            net[e.paidBy] = (net[e.paidBy] ?: 0.0) + e.amount
+            e.shares.forEach { (id, share) -> net[id] = (net[id] ?: 0.0) - share }
         }
-    }
-
-    LaunchedEffect(selected?.id) {
-        selected?.id?.let { preferences.edit().putString("last_group_id", it).apply() }
-    }
-
-    fun shareText(text: String) {
-        val send = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"; putExtra(Intent.EXTRA_TEXT, text)
+        settlements.forEach { s ->
+            net[s.fromUid] = (net[s.fromUid] ?: 0.0) + s.amount
+            net[s.toUid] = (net[s.toUid] ?: 0.0) - s.amount
         }
-        context.startActivity(Intent.createChooser(send, "Share with friends"))
+        net
     }
 
-    fun csvExport() {
-        val g = selected ?: return
-        val header = "Date,Expense,Amount,Paid by,Friend,Share\n"
-        val rows = expenses.flatMap { e ->
-            e.shares.map { (memberId, share) ->
-                val member = g.members.firstOrNull { it.uid == memberId }?.name ?: "Friend"
-                "${SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(e.createdAt))},\"${e.title.replace("\"","\"\"")}\",${e.amount},${e.paidByName},$member,$share"
-            }
-        }.joinToString("\n")
-        shareText(header + rows)
-    }
-
-    Column(Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column(Modifier.weight(1f)) {
                 Text("Pangu", style = MaterialTheme.typography.headlineLarge)
-                Text("Split expenses with friends", style = MaterialTheme.typography.bodyMedium)
+                Text("Shared expenses, settled simply", style = MaterialTheme.typography.bodySmall)
             }
             Box {
-                Button(
-                    onClick = { menuExpanded = true },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
-                ) { Text("☰", style = MaterialTheme.typography.titleLarge) }
-                DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                    DropdownMenuItem(
-                        text = { Text("⌂  Home", color = Color(0xFF2E7D32)) },
-                        onClick = {
-                            menuExpanded = false
-                            selected = null
-                            expenses = emptyList()
-                            settlements = emptyList()
-                            status = "Home"
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("↪  Exit", color = Color(0xFFC62828)) },
-                        onClick = {
-                            menuExpanded = false
-                            showExitDialog = true
-                        }
-                    )
+                IconButton(onClick = { menu = true }) { Text("☰", style = MaterialTheme.typography.headlineMedium) }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    @Composable
+                    fun menuItem(label: String, destination: Page) {
+                        DropdownMenuItem(
+                            text = { Text(label) },
+                            onClick = { menu = false; page = destination }
+                        )
+                    }
+                    menuItem("⌂  Home", Page.HOME)
+                    menuItem("▣  Groups", Page.GROUPS)
+                    if (g != null) {
+                        menuItem("♙  Group details / members", Page.DETAILS)
+                        menuItem("▤  Categories", Page.CATEGORIES)
+                        menuItem("◔  Charts & reports", Page.CHARTS)
+                        menuItem("⇩  Export Excel / PDF", Page.EXPORT)
+                    }
+                    menuItem("⚙  Settings", Page.SETTINGS)
+                    DropdownMenuItem(text = { Text("↪  Exit") }, onClick = { menu = false; exitDialog = true })
                 }
             }
         }
-        Text(status, style = MaterialTheme.typography.labelSmall)
-        if (selected == null) {
-            OutlinedTextField(value = displayName, onValueChange = { displayName = it }, label = { Text("Your display name") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(value = groupName, onValueChange = { groupName = it }, label = { Text("New group name") }, modifier = Modifier.fillMaxWidth())
-            Button(enabled = !loadingGroups && !busy && uid.isNotBlank() && groupName.isNotBlank() && displayName.isNotBlank(), onClick = {
-                scope.launch {
-                    busy = true
-                    try {
-                        val code = (100000..999999).random().toString()
-                        val data = mapOf("name" to groupName.trim(), "inviteCode" to code,
-                            "memberIds" to listOf(uid), "memberNames" to mapOf(uid to displayName.trim()),
-                            "createdAt" to System.currentTimeMillis())
-                        val ref = db.collection("groups").document()
-                        ref.set(data).await()
-                        db.collection("invites").document(code).set(
-                            mapOf("groupId" to ref.id, "groupName" to groupName.trim(), "inviteCode" to code)
-                        ).await()
-                        val g = Group(ref.id, groupName.trim(), code, listOf(Friend(uid, displayName.trim())))
-                        groups = groups + g; groupName = ""; selected = g
-                        status = "Group created"
-                    } catch (e: Exception) { status = e.localizedMessage ?: "Could not create group" }
-                    busy = false
-                }
-            }, modifier = Modifier.fillMaxWidth()) { Text("Create group") }
-            OutlinedTextField(value = joinCode, onValueChange = { joinCode = it }, label = { Text("Join with invite code") }, modifier = Modifier.fillMaxWidth())
-            Button(enabled = !loadingGroups && !busy && joinCode.length == 6 && displayName.isNotBlank(), onClick = {
-                scope.launch {
-                    busy = true
-                    try {
-                        val code = joinCode.trim()
-                        val invite = db.collection("invites").document(code).get().await()
-                        if (!invite.exists() || invite.getString("inviteCode") != code) error("Invite code not found")
-                        val groupId = invite.getString("groupId") ?: error("Invalid invite")
-                        val groupRef = db.collection("groups").document(groupId)
-                        val existing = groups.firstOrNull { it.id == groupId }
-                        if (existing != null) {
-                            selected = existing
-                            loadExpenses(existing)
-                            joinCode = ""
-                            status = "You are already a member of this group"
-                        } else {
-                            groupRef.update(
-                                mapOf(
-                                    "memberIds" to com.google.firebase.firestore.FieldValue.arrayUnion(uid),
-                                    "memberNames.$uid" to displayName.trim()
-                                )
-                            ).await()
-                            val refreshedGroups = loadGroups(uid)
-                            val joined = refreshedGroups.firstOrNull { it.id == groupId } ?: error("Group joined, but could not refresh its details")
-                            selected = joined
-                            loadExpenses(joined)
-                            joinCode = ""
-                            status = "Joined group"
-                        }
-                    } catch (e: Exception) { status = e.localizedMessage ?: "Could not join group" }
-                    busy = false
-                }
-            }, modifier = Modifier.fillMaxWidth()) { Text("Join group") }
-            Text("Your groups", style = MaterialTheme.typography.titleLarge)
-            if (loadingGroups) {
-                Text("Loading your saved groups…", style = MaterialTheme.typography.bodyMedium)
-            } else if (groups.isEmpty() && status.startsWith("Couldn’t load")) {
-                Text("Groups could not be loaded. Do not create a new group yet; retry after checking your internet connection.", color = MaterialTheme.colorScheme.error)
-            } else if (groups.isEmpty()) {
-                Text("No groups found for this account. Existing groups are not deleted; check that you are using the same account/device session.", style = MaterialTheme.typography.bodySmall)
+        Text(message, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+
+        when (page) {
+            Page.HOME -> {
+                Text("Your profile", style = MaterialTheme.typography.titleLarge)
+                OutlinedTextField(myName, { myName = it }, label = { Text("Your display name") }, modifier = Modifier.fillMaxWidth())
+                Button(onClick = { prefs.edit().putString("display_name", myName.trim()).apply(); message = "Name saved" }, enabled = myName.isNotBlank()) { Text("Save name") }
+                Divider()
+                Text("Create a group", style = MaterialTheme.typography.titleLarge)
+                OutlinedTextField(groupName, { groupName = it }, label = { Text("Group name") }, modifier = Modifier.fillMaxWidth())
+                Button(enabled = !busy && !loading && groupName.isNotBlank() && myName.isNotBlank(), onClick = {
+                    scope.launch {
+                        busy = true
+                        try {
+                            val code = (100000..999999).random().toString()
+                            val ref = db.collection("groups").document()
+                            ref.set(mapOf("name" to groupName.trim(), "inviteCode" to code, "memberIds" to listOf(uid), "memberNames" to mapOf(uid to myName.trim()), "ownerUid" to uid, "createdAt" to System.currentTimeMillis(), "categories" to baseCategories)).await()
+                            db.collection("invites").document(code).set(mapOf("groupId" to ref.id, "groupName" to groupName.trim(), "inviteCode" to code)).await()
+                            val created = Group(ref.id, groupName.trim(), code, listOf(Friend(uid, myName.trim())), uid)
+                            groups = groups + created; groupName = ""; openGroup(created); message = "Group created"
+                        } catch (e: Exception) { message = "Create failed: ${e.localizedMessage}" }
+                        busy = false
+                    }
+                }, modifier = Modifier.fillMaxWidth()) { Text("＋ Create group") }
+                Divider()
+                Text("Join a group", style = MaterialTheme.typography.titleLarge)
+                OutlinedTextField(joinCode, { joinCode = it.filter(Char::isDigit).take(6) }, label = { Text("6-digit invite code") }, modifier = Modifier.fillMaxWidth())
+                Button(enabled = !busy && !loading && joinCode.length == 6 && myName.isNotBlank(), onClick = {
+                    scope.launch {
+                        busy = true
+                        try {
+                            val code = joinCode.trim()
+                            val inv = db.collection("invites").document(code).get().await()
+                            require(inv.exists() && inv.getString("inviteCode") == code) { "Invite code not found" }
+                            val groupId = inv.getString("groupId") ?: error("Invalid invite")
+                            db.collection("groups").document(groupId).update(mapOf("memberIds" to FieldValue.arrayUnion(uid), "memberNames.$uid" to myName.trim())).await()
+                            val joined = refreshGroups().firstOrNull { it.id == groupId } ?: error("Group refresh failed")
+                            prefs.edit().putString("display_name", myName.trim()).apply()
+                            joinCode = ""; openGroup(joined); message = "Joined ${joined.name}"
+                        } catch (e: Exception) { message = "Join failed: ${e.localizedMessage}" }
+                        busy = false
+                    }
+                }, modifier = Modifier.fillMaxWidth()) { Text("Join group") }
+                TextButton(onClick = { page = Page.GROUPS }) { Text("My groups (${groups.size}) →") }
             }
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                groups.forEach { g ->
-                    Card(onClick = {
-                        selected = g
-                        expenses = emptyList()
-                        settlements = emptyList()
-                        status = "Loading ${g.name}…"
-                        scope.launch {
-                            try {
-                                loadExpenses(g)
-                                status = "Cloud connected • ${g.name}"
-                            } catch (e: Exception) {
-                                status = "Couldn’t load this group’s expenses. Cloud data was not deleted. ${e.localizedMessage ?: ""}"
-                            }
-                        }
-                    }, modifier = Modifier.fillMaxWidth()) {
+
+            Page.GROUPS -> {
+                Text("Your groups", style = MaterialTheme.typography.headlineSmall)
+                if (loading) CircularProgressIndicator()
+                else if (groups.isEmpty()) Text("No groups linked to this account.")
+                groups.forEach { item ->
+                    Card(onClick = { openGroup(item) }, modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(14.dp)) {
-                            Text(g.name, style = MaterialTheme.typography.titleMedium)
-                            Text("${g.members.size} members • Invite code ${g.inviteCode}")
+                            Text(item.name, style = MaterialTheme.typography.titleMedium)
+                            Text("${item.members.size} members • Invite ${item.inviteCode}")
                         }
                     }
                 }
+                Button(onClick = { page = Page.HOME }) { Text("Create / join group") }
             }
-        } else {
-            val g = selected!!
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(g.name, style = MaterialTheme.typography.titleLarge)
-                TextButton(onClick = { selected = null }) { Text("All groups") }
-            }
-            Text("Invite code: ${g.inviteCode}")
-            Button(onClick = {
-                val joinLink = "pangu://join?code=${g.inviteCode}"
-                val apkLink = "https://github.com/vasantharaidu/SplitMate-Android/releases/latest/download/Pangu.apk"
-                shareText(
-                    "Join my Pangu group '${g.name}'.\\n\\n" +
-                    "If Pangu is installed, tap this invite link: ${joinLink}\\n\\n" +
-                    "Download Pangu APK: ${apkLink}\\n" +
-                    "After installing, tap the invite link again.\\n\\n" +
-                    "Invite code: ${g.inviteCode}\\n" +
-                    "Google Play version: Coming soon"
-                )
-            }, modifier = Modifier.fillMaxWidth()) { Text("Share group invite") }
-            OutlinedTextField(value = expenseTitle, onValueChange = { expenseTitle = it }, label = { Text("Expense description") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(value = amount, onValueChange = { amount = it.filter { c -> c.isDigit() || c == '.' } }, label = { Text("Amount (₹)") }, modifier = Modifier.fillMaxWidth())
-            var payerId by remember(g.id) { mutableStateOf(uid) }
-            var payerName by remember(g.id) { mutableStateOf(g.members.firstOrNull { it.uid == uid }?.name ?: "Me") }
-            var expanded by remember { mutableStateOf(false) }
-            ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
-                OutlinedTextField(value = payerName, onValueChange = {}, readOnly = true, label = { Text("Paid by") }, modifier = Modifier.menuAnchor().fillMaxWidth())
-                ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                    g.members.forEach { m -> DropdownMenuItem(text = { Text(m.name) }, onClick = { payerId = m.uid; payerName = m.name; expanded = false }) }
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = splitMode == "Equal", onClick = { splitMode = "Equal" }, label = { Text("Equal split") })
-                FilterChip(selected = splitMode == "Custom", onClick = { splitMode = "Custom" }, label = { Text("Custom split") })
-            }
-            val totalAmount = amount.toDoubleOrNull() ?: 0.0
-            val customEnteredTotal = g.members.sumOf { member -> customShareInputs[member.uid]?.toDoubleOrNull() ?: 0.0 }
-            val customExpectedTotal = if (customShareMode == "Percentage") 100.0 else totalAmount
-            val customSplitValid = splitMode != "Custom" || (
-                g.members.isNotEmpty() &&
-                g.members.all { member ->
-                    val value = customShareInputs[member.uid]?.toDoubleOrNull()
-                    value != null && value >= 0.0 && (customShareMode != "Percentage" || value <= 100.0)
-                } && abs(customEnteredTotal - customExpectedTotal) < 0.01
-            )
-            if (splitMode == "Custom") {
-                Text("Custom split by member", style = MaterialTheme.typography.titleMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = customShareMode == "Amount", onClick = { customShareMode = "Amount" }, label = { Text("Share amount ₹") })
-                    FilterChip(selected = customShareMode == "Percentage", onClick = { customShareMode = "Percentage" }, label = { Text("Share %") })
-                }
-                g.members.forEach { member ->
-                    val entered = customShareInputs[member.uid].orEmpty()
-                    val enteredValue = entered.toDoubleOrNull() ?: 0.0
-                    val shareAmount = if (customShareMode == "Percentage") totalAmount * enteredValue / 100.0 else enteredValue
-                    val sharePercent = if (totalAmount > 0.0) shareAmount / totalAmount * 100.0 else 0.0
+
+            Page.DETAILS -> {
+                if (g == null) { Text("Select a group."); Button(onClick = { page = Page.GROUPS }) { Text("Groups") } }
+                else {
+                    Text(g.name, style = MaterialTheme.typography.headlineSmall)
+                    Text("${g.members.size} members • ${expenses.size} expenses")
                     Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(member.name, style = MaterialTheme.typography.titleMedium)
-                            OutlinedTextField(
-                                value = entered,
-                                onValueChange = { value ->
-                                    if (value.isEmpty() || value.matches(Regex("^[0-9]*(\\.[0-9]{0,2})?$"))) {
-                                        customShareInputs = customShareInputs + (member.uid to value)
-                                    }
-                                },
-                                label = { Text(if (customShareMode == "Percentage") "Share percentage (%)" else "Share amount (₹)") },
-                                modifier = Modifier.fillMaxWidth(),
-                                singleLine = true
-                            )
-                            Text("Share value: ₹${"%.2f".format(shareAmount)}  •  ${"%.2f".format(sharePercent)}%", style = MaterialTheme.typography.bodySmall)
+                        Column(Modifier.padding(14.dp)) {
+                            Text("Invite code", style = MaterialTheme.typography.labelMedium)
+                            Text(g.inviteCode, style = MaterialTheme.typography.headlineMedium)
+                            Button(onClick = { share("Join my Pangu group '${g.name}'.\nInvite link: pangu://join?code=${g.inviteCode}\nInvite code: ${g.inviteCode}\nDownload: https://github.com/vasantharaidu/SplitMate-Android/releases/latest/download/Pangu.apk") }, modifier = Modifier.fillMaxWidth()) { Text("Share invite") }
                         }
                     }
-                }
-                Text("Entered total: ${"%.2f".format(customEnteredTotal)} ${if (customShareMode == "Percentage") "%" else "₹"} / ${"%.2f".format(customExpectedTotal)} ${if (customShareMode == "Percentage") "%" else "₹"}", style = MaterialTheme.typography.labelMedium)
-                Text(
-                    if (customSplitValid) "Custom split total matches." else "Shares must add up to ${"%.2f".format(customExpectedTotal)} ${if (customShareMode == "Percentage") "%" else "₹"}.",
-                    color = if (customSplitValid) Color(0xFF2E7D32) else MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-            Button(enabled = !busy && expenseTitle.isNotBlank() && totalAmount > 0 && g.members.isNotEmpty() && customSplitValid, onClick = {
-                scope.launch {
-                    busy = true
-                    try {
-                        val total = totalAmount
-                        val shares = if (splitMode == "Equal") {
-                            val each = total / g.members.size
-                            g.members.mapIndexed { i, m -> m.uid to if (i == g.members.lastIndex) total - each * i else each }.toMap()
-                        } else {
-                            val enteredValues = g.members.map { m -> customShareInputs[m.uid]?.toDoubleOrNull() ?: error("Enter a share for ${m.name}") }
-                            val expected = if (customShareMode == "Percentage") 100.0 else total
-                            require(abs(enteredValues.sum() - expected) < 0.01) {
-                                "Custom shares must add up to ${"%.2f".format(expected)} ${if (customShareMode == "Percentage") "%" else "₹"}"
-                            }
-                            g.members.mapIndexed { i, m ->
-                                m.uid to if (customShareMode == "Percentage") total * enteredValues[i] / 100.0 else enteredValues[i]
-                            }.toMap()
-                        }
-                        db.collection("groups").document(g.id).collection("expenses").add(
-                            mapOf("title" to expenseTitle.trim(), "amount" to total, "paidBy" to payerId,
-                                "paidByName" to payerName, "shares" to shares, "createdAt" to System.currentTimeMillis())
-                        ).await()
-                        expenseTitle = ""; amount = ""; customShareInputs = emptyMap(); loadExpenses(g); status = "Expense saved to cloud"
-                    } catch (e: Exception) { status = e.localizedMessage ?: "Could not save expense" }
-                    busy = false
-                }
-            }, modifier = Modifier.fillMaxWidth()) { Text("Add expense") }
-            Text("Balances", style = MaterialTheme.typography.titleLarge)
-            val net = g.members.associate { it.uid to 0.0 }.toMutableMap()
-            expenses.forEach { e ->
-                net[e.paidBy] = (net[e.paidBy] ?: 0.0) + e.amount
-                e.shares.forEach { (id, share) -> net[id] = (net[id] ?: 0.0) - share }
-            }
-            // A completed payment reduces the debtor's outstanding debt and the creditor's receivable.
-            settlements.forEach { payment ->
-                net[payment.fromUid] = (net[payment.fromUid] ?: 0.0) + payment.amount
-                net[payment.toUid] = (net[payment.toUid] ?: 0.0) - payment.amount
-            }
-            val suggestions = suggestSettlements(g.members, net)
-            g.members.forEach { m ->
-                val v = net[m.uid] ?: 0.0
-                Text("${m.name}: ${if (v >= 0) "gets back" else "owes"} ₹${"%.2f".format(abs(v))}")
-            }
-            Text("Settle up", style = MaterialTheme.typography.titleLarge)
-            if (suggestions.isEmpty()) {
-                Text("All balances are settled. No payments are due.", color = Color(0xFF2E7D32))
-            } else {
-                suggestions.forEach { suggestion ->
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("${suggestion.from.name} pays ${suggestion.to.name}", style = MaterialTheme.typography.titleMedium)
-                            Text("₹${"%.2f".format(suggestion.amount)}", style = MaterialTheme.typography.titleLarge)
-                            Button(enabled = !busy, onClick = {
-                                scope.launch {
-                                    busy = true
-                                    try {
-                                        db.collection("groups").document(g.id).collection("settlements").add(
-                                            mapOf(
-                                                "fromUid" to suggestion.from.uid,
-                                                "fromName" to suggestion.from.name,
-                                                "toUid" to suggestion.to.uid,
-                                                "toName" to suggestion.to.name,
-                                                "amount" to suggestion.amount,
-                                                "recordedBy" to uid,
-                                                "createdAt" to System.currentTimeMillis()
-                                            )
-                                        ).await()
-                                        loadExpenses(g)
-                                        status = "Settlement recorded"
-                                    } catch (e: Exception) {
-                                        status = e.localizedMessage ?: "Could not record settlement"
-                                    }
-                                    busy = false
+                    Text("Members", style = MaterialTheme.typography.titleLarge)
+                    g.members.forEach { m ->
+                        Card(Modifier.fillMaxWidth()) {
+                            Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(m.name, style = MaterialTheme.typography.titleMedium)
+                                    Text(if (m.uid == g.ownerUid) "Group admin" else "Member")
+                                    val b = balances[m.uid] ?: 0.0
+                                    Text(if (b > .01) "Gets back ₹${"%.2f".format(b)}" else if (b < -.01) "Owes ₹${"%.2f".format(abs(b))}" else "Settled")
                                 }
-                            }) { Text("Record payment") }
+                                if (uid == g.ownerUid && m.uid != g.ownerUid) {
+                                    TextButton(enabled = !busy, onClick = {
+                                        val b = balances[m.uid] ?: 0.0
+                                        if (abs(b) > .01) message = "Settle ${m.name}'s balance before removing."
+                                        else scope.launch {
+                                            busy = true
+                                            try {
+                                                db.collection("groups").document(g.id).update(mapOf("memberIds" to FieldValue.arrayRemove(m.uid), "memberNames.${m.uid}" to FieldValue.delete())).await()
+                                                val updated = refreshGroups().firstOrNull { it.id == g.id } ?: error("Group missing after update")
+                                                selected = updated; message = "${m.name} removed. Historical expenses are retained."
+                                            } catch (e: Exception) { message = "Remove failed: ${e.localizedMessage}" }
+                                            busy = false
+                                        }
+                                    }) { Text("Remove", color = MaterialTheme.colorScheme.error) }
+                                }
+                            }
                         }
                     }
-                }
-            }
-            Text("Settlement history • ${settlements.size}", style = MaterialTheme.typography.titleLarge)
-            if (settlements.isEmpty()) {
-                Text("No settlements recorded yet.", style = MaterialTheme.typography.bodySmall)
-            } else {
-                settlements.reversed().forEach { payment ->
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(10.dp)) {
-                            Text("${payment.fromName} paid ${payment.toName}", style = MaterialTheme.typography.titleMedium)
-                            Text("₹${"%.2f".format(payment.amount)}")
-                            Text(SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(payment.createdAt)),
-                                style = MaterialTheme.typography.labelSmall)
+                    if (uid == g.ownerUid) Text("Only the group admin can remove members. Members must have zero outstanding balance; historical expenses remain.", style = MaterialTheme.typography.bodySmall)
+                    Text("Balances", style = MaterialTheme.typography.titleLarge)
+                    g.members.forEach { m ->
+                        val b = balances[m.uid] ?: 0.0
+                        Text("${m.name}: ${if (b >= 0) "gets back" else "owes"} ₹${"%.2f".format(abs(b))}")
+                    }
+                    Divider()
+                    Text("Add expense", style = MaterialTheme.typography.titleLarge)
+                    OutlinedTextField(title, { title = it }, label = { Text("Expense description") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(amountText, { amountText = it.filter { ch -> ch.isDigit() || ch == '.' } }, label = { Text("Amount (₹)") }, modifier = Modifier.fillMaxWidth())
+                    ExposedDropdownMenuBox(expanded = categoryMenu, onExpandedChange = { categoryMenu = it }) {
+                        OutlinedTextField(category, {}, readOnly = true, label = { Text("Category") }, modifier = Modifier.menuAnchor().fillMaxWidth())
+                        ExposedDropdownMenu(expanded = categoryMenu, onDismissRequest = { categoryMenu = false }) {
+                            categories.forEach { c -> DropdownMenuItem(text = { Text(c) }, onClick = { category = c; categoryMenu = false }) }
                         }
                     }
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { csvExport() }) { Text("Export / share CSV") }
-                OutlinedButton(onClick = {
-                    val summary = buildString {
-                        append("SplitMate • ${g.name}\n")
-                        net.forEach { (id, value) ->
-                            val n = g.members.firstOrNull { it.uid == id }?.name ?: "Friend"
-                            append("$n: ${if (value >= 0) "gets back" else "owes"} ₹${"%.2f".format(abs(value))}\n")
+                    LaunchedEffect(g.id, uid) {
+                        if (g.members.none { it.uid == payerId }) {
+                            val me = g.members.firstOrNull { it.uid == uid } ?: g.members.firstOrNull()
+                            payerId = me?.uid.orEmpty(); payerName = me?.name.orEmpty()
                         }
                     }
-                    shareText(summary)
-                }) { Text("WhatsApp / share") }
-            }
-            Text("Expenses • ${expenses.size}", style = MaterialTheme.typography.titleLarge)
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                expenses.reversed().forEach { e ->
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(12.dp)) {
-                            Text(e.title, style = MaterialTheme.typography.titleMedium)
-                            Text("₹${"%.2f".format(e.amount)} • paid by ${e.paidByName}")
-                            Text(SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(e.createdAt)))
+                    ExposedDropdownMenuBox(expanded = payerMenu, onExpandedChange = { payerMenu = it }) {
+                        OutlinedTextField(payerName, {}, readOnly = true, label = { Text("Paid by") }, modifier = Modifier.menuAnchor().fillMaxWidth())
+                        ExposedDropdownMenu(expanded = payerMenu, onDismissRequest = { payerMenu = false }) {
+                            g.members.forEach { m -> DropdownMenuItem(text = { Text(m.name) }, onClick = { payerId = m.uid; payerName = m.name; payerMenu = false }) }
                         }
                     }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(splitMode == "Equal", { splitMode = "Equal" }, label = { Text("Equal") })
+                        FilterChip(splitMode == "Custom", { splitMode = "Custom" }, label = { Text("Custom") })
+                    }
+                    val total = amountText.toDoubleOrNull() ?: 0.0
+                    val entered = g.members.sumOf { customShares[it.uid]?.toDoubleOrNull() ?: 0.0 }
+                    val expected = if (customMode == "Percentage") 100.0 else total
+                    val valid = splitMode != "Custom" || (g.members.all { m -> customShares[m.uid]?.toDoubleOrNull()?.let { it >= 0 && (customMode != "Percentage" || it <= 100) } == true } && abs(entered - expected) < .01)
+                    if (splitMode == "Custom") {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(customMode == "Amount", { customMode = "Amount" }, label = { Text("Amounts ₹") })
+                            FilterChip(customMode == "Percentage", { customMode = "Percentage" }, label = { Text("Percent %") })
+                        }
+                        g.members.forEach { m ->
+                            OutlinedTextField(customShares[m.uid].orEmpty(), { v -> if (v.isEmpty() || v.matches(Regex("^[0-9]*(\\.[0-9]{0,2})?$"))) customShares = customShares + (m.uid to v) }, label = { Text("${m.name} • ${if (customMode == "Percentage") "%" else "₹"}") }, modifier = Modifier.fillMaxWidth())
+                        }
+                        Text("Total entered: ${"%.2f".format(entered)} / ${"%.2f".format(expected)}")
+                    }
+                    Button(enabled = !busy && title.isNotBlank() && total > 0 && valid && payerId.isNotBlank(), onClick = {
+                        scope.launch {
+                            busy = true
+                            try {
+                                val shares = if (splitMode == "Equal") {
+                                    val each = total / g.members.size
+                                    g.members.mapIndexed { i, m -> m.uid to if (i == g.members.lastIndex) total - each * i else each }.toMap()
+                                } else g.members.map { m ->
+                                    val v = customShares[m.uid]?.toDoubleOrNull() ?: error("Enter ${m.name}'s share")
+                                    m.uid to if (customMode == "Percentage") total * v / 100 else v
+                                }.toMap()
+                                require(abs(shares.values.sum() - total) < .02) { "Shares must equal the expense total." }
+                                db.collection("groups").document(g.id).collection("expenses").add(mapOf("title" to title.trim(), "amount" to total, "paidBy" to payerId, "paidByName" to payerName, "shares" to shares, "category" to category, "createdAt" to System.currentTimeMillis())).await()
+                                title = ""; amountText = ""; customShares = emptyMap(); refreshGroupData(g); message = "Expense saved"
+                            } catch (e: Exception) { message = "Save failed: ${e.localizedMessage}" }
+                            busy = false
+                        }
+                    }, modifier = Modifier.fillMaxWidth()) { Text("＋ Add expense") }
+                    Text("Settle up", style = MaterialTheme.typography.titleLarge)
+                    val suggestions = settleSuggestions(g.members, balances)
+                    if (suggestions.isEmpty()) Text("All balances are settled.")
+                    suggestions.forEach { s ->
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(12.dp)) {
+                                Text("${s.from.name} pays ${s.to.name} • ₹${"%.2f".format(s.amount)}")
+                                Button(enabled = !busy, onClick = {
+                                    scope.launch {
+                                        busy = true
+                                        try {
+                                            db.collection("groups").document(g.id).collection("settlements").add(mapOf("fromUid" to s.from.uid, "fromName" to s.from.name, "toUid" to s.to.uid, "toName" to s.to.name, "amount" to s.amount, "recordedBy" to uid, "createdAt" to System.currentTimeMillis())).await()
+                                            refreshGroupData(g); message = "Payment recorded"
+                                        } catch (e: Exception) { message = "Payment failed: ${e.localizedMessage}" }
+                                        busy = false
+                                    }
+                                }) { Text("Record payment") }
+                            }
+                        }
+                    }
+                    Text("Expense history (${expenses.size})", style = MaterialTheme.typography.titleLarge)
+                    expenses.sortedByDescending { it.createdAt }.forEach { e ->
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(12.dp)) {
+                                Text(e.title, style = MaterialTheme.typography.titleMedium)
+                                Text("₹${"%.2f".format(e.amount)} • ${e.category} • paid by ${e.paidByName}")
+                                Text(SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(e.createdAt)))
+                                e.shares.forEach { (id, value) -> Text("${g.members.firstOrNull { it.uid == id }?.name ?: "Former member"}: ₹${"%.2f".format(value)}", style = MaterialTheme.typography.bodySmall) }
+                            }
+                        }
+                    }
+                    Text("Settlement history (${settlements.size})", style = MaterialTheme.typography.titleLarge)
+                    settlements.sortedByDescending { it.createdAt }.forEach { s -> Text("${s.fromName} paid ${s.toName} ₹${"%.2f".format(s.amount)}") }
                 }
             }
-        }
-        if (showExitDialog) {
-            AlertDialog(
-                onDismissRequest = { showExitDialog = false },
-                title = { Text("Exit Pangu?") },
-                text = { Text("Are you sure you want to close the application?") },
-                confirmButton = {
-                    TextButton(onClick = {
-                        showExitDialog = false
-                        (context as? Activity)?.finishAffinity()
-                    }) { Text("Exit") }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showExitDialog = false }) { Text("Cancel") }
+
+            Page.CATEGORIES -> {
+                if (g == null) Text("Select a group first.")
+                else {
+                    Text("Spending categories", style = MaterialTheme.typography.headlineSmall)
+                    val totals = expenses.groupBy { it.category }.mapValues { it.value.sumOf { e -> e.amount } }.toList().sortedByDescending { it.second }
+                    val max = (totals.maxOfOrNull { it.second } ?: 1.0).coerceAtLeast(1.0)
+                    totals.forEach { (name, value) ->
+                        Text("$name • ₹${"%.2f".format(value)}")
+                        LinearProgressIndicator(progress = { (value / max).toFloat() }, modifier = Modifier.fillMaxWidth())
+                    }
+                    OutlinedTextField(categoryToAdd, { categoryToAdd = it }, label = { Text("New category") }, modifier = Modifier.fillMaxWidth())
+                    Button(enabled = categoryToAdd.isNotBlank() && categoryToAdd.trim() !in categories && !busy, onClick = {
+                        scope.launch {
+                            busy = true
+                            try {
+                                val updated = (categories + categoryToAdd.trim()).distinct()
+                                db.collection("groups").document(g.id).update("categories", updated).await()
+                                categories = updated; categoryToAdd = ""; message = "Category added"
+                            } catch (e: Exception) { message = "Category save failed: ${e.localizedMessage}" }
+                            busy = false
+                        }
+                    }) { Text("Add category") }
+                    categories.forEach { Text("• $it") }
                 }
-            )
+            }
+
+            Page.CHARTS -> {
+                if (g == null) Text("Select a group first.")
+                else {
+                    Text("Charts & reports", style = MaterialTheme.typography.headlineSmall)
+                    Text("Total spending • ₹${"%.2f".format(expenses.sumOf { it.amount })}", style = MaterialTheme.typography.titleLarge)
+                    Text("Category breakdown", style = MaterialTheme.typography.titleMedium)
+                    val totals = expenses.groupBy { it.category }.mapValues { it.value.sumOf { e -> e.amount } }.toList().sortedByDescending { it.second }
+                    val max = (totals.maxOfOrNull { it.second } ?: 1.0).coerceAtLeast(1.0)
+                    totals.forEach { (name, value) ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(name); Text("₹${"%.2f".format(value)}") }
+                        LinearProgressIndicator(progress = { (value / max).toFloat() }, modifier = Modifier.fillMaxWidth())
+                    }
+                    Divider()
+                    Text("Member spending", style = MaterialTheme.typography.titleMedium)
+                    g.members.forEach { m ->
+                        val value = expenses.sumOf { it.shares[m.uid] ?: 0.0 }
+                        Text("${m.name} • ₹${"%.2f".format(value)}")
+                        LinearProgressIndicator(progress = { (value / (expenses.maxOfOrNull { it.amount } ?: 1.0).coerceAtLeast(1.0)).toFloat().coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+                    }
+                    Text("Monthly totals", style = MaterialTheme.typography.titleMedium)
+                    expenses.groupBy { SimpleDateFormat("MMM yyyy", Locale.getDefault()).format(Date(it.createdAt)) }.forEach { (month, items) -> Text("$month • ₹${"%.2f".format(items.sumOf { it.amount })}") }
+                }
+            }
+
+            Page.EXPORT -> {
+                if (g == null) Text("Select a group first.")
+                else {
+                    Text("Export reports", style = MaterialTheme.typography.headlineSmall)
+                    Text("${g.name} • ${expenses.size} expenses")
+                    Button(onClick = { xlsxLauncher.launch("Pangu-${g.name.replace(Regex("[^A-Za-z0-9_-]"), "_")}.xlsx") }, modifier = Modifier.fillMaxWidth()) { Text("Export Excel (.xlsx)") }
+                    Button(onClick = { pdfLauncher.launch("Pangu-${g.name.replace(Regex("[^A-Za-z0-9_-]"), "_")}.pdf") }, modifier = Modifier.fillMaxWidth()) { Text("Export PDF") }
+                    OutlinedButton(onClick = {
+                        val csv = buildString {
+                            append("Date,Expense,Category,Amount,Paid by,Member,Share\n")
+                            expenses.forEach { e -> e.shares.forEach { (id, share) ->
+                                val member = g.members.firstOrNull { it.uid == id }?.name ?: "Former member"
+                                val cols = listOf(SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(e.createdAt)), e.title, e.category, e.amount.toString(), e.paidByName, member, share.toString())
+                                append(cols.joinToString(",") { "\"${it.replace("\"", "\"\"")}\"" }).append("\n")
+                            } }
+                        }
+                        share(csv)
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Share CSV") }
+                    OutlinedButton(onClick = {
+                        val report = buildString {
+                            append("Pangu • ${g.name}\n")
+                            g.members.forEach { m ->
+                                val b = balances[m.uid] ?: 0.0
+                                append("${m.name}: ${if (b >= 0) "gets back" else "owes"} ₹${"%.2f".format(abs(b))}\n")
+                            }
+                        }
+                        share(report)
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Share balance summary") }
+                    Text("Choose a destination such as Downloads or Drive in the Android file picker.", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+
+            Page.SETTINGS -> {
+                Text("Settings", style = MaterialTheme.typography.headlineSmall)
+                OutlinedTextField(myName, { myName = it }, label = { Text("Display name") }, modifier = Modifier.fillMaxWidth())
+                Button(onClick = { prefs.edit().putString("display_name", myName.trim()).apply(); message = "Settings saved" }, enabled = myName.isNotBlank()) { Text("Save settings") }
+                Text("Currency: Indian Rupee (₹)")
+                Text("Data is stored in Firebase Cloud Firestore. Exit only closes the app.")
+                Text("Sign-in: anonymous device identity. Reinstalling or changing phones can create a new identity; account recovery requires linking a permanent sign-in method.")
+            }
         }
     }
+
+    if (exitDialog) AlertDialog(
+        onDismissRequest = { exitDialog = false },
+        title = { Text("Exit Pangu?") },
+        text = { Text("Your cloud data remains saved. This only closes the app.") },
+        confirmButton = { TextButton(onClick = { exitDialog = false; (context as? Activity)?.finishAffinity() }) { Text("Exit") } },
+        dismissButton = { TextButton(onClick = { exitDialog = false }) { Text("Cancel") } }
+    )
 }
