@@ -197,15 +197,22 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
             Box {
                 IconButton(onClick = { menu = true }) { Text("☰", style = MaterialTheme.typography.headlineMedium) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text("⌂  Home") }, onClick = { menu = false; page = Page.HOME })
-                    DropdownMenuItem(text = { Text("▣  Groups") }, onClick = { menu = false; page = Page.GROUPS })
-                    if (g != null) {
-                        DropdownMenuItem(text = { Text("♙  Group details / members") }, onClick = { menu = false; page = Page.DETAILS })
-                        DropdownMenuItem(text = { Text("▤  Categories") }, onClick = { menu = false; page = Page.CATEGORIES })
-                        DropdownMenuItem(text = { Text("◔  Charts & reports") }, onClick = { menu = false; page = Page.CHARTS })
-                        DropdownMenuItem(text = { Text("⇩  Export Excel / PDF") }, onClick = { menu = false; page = Page.EXPORT })
+                    @Composable
+                    fun menuItem(label: String, destination: Page) {
+                        DropdownMenuItem(
+                            text = { Text(label) },
+                            onClick = { menu = false; page = destination }
+                        )
                     }
-                    DropdownMenuItem(text = { Text("⚙  Settings") }, onClick = { menu = false; page = Page.SETTINGS })
+                    menuItem("⌂  Home", Page.HOME)
+                    menuItem("▣  Groups", Page.GROUPS)
+                    if (g != null) {
+                        menuItem("♙  Group details / members", Page.DETAILS)
+                        menuItem("▤  Categories", Page.CATEGORIES)
+                        menuItem("◔  Charts & reports", Page.CHARTS)
+                        menuItem("⇩  Export Excel / PDF", Page.EXPORT)
+                    }
+                    menuItem("⚙  Settings", Page.SETTINGS)
                     DropdownMenuItem(text = { Text("↪  Exit") }, onClick = { menu = false; exitDialog = true })
                 }
             }
