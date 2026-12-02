@@ -197,18 +197,15 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
             Box {
                 IconButton(onClick = { menu = true }) { Text("☰", style = MaterialTheme.typography.headlineMedium) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    fun item(label: String, destination: Page) {
-                        DropdownMenuItem(text = { Text(label) }, onClick = { menu = false; page = destination })
-                    }
-                    item("⌂  Home", Page.HOME)
-                    item("▣  Groups", Page.GROUPS)
+                    DropdownMenuItem(text = { Text("⌂  Home") }, onClick = { menu = false; page = Page.HOME })
+                    DropdownMenuItem(text = { Text("▣  Groups") }, onClick = { menu = false; page = Page.GROUPS })
                     if (g != null) {
-                        item("♙  Group details / members", Page.DETAILS)
-                        item("▤  Categories", Page.CATEGORIES)
-                        item("◔  Charts & reports", Page.CHARTS)
-                        item("⇩  Export Excel / PDF", Page.EXPORT)
+                        DropdownMenuItem(text = { Text("♙  Group details / members") }, onClick = { menu = false; page = Page.DETAILS })
+                        DropdownMenuItem(text = { Text("▤  Categories") }, onClick = { menu = false; page = Page.CATEGORIES })
+                        DropdownMenuItem(text = { Text("◔  Charts & reports") }, onClick = { menu = false; page = Page.CHARTS })
+                        DropdownMenuItem(text = { Text("⇩  Export Excel / PDF") }, onClick = { menu = false; page = Page.EXPORT })
                     }
-                    item("⚙  Settings", Page.SETTINGS)
+                    DropdownMenuItem(text = { Text("⚙  Settings") }, onClick = { menu = false; page = Page.SETTINGS })
                     DropdownMenuItem(text = { Text("↪  Exit") }, onClick = { menu = false; exitDialog = true })
                 }
             }
