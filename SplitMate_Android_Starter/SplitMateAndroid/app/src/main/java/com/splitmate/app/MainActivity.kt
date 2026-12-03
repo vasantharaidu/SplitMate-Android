@@ -604,7 +604,8 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                     scope.launch {
                         busy = true
                         try {
-                            val groupRef = db.collection("groups").document(g!!.id)
+                            val group = g ?: error("Select a group before removing a member")
+                            val groupRef = db.collection("groups").document(group.id)
                             val batch = db.batch()
                             batch.update(groupRef, mapOf(
                                 "memberIds" to FieldValue.arrayRemove(target.uid),
@@ -614,12 +615,12 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                             val eventRef = groupRef.collection("memberEvents").document()
                             batch.set(eventRef, mapOf(
                                 "action" to "removed", "actorUid" to uid,
-                                "actorName" to (g.members.firstOrNull { it.uid == uid }?.name ?: myName),
+                                "actorName" to (group.members.firstOrNull { it.uid == uid }?.name ?: myName),
                                 "targetUid" to target.uid, "targetName" to target.name,
                                 "createdAt" to System.currentTimeMillis()
                             ))
                             batch.commit().await()
-                            val updated = refreshGroups().firstOrNull { it.id == g.id } ?: error("Group refresh failed")
+                            val updated = refreshGroups().firstOrNull { it.id == group.id } ?: error("Group refresh failed")
                             selected = updated
                             refreshGroupData(updated)
                             message = "${target.name} removed. Historical expenses and balances are retained."
