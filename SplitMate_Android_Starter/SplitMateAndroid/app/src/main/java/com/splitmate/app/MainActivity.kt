@@ -8,11 +8,13 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.google.firebase.FirebaseApp
@@ -58,7 +60,19 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         invite.value = intent?.data?.getQueryParameter("code")
         FirebaseApp.initializeApp(this)
-        setContent { MaterialTheme { PanguApp(invite) } }
+        setContent {
+            MaterialTheme(
+                colorScheme = lightColorScheme(
+                    primary = Color(0xFF155EEF),
+                    onPrimary = Color.White,
+                    secondary = Color(0xFF12A879),
+                    tertiary = Color(0xFFF79009),
+                    background = Color(0xFFF5F7FB),
+                    surface = Color.White,
+                    error = Color(0xFFD92D20)
+                )
+            ) { PanguApp(invite) }
+        }
     }
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent); setIntent(intent); invite.value = intent.data?.getQueryParameter("code")
@@ -201,10 +215,10 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
         net
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column(Modifier.weight(1f)) {
-                Text("Pangu", style = MaterialTheme.typography.headlineLarge)
+                Text("Pangu", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.primary)
                 Text("Shared expenses, settled simply", style = MaterialTheme.typography.bodySmall)
             }
             Box {
