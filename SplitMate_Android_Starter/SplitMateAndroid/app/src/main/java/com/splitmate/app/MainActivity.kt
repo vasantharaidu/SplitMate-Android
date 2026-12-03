@@ -27,6 +27,7 @@ import kotlinx.coroutines.tasks.await
 import java.util.Date
 import java.text.SimpleDateFormat
 import java.util.Locale
+import java.security.SecureRandom
 import kotlin.math.abs
 
 data class Friend(val uid: String = "", val name: String = "")
@@ -35,6 +36,8 @@ data class Group(val id: String = "", val name: String = "", val inviteCode: Str
 data class Settlement(val id: String = "", val fromUid: String = "", val fromName: String = "", val toUid: String = "", val toName: String = "", val amount: Double = 0.0, val createdAt: Long = System.currentTimeMillis())
 data class SettlementSuggestion(val from: Friend, val to: Friend, val amount: Double)
 data class MemberEvent(val id: String = "", val action: String = "", val actorUid: String = "", val actorName: String = "", val targetUid: String = "", val targetName: String = "", val createdAt: Long = 0L)
+
+private fun newInviteToken(): String = ByteArray(32).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
 
 private val baseCategories = listOf("Food & Drinks", "Groceries", "Travel", "Transport", "Accommodation", "Shopping", "Entertainment", "Utilities", "Medical", "Rent", "Other")
 
@@ -248,6 +251,17 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
 
         when (page) {
             Page.HOME -> {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF155EEF)),
+                    shape = MaterialTheme.shapes.extraLarge
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("WELCOME TO PANGU", style = MaterialTheme.typography.labelMedium, color = Color(0xFFDCE7FF))
+                        Text("Shared spending,\nsorted together.", style = MaterialTheme.typography.headlineMedium, color = Color.White)
+                        Text("${groups.size} group(s) connected • Your records stay synced", style = MaterialTheme.typography.bodyMedium, color = Color.White)
+                    }
+                }
                 Text("Your profile", style = MaterialTheme.typography.titleLarge)
                 OutlinedTextField(myName, { myName = it }, label = { Text("Your display name") }, modifier = Modifier.fillMaxWidth())
                 Button(onClick = { prefs.edit().putString("display_name", myName.trim()).apply(); message = "Name saved" }, enabled = myName.isNotBlank()) { Text("Save name") }
@@ -258,7 +272,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                     scope.launch {
                         busy = true
                         try {
-                            val code = (100000..999999).random().toString()
+                            val code = newInviteToken()
                             val ref = db.collection("groups").document()
                             ref.set(mapOf("name" to groupName.trim(), "inviteCode" to code, "memberIds" to listOf(uid), "memberNames" to mapOf(uid to myName.trim()), "ownerUid" to uid, "createdAt" to System.currentTimeMillis(), "categories" to baseCategories, "formerMemberIds" to emptyList<String>(), "lastMembershipEventId" to "")).await()
                             db.collection("invites").document(code).set(mapOf("groupId" to ref.id, "groupName" to groupName.trim(), "inviteCode" to code)).await()
@@ -270,8 +284,8 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                 }, modifier = Modifier.fillMaxWidth()) { Text("＋ Create group") }
                 Divider()
                 Text("Join a group", style = MaterialTheme.typography.titleLarge)
-                OutlinedTextField(joinCode, { joinCode = it.filter(Char::isDigit).take(6) }, label = { Text("6-digit invite code") }, modifier = Modifier.fillMaxWidth())
-                Button(enabled = !busy && !loading && joinCode.length == 6 && myName.isNotBlank(), onClick = {
+                OutlinedTextField(joinCode, { joinCode = it.filter { ch -> ch.isDigit() || ch.lowercaseChar() in 'a'..'f' }.take(64).lowercase() }, label = { Text("Secure invite token (64 characters)") }, supportingText = { Text("Paste the token from a Pangu group invitation.") }, modifier = Modifier.fillMaxWidth())
+                Button(enabled = !busy && !loading && joinCode.length == 64 && myName.isNotBlank(), onClick = {
                     scope.launch {
                         busy = true
                         try {
@@ -298,7 +312,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                     Card(onClick = { openGroup(item) }, modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(14.dp)) {
                             Text(item.name, style = MaterialTheme.typography.titleMedium)
-                            Text("${item.members.size} members • Invite ${item.inviteCode}")
+                            Text("${item.members.size} members • Secure invite ready")
                         }
                     }
                 }
@@ -309,11 +323,36 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                 if (g == null) { Text("Select a group."); Button(onClick = { page = Page.GROUPS }) { Text("Groups") } }
                 else {
                     Text(g.name, style = MaterialTheme.typography.headlineSmall)
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF1FF)),
+                        shape = MaterialTheme.shapes.extraLarge
+                    ) {
+                        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("GROUP OVERVIEW", style = MaterialTheme.typography.labelMedium, color = Color(0xFF155EEF))
+                            Text("₹${"%.2f".format(expenses.sumOf { it.amount })}", style = MaterialTheme.typography.headlineLarge, color = Color(0xFF101828))
+                            Text("Total recorded expenses", style = MaterialTheme.typography.bodyMedium, color = Color(0xFF475467))
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("${g.members.size}", style = MaterialTheme.typography.titleLarge, color = Color(0xFF155EEF))
+                                    Text("Members", style = MaterialTheme.typography.bodySmall)
+                                }
+                                Column(Modifier.weight(1f)) {
+                                    Text("${expenses.size}", style = MaterialTheme.typography.titleLarge, color = Color(0xFF155EEF))
+                                    Text("Expenses", style = MaterialTheme.typography.bodySmall)
+                                }
+                                Column(Modifier.weight(1f)) {
+                                    Text("${settlements.size}", style = MaterialTheme.typography.titleLarge, color = Color(0xFF155EEF))
+                                    Text("Payments", style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                    }
                     Text("${g.members.size} members • ${expenses.size} expenses")
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(14.dp)) {
                             Text("Invite code", style = MaterialTheme.typography.labelMedium)
-                            Text(g.inviteCode, style = MaterialTheme.typography.headlineMedium)
+                            Text(g.inviteCode, style = MaterialTheme.typography.bodySmall)
                             Button(onClick = { share("Join my Pangu group '${g.name}'.\nInvite link: pangu://join?code=${g.inviteCode}\nInvite code: ${g.inviteCode}\nDownload: https://github.com/vasantharaidu/SplitMate-Android/releases/latest/download/Pangu.apk") }, modifier = Modifier.fillMaxWidth()) { Text("Share invite") }
                         }
                     }
