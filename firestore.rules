@@ -1,16 +1,17 @@
 rules_version = '2';
-
 service cloud.firestore {
   match /databases/{database}/documents {
-
     function signedIn() {
       return request.auth != null;
     }
 
     function isGroupMember(groupId) {
-      return signedIn() &&
-        request.auth.uid in
-        get(/databases/$(database)/documents/groups/$(groupId)).data.memberIds;
+      return signedIn()
+        && request.auth.uid in get(/databases/$(database)/documents/groups/$(groupId)).data.memberIds;
+    }
+
+    function isGroupOwner() {
+      return signedIn() && resource.data.ownerUid == request.auth.uid;
     }
 
     match /groups/{groupId} {
@@ -18,25 +19,42 @@ service cloud.firestore {
         && request.resource.data.memberIds is list
         && request.resource.data.memberIds.size() == 1
         && request.auth.uid in request.resource.data.memberIds
+        && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.name is string
         && request.resource.data.inviteCode is string
         && request.resource.data.memberNames is map;
 
-      // Use the document being queried. This lets a memberIds array-contains
-      // query prove membership to Firestore's rules engine.
       allow read: if signedIn()
         && request.auth.uid in resource.data.memberIds;
 
-      // A signed-in non-member may add only their own UID and display name.
-      // All other group fields remain immutable through this client operation.
-      allow update: if signedIn()
-        && !(request.auth.uid in resource.data.memberIds)
-        && request.auth.uid in request.resource.data.memberIds
-        && request.resource.data.memberIds.size() == resource.data.memberIds.size() + 1
-        && request.resource.data.memberNames is map
-        && request.resource.data.memberNames[request.auth.uid] is string
-        && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['memberIds', 'memberNames']);
+      // A new member can add only their own UID and display name.
+      // The owner can update categories or remove exactly one member.
+      allow update: if signedIn() && (
+        (
+          !(request.auth.uid in resource.data.memberIds)
+          && request.auth.uid in request.resource.data.memberIds
+          && request.resource.data.memberIds.size() == resource.data.memberIds.size() + 1
+          && request.resource.data.memberNames is map
+          && request.resource.data.memberNames[request.auth.uid] is string
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds', 'memberNames'])
+        )
+        ||
+        (
+          isGroupOwner()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['categories'])
+          && request.resource.data.categories is list
+        )
+        ||
+        (
+          isGroupOwner()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds', 'memberNames'])
+          && request.resource.data.memberIds is list
+          && request.resource.data.memberNames is map
+          && request.resource.data.memberIds.size() == resource.data.memberIds.size() - 1
+          && resource.data.memberIds.hasAll(request.resource.data.memberIds)
+          && request.auth.uid in request.resource.data.memberIds
+        )
+      );
 
       allow delete: if false;
 
@@ -48,12 +66,10 @@ service cloud.firestore {
           && request.resource.data.amount is number
           && request.resource.data.amount > 0
           && request.resource.data.paidBy is string
-          && request.resource.data.paidBy in
-             get(/databases/$(database)/documents/groups/$(groupId)).data.memberIds
+          && request.resource.data.paidBy in get(/databases/$(database)/documents/groups/$(groupId)).data.memberIds
           && request.resource.data.shares is map
-          && request.resource.data.shares.keys().hasOnly(
-             get(/databases/$(database)/documents/groups/$(groupId)).data.memberIds
-          );
+          && request.resource.data.shares.keys().hasOnly(get(/databases/$(database)/documents/groups/$(groupId)).data.memberIds)
+          && request.resource.data.shares.keys().hasAll(get(/databases/$(database)/documents/groups/$(groupId)).data.memberIds);
 
         allow update, delete: if false;
       }
@@ -61,16 +77,12 @@ service cloud.firestore {
       match /settlements/{settlementId} {
         allow read: if isGroupMember(groupId);
 
-        // Only a current group member can record a real payment between
-        // two different members. Settlement entries are immutable.
         allow create: if isGroupMember(groupId)
           && request.resource.data.fromUid is string
           && request.resource.data.toUid is string
           && request.resource.data.fromUid != request.resource.data.toUid
-          && request.resource.data.fromUid in
-             get(/databases/$(database)/documents/groups/$(groupId)).data.memberIds
-          && request.resource.data.toUid in
-             get(/databases/$(database)/documents/groups/$(groupId)).data.memberIds
+          && request.resource.data.fromUid in get(/databases/$(database)/documents/groups/$(groupId)).data.memberIds
+          && request.resource.data.toUid in get(/databases/$(database)/documents/groups/$(groupId)).data.memberIds
           && request.resource.data.fromName is string
           && request.resource.data.toName is string
           && request.resource.data.amount is number
@@ -82,8 +94,6 @@ service cloud.firestore {
       }
     }
 
-    // Invite codes are separate lookup documents. A signed-in user can
-    // read a code to resolve its group, but only group members can create one.
     match /invites/{inviteCode} {
       allow read: if signedIn();
       allow create: if signedIn()
