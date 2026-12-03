@@ -32,6 +32,7 @@ data class Expense(val id: String = "", val title: String = "", val amount: Doub
 data class Group(val id: String = "", val name: String = "", val inviteCode: String = "", val members: List<Friend> = emptyList(), val ownerUid: String = "")
 data class Settlement(val id: String = "", val fromUid: String = "", val fromName: String = "", val toUid: String = "", val toName: String = "", val amount: Double = 0.0, val createdAt: Long = System.currentTimeMillis())
 data class SettlementSuggestion(val from: Friend, val to: Friend, val amount: Double)
+data class MemberEvent(val id: String = "", val action: String = "", val actorUid: String = "", val actorName: String = "", val targetUid: String = "", val targetName: String = "", val createdAt: Long = 0L)
 
 private val baseCategories = listOf("Food & Drinks", "Groceries", "Travel", "Transport", "Accommodation", "Shopping", "Entertainment", "Utilities", "Medical", "Rent", "Other")
 
@@ -81,6 +82,9 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
     var selected by remember { mutableStateOf<Group?>(null) }
     var expenses by remember { mutableStateOf(listOf<Expense>()) }
     var settlements by remember { mutableStateOf(listOf<Settlement>()) }
+    var formerMembers by remember { mutableStateOf(listOf<Friend>()) }
+    var memberEvents by remember { mutableStateOf(listOf<MemberEvent>()) }
+    var memberToRemove by remember { mutableStateOf<Friend?>(null) }
     var categories by remember { mutableStateOf(baseCategories) }
     var page by remember { mutableStateOf(Page.HOME) }
     var groupName by remember { mutableStateOf("") }
@@ -117,6 +121,15 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
         val ref = db.collection("groups").document(g.id)
         val doc = ref.get().await()
         categories = (baseCategories + (doc.get("categories") as? List<String> ?: emptyList())).distinct()
+        val formerIds = doc.get("formerMemberIds") as? List<String> ?: emptyList()
+        val eventSnap = ref.collection("memberEvents").orderBy("createdAt", com.google.firebase.firestore.Query.Direction.DESCENDING).limit(100).get().await()
+        val events = eventSnap.documents.map { d ->
+            MemberEvent(d.id, d.getString("action") ?: "", d.getString("actorUid") ?: "", d.getString("actorName") ?: "Member", d.getString("targetUid") ?: "", d.getString("targetName") ?: "Former member", d.getLong("createdAt") ?: 0L)
+        }
+        memberEvents = events
+        formerMembers = formerIds.map { id ->
+            Friend(id, events.firstOrNull { it.action == "removed" && it.targetUid == id }?.targetName ?: "Former member")
+        }
         val es = ref.collection("expenses").orderBy("createdAt").get().await()
         val newExpenses = es.documents.map { d ->
             Expense(d.id, d.getString("title") ?: "", d.getDouble("amount") ?: 0.0, d.getString("paidBy") ?: "", d.getString("paidByName") ?: "", d.get("shares") as? Map<String, Double> ?: emptyMap(), d.getLong("createdAt") ?: 0L, d.getString("category") ?: "Other")
@@ -233,7 +246,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                         try {
                             val code = (100000..999999).random().toString()
                             val ref = db.collection("groups").document()
-                            ref.set(mapOf("name" to groupName.trim(), "inviteCode" to code, "memberIds" to listOf(uid), "memberNames" to mapOf(uid to myName.trim()), "ownerUid" to uid, "createdAt" to System.currentTimeMillis(), "categories" to baseCategories)).await()
+                            ref.set(mapOf("name" to groupName.trim(), "inviteCode" to code, "memberIds" to listOf(uid), "memberNames" to mapOf(uid to myName.trim()), "ownerUid" to uid, "createdAt" to System.currentTimeMillis(), "categories" to baseCategories, "formerMemberIds" to emptyList<String>())).await()
                             db.collection("invites").document(code).set(mapOf("groupId" to ref.id, "groupName" to groupName.trim(), "inviteCode" to code)).await()
                             val created = Group(ref.id, groupName.trim(), code, listOf(Friend(uid, myName.trim())), uid)
                             groups = groups + created; groupName = ""; openGroup(created); message = "Group created"
@@ -291,34 +304,82 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                         }
                     }
                     Text("Members", style = MaterialTheme.typography.titleLarge)
+                    Text("Every active member can manage membership in this group.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                     g.members.forEach { m ->
                         Card(Modifier.fillMaxWidth()) {
                             Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Column(Modifier.weight(1f)) {
                                     Text(m.name, style = MaterialTheme.typography.titleMedium)
-                                    Text(if (m.uid == g.ownerUid) "Group admin" else "Member")
+                                    Text(if (m.uid == g.ownerUid) "Original creator" else "Active member")
                                     val b = balances[m.uid] ?: 0.0
                                     Text(if (b > .01) "Gets back ₹${"%.2f".format(b)}" else if (b < -.01) "Owes ₹${"%.2f".format(abs(b))}" else "Settled")
                                 }
-                                if (uid == g.ownerUid && m.uid != g.ownerUid) {
-                                    TextButton(enabled = !busy, onClick = {
-                                        val b = balances[m.uid] ?: 0.0
-                                        if (abs(b) > .01) message = "Settle ${m.name}'s balance before removing."
-                                        else scope.launch {
-                                            busy = true
-                                            try {
-                                                db.collection("groups").document(g.id).update(mapOf("memberIds" to FieldValue.arrayRemove(m.uid), "memberNames.${m.uid}" to FieldValue.delete())).await()
-                                                val updated = refreshGroups().firstOrNull { it.id == g.id } ?: error("Group missing after update")
-                                                selected = updated; message = "${m.name} removed. Historical expenses are retained."
-                                            } catch (e: Exception) { message = "Remove failed: ${e.localizedMessage}" }
-                                            busy = false
-                                        }
-                                    }) { Text("Remove", color = MaterialTheme.colorScheme.error) }
+                                if (m.uid != uid) {
+                                    TextButton(enabled = !busy, onClick = { memberToRemove = m }) {
+                                        Text("Remove", color = MaterialTheme.colorScheme.error)
+                                    }
                                 }
                             }
                         }
                     }
-                    if (uid == g.ownerUid) Text("Only the group admin can remove members. Members must have zero outstanding balance; historical expenses remain.", style = MaterialTheme.typography.bodySmall)
+
+                    if (formerMembers.isNotEmpty()) {
+                        Text("Removed members", style = MaterialTheme.typography.titleLarge)
+                        formerMembers.forEach { former ->
+                            Card(Modifier.fillMaxWidth()) {
+                                Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(former.name, style = MaterialTheme.typography.titleMedium)
+                                        Text("Removed • historical transactions retained", style = MaterialTheme.typography.bodySmall)
+                                        val formerBalance = balances[former.uid] ?: 0.0
+                                        Text(if (formerBalance > .01) "Historical balance: gets back ₹${"%.2f".format(formerBalance)}" else if (formerBalance < -.01) "Historical balance: owes ₹${"%.2f".format(abs(formerBalance))}" else "Historical balance: settled", style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    Button(enabled = !busy, onClick = {
+                                        scope.launch {
+                                            busy = true
+                                            try {
+                                                val groupRef = db.collection("groups").document(g.id)
+                                                val batch = db.batch()
+                                                batch.update(groupRef, mapOf(
+                                                    "memberIds" to FieldValue.arrayUnion(former.uid),
+                                                    "memberNames.${former.uid}" to former.name,
+                                                    "formerMemberIds" to FieldValue.arrayRemove(former.uid)
+                                                ))
+                                                val eventRef = groupRef.collection("memberEvents").document()
+                                                batch.set(eventRef, mapOf(
+                                                    "action" to "rejoined", "actorUid" to uid,
+                                                    "actorName" to (g.members.firstOrNull { it.uid == uid }?.name ?: myName),
+                                                    "targetUid" to former.uid, "targetName" to former.name,
+                                                    "createdAt" to System.currentTimeMillis()
+                                                ))
+                                                batch.commit().await()
+                                                val updated = refreshGroups().firstOrNull { it.id == g.id } ?: error("Group refresh failed")
+                                                selected = updated
+                                                refreshGroupData(updated)
+                                                message = "${former.name} re-added. Previous transactions remain linked."
+                                            } catch (e: Exception) { message = "Re-add failed: ${e.localizedMessage}" }
+                                            busy = false
+                                        }
+                                    }) { Text("Re-add") }
+                                }
+                            }
+                        }
+                    }
+
+                    Text("Membership activity", style = MaterialTheme.typography.titleLarge)
+                    if (memberEvents.isEmpty()) Text("No membership changes yet.", style = MaterialTheme.typography.bodySmall)
+                    memberEvents.forEach { event ->
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(12.dp)) {
+                                Text(
+                                    if (event.action == "removed") "${event.targetName} was removed" else "${event.targetName} rejoined",
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                                Text("By ${event.actorName}", style = MaterialTheme.typography.bodySmall)
+                                Text(SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(event.createdAt)), style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
                     Text("Balances", style = MaterialTheme.typography.titleLarge)
                     g.members.forEach { m ->
                         val b = balances[m.uid] ?: 0.0
@@ -518,4 +579,44 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
         confirmButton = { TextButton(onClick = { exitDialog = false; (context as? Activity)?.finishAffinity() }) { Text("Exit") } },
         dismissButton = { TextButton(onClick = { exitDialog = false }) { Text("Cancel") } }
     )
+    memberToRemove?.let { target ->
+        AlertDialog(
+            onDismissRequest = { if (!busy) memberToRemove = null },
+            title = { Text("Remove ${target.name}?") },
+            text = { Text("Any active group member can re-add them later. Their expenses, settlements and membership history will be retained.") },
+            confirmButton = {
+                TextButton(enabled = !busy, onClick = {
+                    memberToRemove = null
+                    scope.launch {
+                        busy = true
+                        try {
+                            val groupRef = db.collection("groups").document(g!!.id)
+                            val batch = db.batch()
+                            batch.update(groupRef, mapOf(
+                                "memberIds" to FieldValue.arrayRemove(target.uid),
+                                "memberNames.${target.uid}" to FieldValue.delete(),
+                                "formerMemberIds" to FieldValue.arrayUnion(target.uid)
+                            ))
+                            val eventRef = groupRef.collection("memberEvents").document()
+                            batch.set(eventRef, mapOf(
+                                "action" to "removed", "actorUid" to uid,
+                                "actorName" to (g.members.firstOrNull { it.uid == uid }?.name ?: myName),
+                                "targetUid" to target.uid, "targetName" to target.name,
+                                "createdAt" to System.currentTimeMillis()
+                            ))
+                            batch.commit().await()
+                            val updated = refreshGroups().firstOrNull { it.id == g.id } ?: error("Group refresh failed")
+                            selected = updated
+                            refreshGroupData(updated)
+                            message = "${target.name} removed. Historical expenses and balances are retained."
+                        } catch (e: Exception) { message = "Remove failed: ${e.localizedMessage}" }
+                        busy = false
+                    }
+                }) { Text("Remove member", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(enabled = !busy, onClick = { memberToRemove = null }) { Text("Cancel") }
+            }
+        )
+    }
 }
