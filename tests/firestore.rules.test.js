@@ -10,6 +10,7 @@ const {
   doc,
   setDoc,
   getDoc,
+  getDocs,
   updateDoc,
   deleteDoc,
   arrayUnion,
@@ -134,6 +135,10 @@ test("a user can join by adding only their own UID and display name", async () =
     memberIds: arrayUnion(outsiderUid),
     ["memberNames." + outsiderUid]: "New member"
   }));
+});
+
+test("signed-in users cannot list or enumerate invitation tokens", async () => {
+  await assertFails(getDocs(collection(db(ownerUid), "invites")));
 });
 
 test("a user cannot join when the group's invite token document is missing", async () => {
@@ -309,7 +314,7 @@ test("signed-in users can resolve the current invite-code document", async () =>
     await setDoc(doc(context.firestore(), "invites", "482913"), {
       groupId,
       groupName: "Pangu test group",
-      inviteCode: "482913"
+      inviteCode: inviteToken
     });
   });
   await assertSucceeds(getDoc(doc(db(outsiderUid), "invites", "482913")));
