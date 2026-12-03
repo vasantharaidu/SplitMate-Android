@@ -1,5 +1,6 @@
 
 name: Build SplitMate Android APK
+# Include the security branch as the base for the stacked UI redesign PR.
 
 on:
   workflow_dispatch:
