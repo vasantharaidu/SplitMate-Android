@@ -137,6 +137,26 @@ test("a user can join by adding only their own UID and display name", async () =
   }));
 });
 
+test("any active member can atomically rotate a legacy invite token", async () => {
+  const nextToken = "b".repeat(64);
+  const clientDb = db(memberUid);
+  const batch = writeBatch(clientDb);
+  batch.update(doc(clientDb, "groups", groupId), { inviteCode: nextToken });
+  batch.set(doc(clientDb, "invites", nextToken), {
+    groupId,
+    groupName: "Pangu test group",
+    inviteCode: nextToken
+  });
+  batch.delete(doc(clientDb, "invites", inviteToken));
+  await assertSucceeds(batch.commit());
+});
+
+test("an invite token cannot be changed without creating its matching invite document", async () => {
+  await assertFails(updateDoc(doc(db(memberUid), "groups", groupId), {
+    inviteCode: "b".repeat(64)
+  }));
+});
+
 test("signed-in users cannot list or enumerate invitation tokens", async () => {
   await assertFails(getDocs(collection(db(ownerUid), "invites")));
 });
