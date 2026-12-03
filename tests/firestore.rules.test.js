@@ -16,7 +16,8 @@ const {
   arrayRemove,
   deleteField,
   collection,
-  addDoc
+  addDoc,
+  writeBatch
 } = require("firebase/firestore");
 
 const PROJECT_ID = "demo-pangu-rules";
@@ -40,7 +41,8 @@ function groupData() {
     },
     ownerUid,
     createdAt: Date.now(),
-    categories: ["Food", "Travel"]
+    categories: ["Food", "Travel"],
+    formerMemberIds: []
   };
 }
 
@@ -106,7 +108,8 @@ test("owner can create a group containing only themselves", async () => {
     memberNames: { [ownerUid]: "Owner" },
     ownerUid,
     createdAt: Date.now(),
-    categories: []
+    categories: [],
+    formerMemberIds: []
   }));
 });
 
@@ -193,18 +196,87 @@ test("a group member can append categories without changing other group fields",
   }));
 });
 
-test("a non-admin cannot remove a group member", async () => {
+test("any active member can remove another member with an immutable audit event", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await updateDoc(doc(context.firestore(), "groups", groupId), {
+      memberIds: [ownerUid, memberUid, otherUid],
+      memberNames: { [ownerUid]: "Owner", [memberUid]: "Member", [otherUid]: "Observer" }
+    });
+  });
+  const batch = writeBatch(db(memberUid));
+  const groupRef = doc(db(memberUid), "groups", groupId);
+  const eventRef = doc(collection(db(memberUid), "groups", groupId, "memberEvents"));
+  batch.update(groupRef, {
+    memberIds: arrayRemove(ownerUid),
+    ["memberNames." + ownerUid]: deleteField(),
+    formerMemberIds: arrayUnion(ownerUid)
+  });
+  batch.set(eventRef, {
+    action: "removed",
+    actorUid: memberUid,
+    actorName: "Member",
+    targetUid: ownerUid,
+    targetName: "Owner",
+    createdAt: Date.now()
+  });
+  await assertSucceeds(batch.commit());
+  await assertSucceeds(getDoc(doc(db(otherUid), "groups", groupId, "memberEvents", eventRef.id)));
+  await assertFails(getDoc(doc(db(outsiderUid), "groups", groupId, "memberEvents", eventRef.id)));
+});
+
+test("any active member can re-add a previously removed member with an audit event", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await updateDoc(doc(context.firestore(), "groups", groupId), {
+      formerMemberIds: [outsiderUid]
+    });
+  });
+  const batch = writeBatch(db(memberUid));
+  const groupRef = doc(db(memberUid), "groups", groupId);
+  const eventRef = doc(collection(db(memberUid), "groups", groupId, "memberEvents"));
+  batch.update(groupRef, {
+    memberIds: arrayUnion(outsiderUid),
+    ["memberNames." + outsiderUid]: "Former member",
+    formerMemberIds: arrayRemove(outsiderUid)
+  });
+  batch.set(eventRef, {
+    action: "rejoined",
+    actorUid: memberUid,
+    actorName: "Member",
+    targetUid: outsiderUid,
+    targetName: "Former member",
+    createdAt: Date.now()
+  });
+  await assertSucceeds(batch.commit());
+});
+
+test("membership changes without a matching audit event are rejected", async () => {
   await assertFails(updateDoc(doc(db(memberUid), "groups", groupId), {
     memberIds: arrayRemove(ownerUid),
-    ["memberNames." + ownerUid]: deleteField()
+    ["memberNames." + ownerUid]: deleteField(),
+    formerMemberIds: arrayUnion(ownerUid)
   }));
 });
 
-test("the owner can remove exactly one other member", async () => {
-  await assertSucceeds(updateDoc(doc(db(ownerUid), "groups", groupId), {
-    memberIds: arrayRemove(memberUid),
-    ["memberNames." + memberUid]: deleteField()
-  }));
+test("membership audit events cannot be edited or deleted", async () => {
+  const batch = writeBatch(db(memberUid));
+  const groupRef = doc(db(memberUid), "groups", groupId);
+  const eventRef = doc(collection(db(memberUid), "groups", groupId, "memberEvents"));
+  batch.update(groupRef, {
+    memberIds: arrayRemove(ownerUid),
+    ["memberNames." + ownerUid]: deleteField(),
+    formerMemberIds: arrayUnion(ownerUid)
+  });
+  batch.set(eventRef, {
+    action: "removed",
+    actorUid: memberUid,
+    actorName: "Member",
+    targetUid: ownerUid,
+    targetName: "Owner",
+    createdAt: Date.now()
+  });
+  await assertSucceeds(batch.commit());
+  await assertFails(updateDoc(doc(db(memberUid), "groups", groupId, "memberEvents", eventRef.id), { targetName: "Tampered" }));
+  await assertFails(deleteDoc(doc(db(memberUid), "groups", groupId, "memberEvents", eventRef.id)));
 });
 
 test("a group member cannot delete the group", async () => {
