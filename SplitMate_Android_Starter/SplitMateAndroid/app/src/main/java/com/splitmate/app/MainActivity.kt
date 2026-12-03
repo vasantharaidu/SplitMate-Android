@@ -72,11 +72,11 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme(
                 colorScheme = lightColorScheme(
-                    primary = Color(0xFF155EEF),
+                    primary = Color(0xFF087F5B),
                     onPrimary = Color.White,
                     secondary = Color(0xFF12A879),
                     tertiary = Color(0xFFF79009),
-                    background = Color(0xFFF5F7FB),
+                    background = Color(0xFFF4F8F6),
                     surface = Color.White,
                     error = Color(0xFFD92D20)
                 ),
@@ -92,13 +92,13 @@ class MainActivity : ComponentActivity() {
 private enum class Page { HOME, GROUPS, DETAILS, CATEGORIES, CHARTS, EXPORT, SETTINGS }
 
 private fun pageAccent(page: Page): Color = when (page) {
-    Page.HOME -> Color(0xFF3478F6)
-    Page.GROUPS -> Color(0xFF8656D8)
+    Page.HOME -> Color(0xFF0B8F70)
+    Page.GROUPS -> Color(0xFF159A80)
     Page.DETAILS -> Color(0xFF0EAA91)
     Page.CATEGORIES -> Color(0xFFF29A35)
-    Page.CHARTS -> Color(0xFF7C5CE7)
+    Page.CHARTS -> Color(0xFF159A80)
     Page.EXPORT -> Color(0xFFE45F78)
-    Page.SETTINGS -> Color(0xFF3986A8)
+    Page.SETTINGS -> Color(0xFF287A78)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -249,15 +249,15 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
         net
     }
 
-    Column(Modifier.fillMaxSize().background(Color(0xFFF3F6FC)).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(Modifier.fillMaxSize().background(Color(0xFFF2F7F5)).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Surface(shape = RoundedCornerShape(17.dp), color = Color(0xFF7657E8), shadowElevation = 5.dp) {
+                Surface(shape = RoundedCornerShape(17.dp), color = Color(0xFF087F5B), shadowElevation = 5.dp) {
                     Text("P", modifier = Modifier.padding(horizontal = 15.dp, vertical = 10.dp), style = MaterialTheme.typography.headlineSmall, color = Color.White)
                 }
                 Column {
                     Text("Pangu", style = MaterialTheme.typography.headlineSmall, color = Color(0xFF101828))
-                    Text("Shared expenses, settled simply", style = MaterialTheme.typography.bodySmall, color = Color(0xFF667085))
+                    Text("Your money, together and in balance", style = MaterialTheme.typography.bodySmall, color = Color(0xFF667085))
                 }
             }
             Box {
@@ -309,11 +309,12 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
             Page.HOME -> {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF155EEF)),
-                    shape = MaterialTheme.shapes.extraLarge
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF075E49)),
+                    shape = RoundedCornerShape(28.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
                 ) {
                     Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("WELCOME TO PANGU", style = MaterialTheme.typography.labelMedium, color = Color(0xFFDCE7FF))
+                        Text("WELCOME TO PANGU", style = MaterialTheme.typography.labelMedium, color = Color(0xFFD7F7EA))
                         Text("Shared spending,\nsorted together.", style = MaterialTheme.typography.headlineMedium, color = Color.White)
                         Text("${groups.size} group(s) connected • Your records stay synced", style = MaterialTheme.typography.bodyMedium, color = Color.White)
                     }
@@ -333,11 +334,11 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                                 }
                                 Text("● LIVE", style = MaterialTheme.typography.labelSmall, color = Color(0xFF12A879))
                             }
-                            Text("₹${"%.2f".format(expenses.sumOf { it.amount })}", style = MaterialTheme.typography.headlineMedium, color = Color(0xFF155EEF))
+                            Text("₹${"%.2f".format(expenses.sumOf { it.amount })}", style = MaterialTheme.typography.headlineMedium, color = Color(0xFF087F5B))
                             Text("Total group spending", style = MaterialTheme.typography.bodySmall, color = Color(0xFF667085))
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 listOf("${g.members.size}" to "Members", "${expenses.size}" to "Expenses", "${settlements.size}" to "Settlements").forEach { (value, label) ->
-                                    Surface(Modifier.weight(1f), color = Color(0xFFF5F7FB), shape = MaterialTheme.shapes.medium) {
+                                    Surface(Modifier.weight(1f), color = Color(0xFFF4F8F6), shape = MaterialTheme.shapes.medium) {
                                         Column(Modifier.padding(10.dp)) {
                                             Text(value, style = MaterialTheme.typography.titleLarge, color = Color(0xFF101828))
                                             Text(label, style = MaterialTheme.typography.labelSmall, color = Color(0xFF667085))
@@ -370,7 +371,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                                     Text(item.name, style = MaterialTheme.typography.titleMedium, color = Color(0xFF101828))
                                     Text("${item.members.size} active members", style = MaterialTheme.typography.bodySmall, color = Color(0xFF667085))
                                 }
-                                Text(if (item.id == g?.id) "OPEN" else "VIEW  →", style = MaterialTheme.typography.labelSmall, color = Color(0xFF155EEF))
+                                Text(if (item.id == g?.id) "OPEN" else "VIEW  →", style = MaterialTheme.typography.labelSmall, color = Color(0xFF087F5B))
                             }
                         }
                     }
@@ -442,20 +443,20 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                         shape = MaterialTheme.shapes.extraLarge
                     ) {
                         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("GROUP OVERVIEW", style = MaterialTheme.typography.labelMedium, color = Color(0xFF155EEF))
+                            Text("GROUP OVERVIEW", style = MaterialTheme.typography.labelMedium, color = Color(0xFF087F5B))
                             Text("₹${"%.2f".format(expenses.sumOf { it.amount })}", style = MaterialTheme.typography.headlineLarge, color = Color(0xFF101828))
                             Text("Total recorded expenses", style = MaterialTheme.typography.bodyMedium, color = Color(0xFF475467))
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Column(Modifier.weight(1f)) {
-                                    Text("${g.members.size}", style = MaterialTheme.typography.titleLarge, color = Color(0xFF155EEF))
+                                    Text("${g.members.size}", style = MaterialTheme.typography.titleLarge, color = Color(0xFF087F5B))
                                     Text("Members", style = MaterialTheme.typography.bodySmall)
                                 }
                                 Column(Modifier.weight(1f)) {
-                                    Text("${expenses.size}", style = MaterialTheme.typography.titleLarge, color = Color(0xFF155EEF))
+                                    Text("${expenses.size}", style = MaterialTheme.typography.titleLarge, color = Color(0xFF087F5B))
                                     Text("Expenses", style = MaterialTheme.typography.bodySmall)
                                 }
                                 Column(Modifier.weight(1f)) {
-                                    Text("${settlements.size}", style = MaterialTheme.typography.titleLarge, color = Color(0xFF155EEF))
+                                    Text("${settlements.size}", style = MaterialTheme.typography.titleLarge, color = Color(0xFF087F5B))
                                     Text("Payments", style = MaterialTheme.typography.bodySmall)
                                 }
                             }
@@ -860,12 +861,12 @@ private fun AuthScreen(
     }
 
     Column(
-        Modifier.fillMaxSize().background(Color(0xFFF3F6FC)).verticalScroll(rememberScrollState()).padding(24.dp),
+        Modifier.fillMaxSize().background(Color(0xFFF2F7F5)).verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.Center
     ) {
         Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
             Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Surface(color = Color(0xFF155EEF), shape = RoundedCornerShape(16.dp)) {
+                Surface(color = Color(0xFF087F5B), shape = RoundedCornerShape(16.dp)) {
                     Text("P", Modifier.padding(horizontal = 16.dp, vertical = 9.dp), color = Color.White, style = MaterialTheme.typography.headlineMedium)
                 }
                 Text(if (linkExisting) "Secure your Pangu account" else "Welcome to Pangu", style = MaterialTheme.typography.headlineSmall, color = Color(0xFF101828))
