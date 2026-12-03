@@ -9,6 +9,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -74,6 +76,8 @@ class MainActivity : ComponentActivity() {
                     surface = Color.White,
                     error = Color(0xFFD92D20)
                 )
+            ,
+                shapes = Shapes(small = RoundedCornerShape(12.dp), medium = RoundedCornerShape(18.dp), large = RoundedCornerShape(24.dp), extraLarge = RoundedCornerShape(30.dp))
             ) { PanguApp(invite) }
         }
     }
@@ -218,11 +222,11 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
         net
     }
 
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().background(Color(0xFFF3F6FC)).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Surface(shape = MaterialTheme.shapes.large, color = Color(0xFF155EEF)) {
-                    Text("P", modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp), style = MaterialTheme.typography.headlineSmall, color = Color.White)
+                Surface(shape = RoundedCornerShape(17.dp), color = Color(0xFF155EEF), shadowElevation = 5.dp) {
+                    Text("P", modifier = Modifier.padding(horizontal = 15.dp, vertical = 10.dp), style = MaterialTheme.typography.headlineSmall, color = Color.White)
                 }
                 Column {
                     Text("Pangu", style = MaterialTheme.typography.headlineSmall, color = Color(0xFF101828))
@@ -252,7 +256,27 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                 }
             }
         }
-        Text(message, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+        Surface(modifier = Modifier.fillMaxWidth(), color = Color(0xFFEAF2FF), shape = RoundedCornerShape(14.dp)) {
+            Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Surface(color = Color(0xFF12A879), shape = RoundedCornerShape(50)) { Spacer(Modifier.size(7.dp)) }
+                Text(message, style = MaterialTheme.typography.labelMedium, color = Color(0xFF344054), maxLines = 2)
+            }
+        }
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            @Composable
+            fun navChip(label: String, destination: Page) {
+                FilterChip(selected = page == destination, onClick = { page = destination }, label = { Text(label) }, shape = RoundedCornerShape(14.dp))
+            }
+            navChip("Home", Page.HOME)
+            navChip("Groups", Page.GROUPS)
+            if (g != null) {
+                navChip("Members", Page.DETAILS)
+                navChip("Categories", Page.CATEGORIES)
+                navChip("Reports", Page.CHARTS)
+                navChip("Export", Page.EXPORT)
+            }
+            navChip("Settings", Page.SETTINGS)
+        }
 
         when (page) {
             Page.HOME -> {
@@ -645,7 +669,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
             Page.CHARTS -> {
                 if (g == null) Text("Select a group first.")
                 else {
-                    Text("Charts & reports", style = MaterialTheme.typography.headlineSmall)
+                    Text("Charts & reports", style = MaterialTheme.typography.headlineSmall, color = Color(0xFF101828))
                     Text("Total spending • ₹${"%.2f".format(expenses.sumOf { it.amount })}", style = MaterialTheme.typography.titleLarge)
                     Text("Category breakdown", style = MaterialTheme.typography.titleMedium)
                     val totals = expenses.groupBy { it.category }.mapValues { it.value.sumOf { e -> e.amount } }.toList().sortedByDescending { it.second }
@@ -669,7 +693,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
             Page.EXPORT -> {
                 if (g == null) Text("Select a group first.")
                 else {
-                    Text("Export reports", style = MaterialTheme.typography.headlineSmall)
+                    Text("Export reports", style = MaterialTheme.typography.headlineSmall, color = Color(0xFF101828))
                     Text("${g.name} • ${expenses.size} expenses")
                     Button(onClick = { xlsxLauncher.launch("Pangu-${g.name.replace(Regex("[^A-Za-z0-9_-]"), "_")}.xlsx") }, modifier = Modifier.fillMaxWidth()) { Text("Export Excel (.xlsx)") }
                     Button(onClick = { pdfLauncher.launch("Pangu-${g.name.replace(Regex("[^A-Za-z0-9_-]"), "_")}.pdf") }, modifier = Modifier.fillMaxWidth()) { Text("Export PDF") }
@@ -699,7 +723,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
             }
 
             Page.SETTINGS -> {
-                Text("Settings", style = MaterialTheme.typography.headlineSmall)
+                Text("Settings", style = MaterialTheme.typography.headlineSmall, color = Color(0xFF101828))
                 OutlinedTextField(myName, { myName = it }, label = { Text("Display name") }, modifier = Modifier.fillMaxWidth())
                 Button(onClick = { prefs.edit().putString("display_name", myName.trim()).apply(); message = "Settings saved" }, enabled = myName.isNotBlank()) { Text("Save settings") }
                 Text("Currency: Indian Rupee (₹)")
