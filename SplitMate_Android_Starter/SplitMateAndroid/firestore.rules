@@ -13,6 +13,7 @@ service cloud.firestore {
 
     function isGroupMember(groupId) {
       return signedIn()
+        && exists(/databases/$(database)/documents/groups/$(groupId))
         && request.auth.uid in groupData(groupId).memberIds;
     }
 
@@ -155,7 +156,11 @@ service cloud.firestore {
         && request.resource.data.memberNames[request.auth.uid].size() <= 80
         && request.resource.data.createdAt is int
         && request.resource.data.categories is list
-        && request.resource.data.categories.size() <= 50;
+        && request.resource.data.categories.size() <= 50
+        && request.resource.data.formerMemberIds is list
+        && request.resource.data.formerMemberIds.size() == 0
+        && request.resource.data.lastMembershipEventId is string
+        && request.resource.data.lastMembershipEventId.size() == 0;
 
       allow read: if signedIn()
         && request.auth.uid in resource.data.memberIds;
