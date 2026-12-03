@@ -46,6 +46,19 @@ data class SettlementSuggestion(val from: Friend, val to: Friend, val amount: Do
 
 private val baseCategories = listOf("Food & Drinks", "Groceries", "Travel", "Transport", "Accommodation", "Shopping", "Entertainment", "Utilities", "Medical", "Rent", "Other")
 
+private fun categorySymbol(name: String): String = when {
+    name.contains("food", true) || name.contains("drink", true) -> "🍽️"
+    name.contains("grocer", true) -> "🛒"
+    name.contains("travel", true) || name.contains("transport", true) -> "🚆"
+    name.contains("accommodation", true) || name.contains("hotel", true) -> "🏨"
+    name.contains("shop", true) -> "🛍️"
+    name.contains("entertainment", true) -> "🎬"
+    name.contains("utilit", true) -> "💡"
+    name.contains("medical", true) -> "🩺"
+    name.contains("rent", true) -> "🏠"
+    else -> "📦"
+}
+
 private fun settleSuggestions(members: List<Friend>, balances: Map<String, Double>): List<SettlementSuggestion> {
     val debtors = members.mapNotNull { m -> (-(balances[m.uid] ?: 0.0)).takeIf { it > .01 }?.let { m to it } }.toMutableList()
     val creditors = members.mapNotNull { m -> (balances[m.uid] ?: 0.0).takeIf { it > .01 }?.let { m to it } }.toMutableList()
@@ -381,7 +394,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                     ExposedDropdownMenuBox(expanded = categoryMenu, onExpandedChange = { categoryMenu = it }) {
                         OutlinedTextField(category, {}, readOnly = true, label = { Text("Category") }, modifier = Modifier.menuAnchor().fillMaxWidth())
                         ExposedDropdownMenu(expanded = categoryMenu, onDismissRequest = { categoryMenu = false }) {
-                            categories.forEach { c -> DropdownMenuItem(text = { Text(c) }, onClick = { category = c; categoryMenu = false }) }
+                            categories.forEach { c -> DropdownMenuItem(text = { Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { Text(categorySymbol(c)); Text(c) } }, onClick = { category = c; categoryMenu = false }) }
                         }
                     }
                     LaunchedEffect(g.id, uid) {
@@ -457,7 +470,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                         Card(Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(12.dp)) {
                                 Text(e.title, style = MaterialTheme.typography.titleMedium)
-                                Text("₹${"%.2f".format(e.amount)} • ${e.category} • paid by ${e.paidByName}")
+                                Text("₹${"%.2f".format(e.amount)} • ${categorySymbol(e.category)} ${e.category} • paid by ${e.paidByName}")
                                 Text(SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(e.createdAt)))
                                 e.shares.forEach { (id, value) -> Text("${g.members.firstOrNull { it.uid == id }?.name ?: "Former member"}: ₹${"%.2f".format(value)}", style = MaterialTheme.typography.bodySmall) }
                             }
@@ -475,7 +488,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                     val totals = expenses.groupBy { it.category }.mapValues { it.value.sumOf { e -> e.amount } }.toList().sortedByDescending { it.second }
                     val max = (totals.maxOfOrNull { it.second } ?: 1.0).coerceAtLeast(1.0)
                     totals.forEach { (name, value) ->
-                        Text("$name • ₹${"%.2f".format(value)}")
+                        Text("${categorySymbol(name)} $name • ₹${"%.2f".format(value)}")
                         LinearProgressIndicator(progress = { (value / max).toFloat() }, modifier = Modifier.fillMaxWidth())
                     }
                     OutlinedTextField(categoryToAdd, { categoryToAdd = it }, label = { Text("New category") }, modifier = Modifier.fillMaxWidth())
@@ -503,7 +516,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                     val totals = expenses.groupBy { it.category }.mapValues { it.value.sumOf { e -> e.amount } }.toList().sortedByDescending { it.second }
                     val max = (totals.maxOfOrNull { it.second } ?: 1.0).coerceAtLeast(1.0)
                     totals.forEach { (name, value) ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(name); Text("₹${"%.2f".format(value)}") }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("${categorySymbol(name)} $name"); Text("₹${"%.2f".format(value)}") }
                         LinearProgressIndicator(progress = { (value / max).toFloat() }, modifier = Modifier.fillMaxWidth())
                     }
                     Divider()
