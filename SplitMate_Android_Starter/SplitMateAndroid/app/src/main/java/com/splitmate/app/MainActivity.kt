@@ -877,6 +877,22 @@ private fun AuthScreen(
                 if (method == "Email") {
                     OutlinedTextField(email, { email = it }, label = { Text("Email address") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     OutlinedTextField(password, { password = it }, label = { Text("Password (6+ characters)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    if (!createAccount && !linkExisting) {
+                        TextButton(
+                            enabled = !busy && email.contains("@"),
+                            onClick = {
+                                scope.launch {
+                                    busy = true; error = ""; info = ""
+                                    try {
+                                        auth.sendPasswordResetEmail(email.trim()).await()
+                                        info = "Password reset email sent. Check your inbox."
+                                    } catch (e: Exception) {
+                                        error = e.localizedMessage ?: "Could not send password reset email."
+                                    } finally { busy = false }
+                                }
+                            }
+                        ) { Text("Forgot password?") }
+                    }
                     Button(
                         enabled = !busy && email.contains("@") && password.length >= 6,
                         onClick = {
