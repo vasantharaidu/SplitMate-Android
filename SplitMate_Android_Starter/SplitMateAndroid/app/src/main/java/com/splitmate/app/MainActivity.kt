@@ -200,7 +200,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
             if (auth.currentUser == null) auth.signInAnonymously().await()
             uid = auth.currentUser!!.uid
             val list = refreshGroups()
-            val last = list.firstOrNull { it.id == prefs.getString("last_group_id", null) }
+            val last = list.firstOrNull { it.id == prefs.getString("last_group_id", null) } ?: list.firstOrNull()
             if (last != null) { selected = last; page = Page.HOME; refreshGroupData(last); message = "Restored ${last.name}" }
             else message = "Cloud connected • ${list.size} group(s)"
         } catch (e: Exception) { message = "Cloud load failed; existing data is safe. ${e.localizedMessage}" }
@@ -627,7 +627,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                             else auth.signInWithEmailAndPassword(accountEmail, accountPassword).await()
                             uid = auth.currentUser?.uid.orEmpty()
                             val restoredGroups = refreshGroups()
-                            val last = restoredGroups.firstOrNull { it.id == prefs.getString("last_group_id", null) }
+                            val last = restoredGroups.firstOrNull { it.id == prefs.getString("last_group_id", null) } ?: restoredGroups.firstOrNull()
                             if (last != null) { selected = last; refreshGroupData(last); page = Page.HOME }
                             accountPassword = ""
                             message = "Email account connected. Your group data remains linked."
@@ -646,7 +646,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                                 auth.signInWithEmailAndPassword(accountEmail, accountPassword).await()
                                 uid = auth.currentUser?.uid.orEmpty()
                                 val restoredGroups = refreshGroups()
-                                val last = restoredGroups.firstOrNull { it.id == prefs.getString("last_group_id", null) }
+                                val last = restoredGroups.firstOrNull { it.id == prefs.getString("last_group_id", null) } ?: restoredGroups.firstOrNull()
                                 if (last != null) { selected = last; refreshGroupData(last); page = Page.HOME }
                                 accountPassword = ""
                                 message = "Signed in. Your cloud groups have been loaded."
