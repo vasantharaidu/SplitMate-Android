@@ -91,6 +91,16 @@ class MainActivity : ComponentActivity() {
 
 private enum class Page { HOME, GROUPS, DETAILS, CATEGORIES, CHARTS, EXPORT, SETTINGS }
 
+private fun pageAccent(page: Page): Color = when (page) {
+    Page.HOME -> Color(0xFF3478F6)
+    Page.GROUPS -> Color(0xFF8656D8)
+    Page.DETAILS -> Color(0xFF0EAA91)
+    Page.CATEGORIES -> Color(0xFFF29A35)
+    Page.CHARTS -> Color(0xFF7C5CE7)
+    Page.EXPORT -> Color(0xFFE45F78)
+    Page.SETTINGS -> Color(0xFF3986A8)
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
@@ -242,7 +252,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
     Column(Modifier.fillMaxSize().background(Color(0xFFF3F6FC)).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Surface(shape = RoundedCornerShape(17.dp), color = Color(0xFF155EEF), shadowElevation = 5.dp) {
+                Surface(shape = RoundedCornerShape(17.dp), color = Color(0xFF7657E8), shadowElevation = 5.dp) {
                     Text("P", modifier = Modifier.padding(horizontal = 15.dp, vertical = 10.dp), style = MaterialTheme.typography.headlineSmall, color = Color.White)
                 }
                 Column {
@@ -273,16 +283,16 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                 }
             }
         }
-        Surface(modifier = Modifier.fillMaxWidth(), color = Color(0xFFEAF2FF), shape = RoundedCornerShape(14.dp)) {
+        Surface(modifier = Modifier.fillMaxWidth(), color = pageAccent(page).copy(alpha = 0.10f), shape = RoundedCornerShape(14.dp)) {
             Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Surface(color = Color(0xFF12A879), shape = RoundedCornerShape(50)) { Spacer(Modifier.size(7.dp)) }
+                Surface(color = pageAccent(page), shape = RoundedCornerShape(50)) { Spacer(Modifier.size(7.dp)) }
                 Text(message, style = MaterialTheme.typography.labelMedium, color = Color(0xFF344054), maxLines = 2)
             }
         }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             @Composable
             fun navChip(label: String, destination: Page) {
-                FilterChip(selected = page == destination, onClick = { page = destination }, label = { Text(label) }, shape = RoundedCornerShape(14.dp))
+                FilterChip(selected = page == destination, onClick = { page = destination }, label = { Text(label) }, shape = RoundedCornerShape(14.dp), colors = FilterChipDefaults.filterChipColors(selectedContainerColor = pageAccent(destination), selectedLabelColor = Color.White, selectedLeadingIconColor = Color.White))
             }
             navChip("Home", Page.HOME)
             navChip("Groups", Page.GROUPS)
