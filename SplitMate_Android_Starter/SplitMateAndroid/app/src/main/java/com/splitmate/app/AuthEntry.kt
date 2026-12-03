@@ -21,11 +21,6 @@ import java.util.concurrent.TimeUnit
 fun PanguEntry(inviteFlow: kotlinx.coroutines.flow.MutableStateFlow<String?>) {
     val auth = remember { FirebaseAuth.getInstance() }
     var signedIn by remember { mutableStateOf(auth.currentUser != null) }
-    DisposableEffect(auth) {
-        val listener = FirebaseAuth.AuthStateListener { signedIn = it.currentUser != null }
-        auth.addAuthStateListener(listener)
-        onDispose { auth.removeAuthStateListener(listener) }
-    }
     if (signedIn) PanguApp(inviteFlow) else PanguAuthScreen(onAuthenticated = { signedIn = true })
 }
 
@@ -67,6 +62,7 @@ private fun PanguAuthScreen(onAuthenticated: () -> Unit) {
                 }
                 onAuthenticated()
             } catch (e: Exception) {
+                if (registering) auth.signOut()
                 error = e.localizedMessage ?: "Account verification failed."
             }
             busy = false
