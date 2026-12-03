@@ -44,7 +44,7 @@ service cloud.firestore {
              .hasOnly(['memberIds', 'memberNames']);
     }
 
-    function isMembershipChange() {
+    function isMembershipChange(groupId) {
       return isGroupMember(groupId)
         && request.resource.data.memberIds is list
         && request.resource.data.memberNames is map
@@ -160,7 +160,7 @@ service cloud.firestore {
       // Joining is still client-driven for compatibility with the current app.
       // A trusted invite-acceptance backend is required before public launch.
       allow update: if isJoiningSelf()
-        || isMembershipChange()
+        || isMembershipChange(groupId)
         || isAddingCategories(groupId);
 
       allow delete: if false;
