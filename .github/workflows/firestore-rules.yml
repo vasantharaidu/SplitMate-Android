@@ -30,5 +30,10 @@ jobs:
       - name: Install test dependencies
         run: npm install
 
+      - name: Report dependency vulnerabilities
+        run: |
+          npm audit --json > npm-audit.json || true
+          node -e 'const a=require("./npm-audit.json"); console.log("npm audit summary:", JSON.stringify(a.metadata?.vulnerabilities || {})); for (const [name, v] of Object.entries(a.vulnerabilities || {})) console.log(`${v.severity}: ${name} | direct=${v.isDirect} | range=${v.range} | fix=${JSON.stringify(v.fixAvailable)}`)'
+
       - name: Run Firestore Emulator rules tests
         run: npm run test:rules
