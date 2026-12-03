@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.google.firebase.FirebaseException
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.PhoneAuthCredential
 import com.google.firebase.auth.PhoneAuthOptions
@@ -82,7 +83,7 @@ private fun PanguAuthScreen(onAuthenticated: () -> Unit) {
         info = "Sending verification code…"
         val callbacks = object : PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
             override fun onVerificationCompleted(credential: PhoneAuthCredential) { completePhone(credential) }
-            override fun onVerificationFailed(exception: Exception) {
+            override fun onVerificationFailed(exception: FirebaseException) {
                 busy = false
                 error = exception.localizedMessage ?: "Could not send SMS. Check the phone number and Firebase phone sign-in settings."
                 info = ""
