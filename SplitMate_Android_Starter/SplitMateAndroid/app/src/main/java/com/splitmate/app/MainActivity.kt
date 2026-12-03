@@ -840,7 +840,7 @@ private fun AuthScreen(
                 } else {
                     auth.signInWithCredential(credential).await()
                 }
-                onAuthenticated(result.user?.uid ?: auth.currentUser?.uid ?: error("Authentication returned no user"))
+                onAuthenticated(result.user?.uid ?: auth.currentUser?.uid ?: throw IllegalStateException("Authentication returned no user"))
             } catch (e: Exception) {
                 error = e.localizedMessage ?: "Could not authenticate. Please try again."
             } finally {
