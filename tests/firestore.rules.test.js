@@ -260,9 +260,10 @@ test("membership changes without a matching audit event are rejected", async () 
 });
 
 test("membership audit events cannot be edited or deleted", async () => {
-  const batch = writeBatch(db(memberUid));
-  const groupRef = doc(db(memberUid), "groups", groupId);
-  const eventRef = doc(collection(db(memberUid), "groups", groupId, "memberEvents"));
+  const clientDb = db(memberUid);
+  const batch = writeBatch(clientDb);
+  const groupRef = doc(clientDb, "groups", groupId);
+  const eventRef = doc(collection(clientDb, "groups", groupId, "memberEvents"));
   batch.update(groupRef, {
     memberIds: arrayRemove(ownerUid),
     ["memberNames." + ownerUid]: deleteField(),
