@@ -33,7 +33,9 @@ jobs:
           gradle-version: '8.9'
 
       - name: Build debug APK
-        run: gradle --no-daemon -p SplitMate_Android_Starter/SplitMateAndroid assembleDebug
+        run: |
+          echo "Building commit $GITHUB_SHA"
+          gradle --no-daemon -p SplitMate_Android_Starter/SplitMateAndroid assembleDebug
 
       - name: Rename APK for distribution
         run: cp SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/debug/app-debug.apk SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/debug/Pangu.apk
