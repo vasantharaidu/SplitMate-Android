@@ -91,7 +91,7 @@ class MainActivity : ComponentActivity() {
                     background = Color(0xFFF5F8F7),
                     surface = Color.White
                 )
-            ) { PanguApp(invite) }
+            ) { PanguEntry(invite) }
         }
     }
     override fun onNewIntent(intent: Intent) {
