@@ -278,6 +278,6 @@ test("a settlement cannot contain unexpected fields", async () => {
 });
 
 test("members cannot grow the category list beyond 50 entries", async () => {
-  const categories = Array.from({ length: 51 }, (_, i) => `Category ${i}`);
+  const categories = ["Food", "Travel", ...Array.from({ length: 49 }, (_, i) => `Category ${i}`)];
   await assertFails(updateDoc(doc(db(memberUid), "groups", groupId), { categories }));
 });
