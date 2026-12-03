@@ -220,9 +220,14 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Column(Modifier.weight(1f)) {
-                Text("Pangu", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.primary)
-                Text("Shared expenses, settled simply", style = MaterialTheme.typography.bodySmall)
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Surface(shape = MaterialTheme.shapes.large, color = Color(0xFF155EEF)) {
+                    Text("P", modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp), style = MaterialTheme.typography.headlineSmall, color = Color.White)
+                }
+                Column {
+                    Text("Pangu", style = MaterialTheme.typography.headlineSmall, color = Color(0xFF101828))
+                    Text("Shared expenses, settled simply", style = MaterialTheme.typography.bodySmall, color = Color(0xFF667085))
+                }
             }
             Box {
                 IconButton(onClick = { menu = true }) { Text("☰", style = MaterialTheme.typography.headlineMedium) }
@@ -260,6 +265,63 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                         Text("WELCOME TO PANGU", style = MaterialTheme.typography.labelMedium, color = Color(0xFFDCE7FF))
                         Text("Shared spending,\nsorted together.", style = MaterialTheme.typography.headlineMedium, color = Color.White)
                         Text("${groups.size} group(s) connected • Your records stay synced", style = MaterialTheme.typography.bodyMedium, color = Color.White)
+                    }
+                }
+                if (g != null) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.extraLarge,
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("ACTIVE GROUP", style = MaterialTheme.typography.labelMedium, color = Color(0xFF667085))
+                                    Text(g.name, style = MaterialTheme.typography.titleLarge, color = Color(0xFF101828))
+                                }
+                                Text("● LIVE", style = MaterialTheme.typography.labelSmall, color = Color(0xFF12A879))
+                            }
+                            Text("₹${"%.2f".format(expenses.sumOf { it.amount })}", style = MaterialTheme.typography.headlineMedium, color = Color(0xFF155EEF))
+                            Text("Total group spending", style = MaterialTheme.typography.bodySmall, color = Color(0xFF667085))
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf("${g.members.size}" to "Members", "${expenses.size}" to "Expenses", "${settlements.size}" to "Settlements").forEach { (value, label) ->
+                                    Surface(Modifier.weight(1f), color = Color(0xFFF5F7FB), shape = MaterialTheme.shapes.medium) {
+                                        Column(Modifier.padding(10.dp)) {
+                                            Text(value, style = MaterialTheme.typography.titleLarge, color = Color(0xFF101828))
+                                            Text(label, style = MaterialTheme.typography.labelSmall, color = Color(0xFF667085))
+                                        }
+                                    }
+                                }
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = { page = Page.DETAILS }, modifier = Modifier.weight(1f)) { Text("Open group") }
+                                OutlinedButton(onClick = { page = Page.CHARTS }, modifier = Modifier.weight(1f)) { Text("View reports") }
+                            }
+                        }
+                    }
+                }
+                if (groups.isNotEmpty()) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Your groups", style = MaterialTheme.typography.titleLarge)
+                        TextButton(onClick = { page = Page.GROUPS }) { Text("See all") }
+                    }
+                    groups.take(3).forEach { item ->
+                        Card(
+                            onClick = { openGroup(item) },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.large,
+                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                        ) {
+                            Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(item.name, style = MaterialTheme.typography.titleMedium, color = Color(0xFF101828))
+                                    Text("${item.members.size} active members", style = MaterialTheme.typography.bodySmall, color = Color(0xFF667085))
+                                }
+                                Text(if (item.id == g?.id) "OPEN" else "VIEW  →", style = MaterialTheme.typography.labelSmall, color = Color(0xFF155EEF))
+                            }
+                        }
                     }
                 }
                 Text("Your profile", style = MaterialTheme.typography.titleLarge)
