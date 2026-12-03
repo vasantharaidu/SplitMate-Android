@@ -197,6 +197,12 @@ test("a group member can append categories without changing other group fields",
 });
 
 test("any active member can remove another member with an immutable audit event", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await updateDoc(doc(context.firestore(), "groups", groupId), {
+      memberIds: [ownerUid, memberUid, otherUid],
+      memberNames: { [ownerUid]: "Owner", [memberUid]: "Member", [otherUid]: "Observer" }
+    });
+  });
   const batch = writeBatch(db(memberUid));
   const groupRef = doc(db(memberUid), "groups", groupId);
   const eventRef = doc(collection(db(memberUid), "groups", groupId, "memberEvents"));
@@ -214,6 +220,8 @@ test("any active member can remove another member with an immutable audit event"
     createdAt: Date.now()
   });
   await assertSucceeds(batch.commit());
+  await assertSucceeds(getDoc(doc(db(otherUid), "groups", groupId, "memberEvents", eventRef.id)));
+  await assertFails(getDoc(doc(db(outsiderUid), "groups", groupId, "memberEvents", eventRef.id)));
 });
 
 test("any active member can re-add a previously removed member with an audit event", async () => {
