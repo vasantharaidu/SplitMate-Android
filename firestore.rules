@@ -44,7 +44,7 @@ service cloud.firestore {
              .hasOnly(['memberIds', 'memberNames']);
     }
 
-    function isMembershipChange(groupId) {
+    function isMembershipChange() {
       return isGroupMember(groupId)
         && request.resource.data.memberIds is list
         && request.resource.data.memberNames is map
@@ -52,11 +52,7 @@ service cloud.firestore {
         && request.resource.data.memberNames.size() == request.resource.data.memberIds.size()
         && request.resource.data.memberNames.keys().hasAll(request.resource.data.memberIds)
         && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['memberIds', 'memberNames', 'formerMemberIds', 'lastMembershipEventId'])
-        && request.resource.data.lastMembershipEventId is string
-        && request.resource.data.lastMembershipEventId.size() > 0
-        && !exists(/databases/$(database)/documents/groups/$(groupId)/memberEvents/$(request.resource.data.lastMembershipEventId))
-        && getAfter(/databases/$(database)/documents/groups/$(groupId)/memberEvents/$(request.resource.data.lastMembershipEventId)).data.actorUid == request.auth.uid
+             .hasOnly(['memberIds', 'memberNames', 'formerMemberIds'])
         && (
           // One active member is removed and added to the former-member list.
           (
@@ -86,11 +82,10 @@ service cloud.firestore {
         );
     }
 
-    function isMembershipEvent(groupId, eventId) {
+    function isMembershipEvent(groupId) {
       let beforeGroup = get(/databases/$(database)/documents/groups/$(groupId)).data;
       let afterGroup = getAfter(/databases/$(database)/documents/groups/$(groupId)).data;
       return isGroupMember(groupId)
-        && afterGroup.lastMembershipEventId == eventId
         && hasExactKeys(request.resource.data,
           ['action', 'actorUid', 'actorName', 'targetUid', 'targetName', 'createdAt'])
         && request.resource.data.actorUid == request.auth.uid
@@ -138,7 +133,7 @@ service cloud.firestore {
     match /groups/{groupId} {
       allow create: if signedIn()
         && hasExactKeys(request.resource.data,
-          ['name', 'inviteCode', 'memberIds', 'memberNames', 'ownerUid', 'createdAt', 'categories', 'formerMemberIds', 'lastMembershipEventId'])
+          ['name', 'inviteCode', 'memberIds', 'memberNames', 'ownerUid', 'createdAt', 'categories', 'formerMemberIds'])
         && request.resource.data.memberIds is list
         && request.resource.data.memberIds.size() == 1
         && request.auth.uid in request.resource.data.memberIds
@@ -155,11 +150,7 @@ service cloud.firestore {
         && request.resource.data.memberNames[request.auth.uid].size() <= 80
         && request.resource.data.createdAt is int
         && request.resource.data.categories is list
-        && request.resource.data.categories.size() <= 50
-        && request.resource.data.formerMemberIds is list
-        && request.resource.data.formerMemberIds.size() == 0
-        && request.resource.data.lastMembershipEventId is string
-        && request.resource.data.lastMembershipEventId.size() == 0;
+        && request.resource.data.categories.size() <= 50;
 
       allow read: if signedIn()
         && request.auth.uid in resource.data.memberIds;
@@ -167,7 +158,7 @@ service cloud.firestore {
       // Joining is still client-driven for compatibility with the current app.
       // A trusted invite-acceptance backend is required before public launch.
       allow update: if isJoiningSelf()
-        || isMembershipChange(groupId)
+        || isAdminRemovingOneMember()
         || isAddingCategories(groupId);
 
       allow delete: if false;
@@ -175,7 +166,7 @@ service cloud.firestore {
       match /memberEvents/{eventId} {
         allow read: if isGroupMember(groupId);
         // Membership changes and their audit event must be written atomically.
-        allow create: if isMembershipEvent(groupId, eventId);
+        allow create: if isMembershipEvent(groupId);
         allow update, delete: if false;
       }
 
