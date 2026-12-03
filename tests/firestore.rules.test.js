@@ -221,3 +221,63 @@ test("signed-in users can resolve the current invite-code document", async () =>
   });
   await assertSucceeds(getDoc(doc(db(outsiderUid), "invites", "482913")));
 });
+
+
+test("a non-member cannot read group expenses", async () => {
+  await assertFails(getDoc(doc(db(outsiderUid), "groups", groupId, "expenses", "missing")));
+});
+
+test("an expense must include a share entry for every current member", async () => {
+  await assertFails(addDoc(collection(db(ownerUid), "groups", groupId, "expenses"), {
+    title: "Incomplete split",
+    amount: 120,
+    paidBy: ownerUid,
+    paidByName: "Owner",
+    shares: { [ownerUid]: 120 },
+    category: "Food",
+    createdAt: Date.now()
+  }));
+});
+
+test("an expense cannot contain unexpected fields", async () => {
+  await assertFails(addDoc(collection(db(ownerUid), "groups", groupId, "expenses"), {
+    title: "Unexpected field",
+    amount: 120,
+    paidBy: ownerUid,
+    paidByName: "Owner",
+    shares: { [ownerUid]: 60, [memberUid]: 60 },
+    category: "Food",
+    createdAt: Date.now(),
+    admin: true
+  }));
+});
+
+test("a settlement cannot include a non-member as recipient", async () => {
+  await assertFails(addDoc(collection(db(memberUid), "groups", groupId, "settlements"), {
+    fromUid: memberUid,
+    fromName: "Member",
+    toUid: outsiderUid,
+    toName: "Outsider",
+    amount: 50,
+    recordedBy: memberUid,
+    createdAt: Date.now()
+  }));
+});
+
+test("a settlement cannot contain unexpected fields", async () => {
+  await assertFails(addDoc(collection(db(memberUid), "groups", groupId, "settlements"), {
+    fromUid: memberUid,
+    fromName: "Member",
+    toUid: ownerUid,
+    toName: "Owner",
+    amount: 50,
+    recordedBy: memberUid,
+    createdAt: Date.now(),
+    admin: true
+  }));
+});
+
+test("members cannot grow the category list beyond 50 entries", async () => {
+  const categories = Array.from({ length: 51 }, (_, i) => `Category ${i}`);
+  await assertFails(updateDoc(doc(db(memberUid), "groups", groupId), { categories }));
+});
