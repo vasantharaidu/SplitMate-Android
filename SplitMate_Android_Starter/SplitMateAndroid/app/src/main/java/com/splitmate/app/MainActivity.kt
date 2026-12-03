@@ -637,6 +637,27 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                         busy = false
                     }
                 }, modifier = Modifier.fillMaxWidth()) { Text(if (auth.currentUser?.isAnonymous == true) "Link email to this account" else "Sign in with email") }
+                OutlinedButton(
+                    enabled = !busy && accountEmail.contains("@") && accountPassword.length >= 6,
+                    onClick = {
+                        scope.launch {
+                            busy = true
+                            try {
+                                auth.signInWithEmailAndPassword(accountEmail, accountPassword).await()
+                                uid = auth.currentUser?.uid.orEmpty()
+                                val restoredGroups = refreshGroups()
+                                val last = restoredGroups.firstOrNull { it.id == prefs.getString("last_group_id", null) }
+                                if (last != null) { selected = last; refreshGroupData(last); page = Page.HOME }
+                                accountPassword = ""
+                                message = "Signed in. Your cloud groups have been loaded."
+                            } catch (e: Exception) {
+                                message = "Email sign-in failed: ${e.localizedMessage}"
+                            }
+                            busy = false
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Sign in to an existing email account") }
                 Text("Enable Email/Password under Firebase Console → Authentication → Sign-in method before using this feature.", style = MaterialTheme.typography.bodySmall)
                 Divider()
                 Text("Currency: Indian Rupee (₹)")
