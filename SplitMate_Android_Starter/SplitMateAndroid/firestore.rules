@@ -44,28 +44,79 @@ service cloud.firestore {
              .hasOnly(['memberIds', 'memberNames']);
     }
 
-    function isAdminRemovingOneMember() {
-      return signedIn()
-        && request.auth.uid == resource.data.ownerUid
-        && request.resource.data.ownerUid == resource.data.ownerUid
+    function isMembershipChange() {
+      return isGroupMember(groupId)
         && request.resource.data.memberIds is list
-        && resource.data.memberIds.hasAll(request.resource.data.memberIds)
-        && request.resource.data.memberIds.size() + 1
-             == resource.data.memberIds.size()
-        && request.auth.uid in request.resource.data.memberIds
         && request.resource.data.memberNames is map
-        && request.resource.data.memberNames.size()
-             == request.resource.data.memberIds.size()
-        && request.resource.data.memberNames.keys()
-             .hasAll(request.resource.data.memberIds)
-        && request.resource.data.memberNames.diff(resource.data.memberNames)
-             .removedKeys().size() == 1
-        && request.resource.data.memberNames.diff(resource.data.memberNames)
-             .addedKeys().size() == 0
-        && request.resource.data.memberNames.diff(resource.data.memberNames)
-             .changedKeys().size() == 0
+        && request.resource.data.formerMemberIds is list
+        && request.resource.data.memberNames.size() == request.resource.data.memberIds.size()
+        && request.resource.data.memberNames.keys().hasAll(request.resource.data.memberIds)
         && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['memberIds', 'memberNames']);
+             .hasOnly(['memberIds', 'memberNames', 'formerMemberIds'])
+        && (
+          // One active member is removed and added to the former-member list.
+          (
+            request.resource.data.memberIds.size() + 1 == resource.data.memberIds.size()
+            && resource.data.memberIds.hasAll(request.resource.data.memberIds)
+            && request.resource.data.memberNames.diff(resource.data.memberNames).removedKeys().size() == 1
+            && request.resource.data.memberNames.diff(resource.data.memberNames).addedKeys().size() == 0
+            && request.resource.data.memberNames.diff(resource.data.memberNames).changedKeys().size() == 0
+            && request.resource.data.formerMemberIds.size()
+                 == resource.data.get('formerMemberIds', []).size() + 1
+            && request.resource.data.formerMemberIds.hasAll(resource.data.get('formerMemberIds', []))
+            && request.resource.data.formerMemberIds.hasAny(resource.data.memberIds)
+          )
+          ||
+          // A previously removed member is restored by any active member.
+          (
+            request.resource.data.memberIds.size() == resource.data.memberIds.size() + 1
+            && request.resource.data.memberIds.hasAll(resource.data.memberIds)
+            && request.resource.data.memberNames.diff(resource.data.memberNames).addedKeys().size() == 1
+            && request.resource.data.memberNames.diff(resource.data.memberNames).removedKeys().size() == 0
+            && request.resource.data.memberNames.diff(resource.data.memberNames).changedKeys().size() == 0
+            && resource.data.get('formerMemberIds', []).size()
+                 == request.resource.data.formerMemberIds.size() + 1
+            && resource.data.get('formerMemberIds', []).hasAll(request.resource.data.formerMemberIds)
+            && resource.data.get('formerMemberIds', []).hasAny(request.resource.data.memberIds)
+          )
+        );
+    }
+
+    function isMembershipEvent(groupId) {
+      let beforeGroup = get(/databases/$(database)/documents/groups/$(groupId)).data;
+      let afterGroup = getAfter(/databases/$(database)/documents/groups/$(groupId)).data;
+      return isGroupMember(groupId)
+        && hasExactKeys(request.resource.data,
+          ['action', 'actorUid', 'actorName', 'targetUid', 'targetName', 'createdAt'])
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.actorName is string
+        && request.resource.data.actorName.size() > 0
+        && request.resource.data.actorName.size() <= 80
+        && request.resource.data.targetUid is string
+        && request.resource.data.targetName is string
+        && request.resource.data.targetName.size() > 0
+        && request.resource.data.targetName.size() <= 80
+        && request.resource.data.createdAt is int
+        && (
+          (
+            request.resource.data.action == 'removed'
+            && request.resource.data.targetUid in beforeGroup.memberIds
+            && !(request.resource.data.targetUid in afterGroup.memberIds)
+            && request.resource.data.targetUid in afterGroup.formerMemberIds
+            && request.resource.data.targetName
+                 == beforeGroup.memberNames[request.resource.data.targetUid]
+          )
+          ||
+          (
+            request.resource.data.action == 'rejoined'
+            && !(request.resource.data.targetUid in beforeGroup.memberIds)
+            && request.resource.data.targetUid in beforeGroup.get('formerMemberIds', [])
+            && request.resource.data.targetUid in afterGroup.memberIds
+            && !(request.resource.data.targetUid in afterGroup.formerMemberIds)
+            && request.resource.data.targetName
+                 == afterGroup.memberNames[request.resource.data.targetUid]
+          )
+        );
     }
 
     function isAddingCategories(groupId) {
@@ -110,6 +161,13 @@ service cloud.firestore {
         || isAddingCategories(groupId);
 
       allow delete: if false;
+
+      match /memberEvents/{eventId} {
+        allow read: if isGroupMember(groupId);
+        // Membership changes and their audit event must be written atomically.
+        allow create: if isMembershipEvent(groupId);
+        allow update, delete: if false;
+      }
 
       match /expenses/{expenseId} {
         allow read: if isGroupMember(groupId);
