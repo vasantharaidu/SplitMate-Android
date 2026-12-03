@@ -205,9 +205,10 @@ test("any active member can remove another member with an immutable audit event"
       memberNames: { [ownerUid]: "Owner", [memberUid]: "Member", [otherUid]: "Observer" }
     });
   });
-  const batch = writeBatch(db(memberUid));
-  const groupRef = doc(db(memberUid), "groups", groupId);
-  const eventRef = doc(collection(db(memberUid), "groups", groupId, "memberEvents"));
+  const clientDb = db(memberUid);
+  const batch = writeBatch(clientDb);
+  const groupRef = doc(clientDb, "groups", groupId);
+  const eventRef = doc(collection(clientDb, "groups", groupId, "memberEvents"));
   batch.update(groupRef, {
     memberIds: arrayRemove(ownerUid),
     ["memberNames." + ownerUid]: deleteField(),
@@ -269,7 +270,8 @@ test("membership audit events cannot be edited or deleted", async () => {
   batch.update(groupRef, {
     memberIds: arrayRemove(ownerUid),
     ["memberNames." + ownerUid]: deleteField(),
-    formerMemberIds: arrayUnion(ownerUid)
+    formerMemberIds: arrayUnion(ownerUid),
+    lastMembershipEventId: eventRef.id
   });
   batch.set(eventRef, {
     action: "removed",
