@@ -8,5 +8,9 @@
     "@firebase/rules-unit-testing": "^6.0.0",
     "firebase": "^13.4.0",
     "firebase-tools": "^15.37.0"
+  },
+  "overrides": {
+    "@grpc/grpc-js": "^1.14.7",
+    "tar": "^8.0.5"
   }
 }
