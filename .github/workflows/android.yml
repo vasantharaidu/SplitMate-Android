@@ -6,6 +6,7 @@ on:
   pull_request:
     branches:
       - main
+      - fix/firestore-rules-security
   push:
     branches:
       - main
