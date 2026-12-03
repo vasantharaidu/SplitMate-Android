@@ -57,9 +57,10 @@ private fun PanguAuthScreen(onAuthenticated: () -> Unit) {
                     require(displayName.isNotBlank()) { "Enter your name." }
                     require(email.contains("@")) { "Enter a valid email address." }
                     require(password.length >= 6) { "Password must be at least 6 characters." }
-                    val result = auth.createUserWithEmailAndPassword(email.trim(), password).await()
-                    val user = result.user ?: error("Could not create your account.")
-                    user.linkWithCredential(credential).await()
+                    val result = auth.signInWithCredential(credential).await()
+                    val user = result.user ?: error("Could not verify your mobile account.")
+                    val emailCredential = com.google.firebase.auth.EmailAuthProvider.getCredential(email.trim(), password)
+                    user.linkWithCredential(emailCredential).await()
                     user.updateProfile(com.google.firebase.auth.UserProfileChangeRequest.Builder().setDisplayName(displayName.trim()).build()).await()
                 } else {
                     auth.signInWithCredential(credential).await()
