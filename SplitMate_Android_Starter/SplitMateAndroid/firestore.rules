@@ -42,6 +42,8 @@ service cloud.firestore {
              .changedKeys().size() == 0
         && request.resource.data.memberNames.diff(resource.data.memberNames)
              .removedKeys().size() == 0
+        && exists(/databases/$(database)/documents/invites/$(resource.data.inviteCode))
+        && get(/databases/$(database)/documents/invites/$(resource.data.inviteCode)).data.groupId == groupId
         && request.resource.data.diff(resource.data).affectedKeys()
              .hasOnly(['memberIds', 'memberNames']);
     }
@@ -149,7 +151,229 @@ service cloud.firestore {
         && request.resource.data.name.size() > 0
         && request.resource.data.name.size() <= 80
         && request.resource.data.inviteCode is string
-        && request.resource.data.inviteCode.matches('^[0-9]{6}$')
+        && request.resource.data.inviteCode.matches('^[a-f0-9]{64}
+        && request.resource.data.memberNames is map
+        && request.resource.data.memberNames.size() == 1
+        && request.resource.data.memberNames[request.auth.uid] is string
+        && request.resource.data.memberNames[request.auth.uid].size() > 0
+        && request.resource.data.memberNames[request.auth.uid].size() <= 80
+        && request.resource.data.createdAt is int
+        && request.resource.data.categories is list
+        && request.resource.data.categories.size() <= 50
+        && request.resource.data.formerMemberIds is list
+        && request.resource.data.formerMemberIds.size() == 0
+        && request.resource.data.lastMembershipEventId is string
+        && request.resource.data.lastMembershipEventId.size() == 0;
+
+      allow read: if signedIn()
+        && request.auth.uid in resource.data.memberIds;
+
+      // Joining requires possession of a 256-bit random bearer token stored in the invite index.
+      allow update: if isJoiningSelf(groupId)
+        || isMembershipChange(groupId)
+        || isAddingCategories(groupId);
+
+      allow delete: if false;
+
+      match /memberEvents/{eventId} {
+        allow read: if isGroupMember(groupId);
+        // Membership changes and their audit event must be written atomically.
+        allow create: if isMembershipEvent(groupId, eventId);
+        allow update, delete: if false;
+      }
+
+      match /expenses/{expenseId} {
+        allow read: if isGroupMember(groupId);
+
+        allow create: if isGroupMember(groupId)
+          && hasExactKeys(request.resource.data,
+            ['title', 'amount', 'paidBy', 'paidByName', 'shares', 'category', 'createdAt'])
+          && request.resource.data.title is string
+          && request.resource.data.title.size() > 0
+          && request.resource.data.title.size() <= 160
+          && request.resource.data.amount is number
+          && request.resource.data.amount > 0
+          && request.resource.data.paidBy is string
+          && request.resource.data.paidBy in groupData(groupId).memberIds
+          && request.resource.data.paidByName is string
+          && request.resource.data.paidByName.size() <= 80
+          && request.resource.data.category is string
+          && request.resource.data.category.size() > 0
+          && request.resource.data.category.size() <= 60
+          && request.resource.data.createdAt is int
+          && request.resource.data.shares is map
+          && request.resource.data.shares.size() == groupData(groupId).memberIds.size()
+          && request.resource.data.shares.keys().hasAll(groupData(groupId).memberIds)
+          && request.resource.data.shares.keys().hasOnly(groupData(groupId).memberIds);
+
+        // Expense history is immutable from the client.
+        allow update, delete: if false;
+      }
+
+      match /settlements/{settlementId} {
+        allow read: if isGroupMember(groupId);
+
+        allow create: if isGroupMember(groupId)
+          && hasExactKeys(request.resource.data,
+            ['fromUid', 'fromName', 'toUid', 'toName', 'amount', 'recordedBy', 'createdAt'])
+          && request.resource.data.fromUid is string
+          && request.resource.data.toUid is string
+          && request.resource.data.fromUid != request.resource.data.toUid
+          && request.resource.data.fromUid in groupData(groupId).memberIds
+          && request.resource.data.toUid in groupData(groupId).memberIds
+          && request.resource.data.fromName is string
+          && request.resource.data.fromName.size() <= 80
+          && request.resource.data.toName is string
+          && request.resource.data.toName.size() <= 80
+          && request.resource.data.amount is number
+          && request.resource.data.amount > 0
+          && request.resource.data.recordedBy == request.auth.uid
+          && request.resource.data.createdAt is int;
+
+        // Settlement history is immutable from the client.
+        allow update, delete: if false;
+      }
+    }
+
+    match /invites/{inviteCode} {
+      // Invite document IDs are 256-bit random bearer tokens; knowing a group ID is not enough.
+      allow read: if signedIn();
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['inviteCode', 'groupId', 'groupName'])
+        && request.resource.data.keys().hasAll(['inviteCode', 'groupId', 'groupName'])
+        && request.resource.data.inviteCode == inviteCode
+        && inviteCode.matches('^[a-f0-9]{64}
+        && request.resource.data.groupId is string
+        && request.resource.data.groupName is string
+        && request.resource.data.groupName.size() > 0
+        && request.resource.data.groupName.size() <= 80
+        && isGroupMember(request.resource.data.groupId)
+        && groupData(request.resource.data.groupId).inviteCode == inviteCode;
+
+      allow update, delete: if false;
+    }
+  }
+}
+)
+        && request.resource.data.memberNames is map
+        && request.resource.data.memberNames.size() == 1
+        && request.resource.data.memberNames[request.auth.uid] is string
+        && request.resource.data.memberNames[request.auth.uid].size() > 0
+        && request.resource.data.memberNames[request.auth.uid].size() <= 80
+        && request.resource.data.createdAt is int
+        && request.resource.data.categories is list
+        && request.resource.data.categories.size() <= 50
+        && request.resource.data.formerMemberIds is list
+        && request.resource.data.formerMemberIds.size() == 0
+        && request.resource.data.lastMembershipEventId is string
+        && request.resource.data.lastMembershipEventId.size() == 0;
+
+      allow read: if signedIn()
+        && request.auth.uid in resource.data.memberIds;
+
+      // Joining is still client-driven for compatibility with the current app.
+      // A trusted invite-acceptance backend is required before public launch.
+      allow update: if isJoiningSelf(groupId)
+        || isMembershipChange(groupId)
+        || isAddingCategories(groupId);
+
+      allow delete: if false;
+
+      match /memberEvents/{eventId} {
+        allow read: if isGroupMember(groupId);
+        // Membership changes and their audit event must be written atomically.
+        allow create: if isMembershipEvent(groupId, eventId);
+        allow update, delete: if false;
+      }
+
+      match /expenses/{expenseId} {
+        allow read: if isGroupMember(groupId);
+
+        allow create: if isGroupMember(groupId)
+          && hasExactKeys(request.resource.data,
+            ['title', 'amount', 'paidBy', 'paidByName', 'shares', 'category', 'createdAt'])
+          && request.resource.data.title is string
+          && request.resource.data.title.size() > 0
+          && request.resource.data.title.size() <= 160
+          && request.resource.data.amount is number
+          && request.resource.data.amount > 0
+          && request.resource.data.paidBy is string
+          && request.resource.data.paidBy in groupData(groupId).memberIds
+          && request.resource.data.paidByName is string
+          && request.resource.data.paidByName.size() <= 80
+          && request.resource.data.category is string
+          && request.resource.data.category.size() > 0
+          && request.resource.data.category.size() <= 60
+          && request.resource.data.createdAt is int
+          && request.resource.data.shares is map
+          && request.resource.data.shares.size() == groupData(groupId).memberIds.size()
+          && request.resource.data.shares.keys().hasAll(groupData(groupId).memberIds)
+          && request.resource.data.shares.keys().hasOnly(groupData(groupId).memberIds);
+
+        // Expense history is immutable from the client.
+        allow update, delete: if false;
+      }
+
+      match /settlements/{settlementId} {
+        allow read: if isGroupMember(groupId);
+
+        allow create: if isGroupMember(groupId)
+          && hasExactKeys(request.resource.data,
+            ['fromUid', 'fromName', 'toUid', 'toName', 'amount', 'recordedBy', 'createdAt'])
+          && request.resource.data.fromUid is string
+          && request.resource.data.toUid is string
+          && request.resource.data.fromUid != request.resource.data.toUid
+          && request.resource.data.fromUid in groupData(groupId).memberIds
+          && request.resource.data.toUid in groupData(groupId).memberIds
+          && request.resource.data.fromName is string
+          && request.resource.data.fromName.size() <= 80
+          && request.resource.data.toName is string
+          && request.resource.data.toName.size() <= 80
+          && request.resource.data.amount is number
+          && request.resource.data.amount > 0
+          && request.resource.data.recordedBy == request.auth.uid
+          && request.resource.data.createdAt is int;
+
+        // Settlement history is immutable from the client.
+        allow update, delete: if false;
+      }
+    }
+
+    match /invites/{inviteCode} {
+      // Six-digit lookup is enumerable. Replace with opaque high-entropy tokens
+      // and a trusted invite-acceptance backend before public launch.
+      allow read: if signedIn();
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['inviteCode', 'groupId', 'groupName'])
+        && request.resource.data.keys().hasAll(['inviteCode', 'groupId', 'groupName'])
+        && request.resource.data.inviteCode == inviteCode
+        && inviteCode.matches('^[0-9]{6}$')
+        && request.resource.data.groupId is string
+        && request.resource.data.groupName is string
+        && request.resource.data.groupName.size() > 0
+        && request.resource.data.groupName.size() <= 80
+        && isGroupMember(request.resource.data.groupId)
+        && groupData(request.resource.data.groupId).inviteCode == inviteCode;
+
+      allow update, delete: if false;
+    }
+  }
+}
+)
+        && request.resource.data.groupId is string
+        && request.resource.data.groupName is string
+        && request.resource.data.groupName.size() > 0
+        && request.resource.data.groupName.size() <= 80
+        && isGroupMember(request.resource.data.groupId)
+        && groupData(request.resource.data.groupId).inviteCode == inviteCode;
+
+      allow update, delete: if false;
+    }
+  }
+}
+)
         && request.resource.data.memberNames is map
         && request.resource.data.memberNames.size() == 1
         && request.resource.data.memberNames[request.auth.uid] is string
