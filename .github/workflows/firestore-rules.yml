@@ -1,0 +1,44 @@
+name: Firestore Security Rules Tests
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "firestore.rules"
+      - "firebase.json"
+      - "package.json"
+      - "tests/**"
+      - ".github/workflows/firestore-rules.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  firestore-rules:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.12.0"
+
+      - name: Install test dependencies
+        run: npm install
+
+      - name: Report dependency vulnerabilities
+        run: |
+          npm audit --json > npm-audit.json || true
+          node -e 'const a=require("./npm-audit.json"); console.log("npm audit summary:", JSON.stringify(a.metadata?.vulnerabilities || {})); for (const [name, v] of Object.entries(a.vulnerabilities || {})) console.log(`${v.severity}: ${name} | direct=${v.isDirect} | range=${v.range} | fix=${JSON.stringify(v.fixAvailable)}`)'
+
+      - name: Enforce production dependency security threshold
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Run Firestore Emulator rules tests
+        run: |
+          echo "Testing commit $GITHUB_SHA"
+          npm run test:rules
