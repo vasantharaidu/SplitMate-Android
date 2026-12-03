@@ -353,7 +353,28 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                         Column(Modifier.padding(14.dp)) {
                             Text("Invite code", style = MaterialTheme.typography.labelMedium)
                             Text(g.inviteCode, style = MaterialTheme.typography.bodySmall)
-                            Button(onClick = { share("Join my Pangu group '${g.name}'.\nInvite link: pangu://join?code=${g.inviteCode}\nInvite code: ${g.inviteCode}\nDownload: https://github.com/vasantharaidu/SplitMate-Android/releases/latest/download/Pangu.apk") }, modifier = Modifier.fillMaxWidth()) { Text("Share invite") }
+                            if (g.inviteCode.length != 64) {
+                                Button(enabled = !busy, onClick = {
+                                    scope.launch {
+                                        busy = true
+                                        try {
+                                            val token = newInviteToken()
+                                            val groupRef = db.collection("groups").document(g.id)
+                                            val batch = db.batch()
+                                            batch.update(groupRef, "inviteCode", token)
+                                            batch.set(db.collection("invites").document(token), mapOf("groupId" to g.id, "groupName" to g.name, "inviteCode" to token))
+                                            batch.delete(db.collection("invites").document(g.inviteCode))
+                                            batch.commit().await()
+                                            val updated = g.copy(inviteCode = token)
+                                            selected = updated
+                                            groups = groups.map { if (it.id == updated.id) updated else it }
+                                            message = "Invite security upgraded. Share the new link with members."
+                                        } catch (e: Exception) { message = "Invite upgrade failed: ${e.localizedMessage}" }
+                                        busy = false
+                                    }
+                                }, modifier = Modifier.fillMaxWidth()) { Text("Upgrade invite security") }
+                            }
+                            Button(enabled = g.inviteCode.length == 64, onClick = { share("Join my Pangu group '${g.name}'.\nInvite link: pangu://join?code=${g.inviteCode}\nInvite token: ${g.inviteCode}\nDownload: https://github.com/vasantharaidu/SplitMate-Android/releases/latest/download/Pangu.apk") }, modifier = Modifier.fillMaxWidth()) { Text("Share secure invite") }
                         }
                     }
                     Text("Members", style = MaterialTheme.typography.titleLarge)
