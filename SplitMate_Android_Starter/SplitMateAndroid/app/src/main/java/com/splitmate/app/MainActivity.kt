@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -111,6 +112,8 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
     val inviteCode by inviteFlow.collectAsState()
     var uid by remember { mutableStateOf(auth.currentUser?.uid.orEmpty()) }
     var myName by remember { mutableStateOf(prefs.getString("display_name", "") ?: "") }
+    var accountEmail by remember { mutableStateOf("") }
+    var accountPassword by remember { mutableStateOf("") }
     var groups by remember { mutableStateOf(listOf<Group>()) }
     var selected by remember { mutableStateOf<Group?>(null) }
     var expenses by remember { mutableStateOf(listOf<Expense>()) }
@@ -198,7 +201,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
             uid = auth.currentUser!!.uid
             val list = refreshGroups()
             val last = list.firstOrNull { it.id == prefs.getString("last_group_id", null) }
-            if (last != null) { selected = last; page = Page.DETAILS; refreshGroupData(last); message = "Restored ${last.name}" }
+            if (last != null) { selected = last; page = Page.HOME; refreshGroupData(last); message = "Restored ${last.name}" }
             else message = "Cloud connected • ${list.size} group(s)"
         } catch (e: Exception) { message = "Cloud load failed; existing data is safe. ${e.localizedMessage}" }
         loading = false
@@ -267,24 +270,66 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
 
         when (page) {
             Page.HOME -> {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(22.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F5EF))
-                ) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Outlined.AccountCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(34.dp))
-                        Column {
-                            Text("Welcome to Pangu", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
-                            Text("Split together. Settle with clarity.", style = MaterialTheme.typography.bodyMedium)
+                if (g != null) {
+                    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F5EF))) {
+                        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("YOUR GROUP DASHBOARD", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                            Text(g.name, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
+                            Text("${g.members.size} members  •  Invite code ${g.inviteCode}")
+                            Text("Shared spending at a glance")
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Card(Modifier.weight(1f), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                            Column(Modifier.padding(14.dp)) {
+                                Text("Total expenses", style = MaterialTheme.typography.labelMedium)
+                                Text("₹${"%.2f".format(expenses.sumOf { it.amount })}", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                        Card(Modifier.weight(1f), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                            Column(Modifier.padding(14.dp)) {
+                                Text("Transactions", style = MaterialTheme.typography.labelMedium)
+                                Text("${expenses.size}", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                    }
+                    Text("Quick actions", style = MaterialTheme.typography.titleLarge)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { page = Page.DETAILS }, modifier = Modifier.weight(1f)) { Text("＋ Add expense") }
+                        OutlinedButton(onClick = { page = Page.DETAILS }, modifier = Modifier.weight(1f)) { Text("Group details") }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { page = Page.CHARTS }, modifier = Modifier.weight(1f)) { Text("Reports") }
+                        OutlinedButton(onClick = { share("Join my Pangu group '${g.name}'.\nInvite code: ${g.inviteCode}") }, modifier = Modifier.weight(1f)) { Text("Share group") }
+                    }
+                    Text("Recent expenses", style = MaterialTheme.typography.titleLarge)
+                    if (expenses.isEmpty()) {
+                        Card(Modifier.fillMaxWidth()) { Text("No expenses yet. Add the first shared expense to get started.", Modifier.padding(16.dp)) }
+                    } else expenses.sortedByDescending { it.createdAt }.take(3).forEach { e ->
+                        Card(Modifier.fillMaxWidth()) {
+                            Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(e.title, style = MaterialTheme.typography.titleMedium)
+                                    Text("${categorySymbol(e.category)} ${e.category} • ${e.paidByName}", style = MaterialTheme.typography.bodySmall)
+                                }
+                                Text("₹${"%.2f".format(e.amount)}", style = MaterialTheme.typography.titleMedium)
+                            }
+                        }
+                    }
+                    TextButton(onClick = { page = Page.GROUPS }) { Text("View all groups (${groups.size}) →") }
+                    Divider()
+                } else {
+                    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F5EF))) {
+                        Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Icon(Icons.Outlined.AccountCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(34.dp))
+                            Column {
+                                Text("Welcome to Pangu", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+                                Text("Split together. Settle with clarity.", style = MaterialTheme.typography.bodyMedium)
+                            }
                         }
                     }
                 }
-                Text("Your profile", style = MaterialTheme.typography.titleLarge)
+                Text(if (g == null) "Set up your first group" else "Create or join another group", style = MaterialTheme.typography.titleLarge)
                 OutlinedTextField(myName, { myName = it }, label = { Text("Your display name") }, modifier = Modifier.fillMaxWidth())
                 Button(onClick = { prefs.edit().putString("display_name", myName.trim()).apply(); message = "Name saved" }, enabled = myName.isNotBlank()) { Text("Save name") }
                 Divider()
@@ -299,7 +344,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                             ref.set(mapOf("name" to groupName.trim(), "inviteCode" to code, "memberIds" to listOf(uid), "memberNames" to mapOf(uid to myName.trim()), "ownerUid" to uid, "createdAt" to System.currentTimeMillis(), "categories" to baseCategories)).await()
                             db.collection("invites").document(code).set(mapOf("groupId" to ref.id, "groupName" to groupName.trim(), "inviteCode" to code)).await()
                             val created = Group(ref.id, groupName.trim(), code, listOf(Friend(uid, myName.trim())), uid)
-                            groups = groups + created; groupName = ""; openGroup(created); message = "Group created"
+                            groups = groups + created; groupName = ""; selected = created; page = Page.HOME; refreshGroupData(created); message = "Group created"
                         } catch (e: Exception) { message = "Create failed: ${e.localizedMessage}" }
                         busy = false
                     }
@@ -318,7 +363,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                             db.collection("groups").document(groupId).update(mapOf("memberIds" to FieldValue.arrayUnion(uid), "memberNames.$uid" to myName.trim())).await()
                             val joined = refreshGroups().firstOrNull { it.id == groupId } ?: error("Group refresh failed")
                             prefs.edit().putString("display_name", myName.trim()).apply()
-                            joinCode = ""; openGroup(joined); message = "Joined ${joined.name}"
+                            joinCode = ""; selected = joined; page = Page.HOME; refreshGroupData(joined); message = "Joined ${joined.name}"
                         } catch (e: Exception) { message = "Join failed: ${e.localizedMessage}" }
                         busy = false
                     }
@@ -567,9 +612,36 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                 Text("Settings", style = MaterialTheme.typography.headlineSmall)
                 OutlinedTextField(myName, { myName = it }, label = { Text("Display name") }, modifier = Modifier.fillMaxWidth())
                 Button(onClick = { prefs.edit().putString("display_name", myName.trim()).apply(); message = "Settings saved" }, enabled = myName.isNotBlank()) { Text("Save settings") }
+                Divider()
+                Text("Account recovery", style = MaterialTheme.typography.titleLarge)
+                Text(if (auth.currentUser?.isAnonymous == false) "Email account linked: ${auth.currentUser?.email ?: "signed-in account"}" else "Link an email and password to this device to recover the same Pangu groups on another phone.")
+                OutlinedTextField(accountEmail, { accountEmail = it.trim() }, label = { Text("Email address") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(accountPassword, { accountPassword = it }, label = { Text("Password (at least 6 characters)") }, modifier = Modifier.fillMaxWidth())
+                Button(enabled = !busy && accountEmail.contains("@") && accountPassword.length >= 6, onClick = {
+                    scope.launch {
+                        busy = true
+                        try {
+                            val credential = EmailAuthProvider.getCredential(accountEmail, accountPassword)
+                            val current = auth.currentUser
+                            if (current?.isAnonymous == true) current.linkWithCredential(credential).await()
+                            else auth.signInWithEmailAndPassword(accountEmail, accountPassword).await()
+                            uid = auth.currentUser?.uid.orEmpty()
+                            val restoredGroups = refreshGroups()
+                            val last = restoredGroups.firstOrNull { it.id == prefs.getString("last_group_id", null) }
+                            if (last != null) { selected = last; refreshGroupData(last); page = Page.HOME }
+                            accountPassword = ""
+                            message = "Email account connected. Your group data remains linked."
+                        } catch (e: Exception) {
+                            message = "Account setup failed: ${e.localizedMessage}. Check that Email/Password sign-in is enabled in Firebase Authentication."
+                        }
+                        busy = false
+                    }
+                }, modifier = Modifier.fillMaxWidth()) { Text(if (auth.currentUser?.isAnonymous == true) "Link email to this account" else "Sign in with email") }
+                Text("Enable Email/Password under Firebase Console → Authentication → Sign-in method before using this feature.", style = MaterialTheme.typography.bodySmall)
+                Divider()
                 Text("Currency: Indian Rupee (₹)")
-                Text("Data is stored in Firebase Cloud Firestore. Exit only closes the app.")
-                Text("Sign-in: anonymous device identity. Reinstalling or changing phones can create a new identity; account recovery requires linking a permanent sign-in method.")
+                Text("Exit only closes the app. Group and expense records are stored in Firebase.")
+                Text("Link your email before changing or reinstalling your phone to enable account recovery.")
             }
         }
     }
