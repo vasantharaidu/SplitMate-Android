@@ -64,8 +64,7 @@ service cloud.firestore {
             && request.resource.data.formerMemberIds.size()
                  == resource.data.get('formerMemberIds', []).size() + 1
             && request.resource.data.formerMemberIds.hasAll(resource.data.get('formerMemberIds', []))
-            && request.resource.data.formerMemberIds.hasAny(
-                 resource.data.memberIds.toSet().difference(request.resource.data.memberIds.toSet()).toList())
+            && request.resource.data.formerMemberIds.hasAny(resource.data.memberIds)
           )
           ||
           // A previously removed member is restored by any active member.
@@ -78,8 +77,7 @@ service cloud.firestore {
             && resource.data.get('formerMemberIds', []).size()
                  == request.resource.data.formerMemberIds.size() + 1
             && resource.data.get('formerMemberIds', []).hasAll(request.resource.data.formerMemberIds)
-            && resource.data.get('formerMemberIds', []).hasAny(
-                 request.resource.data.memberIds.toSet().difference(resource.data.memberIds.toSet()).toList())
+            && resource.data.get('formerMemberIds', []).hasAny(request.resource.data.memberIds)
           )
         );
     }
@@ -104,6 +102,7 @@ service cloud.firestore {
             request.resource.data.action == 'removed'
             && request.resource.data.targetUid in beforeGroup.memberIds
             && !(request.resource.data.targetUid in afterGroup.memberIds)
+            && request.resource.data.targetUid in afterGroup.formerMemberIds
             && request.resource.data.targetName
                  == beforeGroup.memberNames[request.resource.data.targetUid]
           )
@@ -113,6 +112,7 @@ service cloud.firestore {
             && !(request.resource.data.targetUid in beforeGroup.memberIds)
             && request.resource.data.targetUid in beforeGroup.get('formerMemberIds', [])
             && request.resource.data.targetUid in afterGroup.memberIds
+            && !(request.resource.data.targetUid in afterGroup.formerMemberIds)
             && request.resource.data.targetName
                  == afterGroup.memberNames[request.resource.data.targetUid]
           )
