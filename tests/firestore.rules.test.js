@@ -42,7 +42,8 @@ function groupData() {
     ownerUid,
     createdAt: Date.now(),
     categories: ["Food", "Travel"],
-    formerMemberIds: []
+    formerMemberIds: [],
+    lastMembershipEventId: ""
   };
 }
 
@@ -109,7 +110,8 @@ test("owner can create a group containing only themselves", async () => {
     ownerUid,
     createdAt: Date.now(),
     categories: [],
-    formerMemberIds: []
+    formerMemberIds: [],
+    lastMembershipEventId: ""
   }));
 });
 
@@ -210,7 +212,8 @@ test("any active member can remove another member with an immutable audit event"
   batch.update(groupRef, {
     memberIds: arrayRemove(ownerUid),
     ["memberNames." + ownerUid]: deleteField(),
-    formerMemberIds: arrayUnion(ownerUid)
+    formerMemberIds: arrayUnion(ownerUid),
+    lastMembershipEventId: eventRef.id
   });
   batch.set(eventRef, {
     action: "removed",
@@ -238,7 +241,8 @@ test("any active member can re-add a previously removed member with an audit eve
   batch.update(groupRef, {
     memberIds: arrayUnion(outsiderUid),
     ["memberNames." + outsiderUid]: "Former member",
-    formerMemberIds: arrayRemove(outsiderUid)
+    formerMemberIds: arrayRemove(outsiderUid),
+    lastMembershipEventId: eventRef.id
   });
   batch.set(eventRef, {
     action: "rejoined",
@@ -255,7 +259,8 @@ test("membership changes without a matching audit event are rejected", async () 
   await assertFails(updateDoc(doc(db(memberUid), "groups", groupId), {
     memberIds: arrayRemove(ownerUid),
     ["memberNames." + ownerUid]: deleteField(),
-    formerMemberIds: arrayUnion(ownerUid)
+    formerMemberIds: arrayUnion(ownerUid),
+    lastMembershipEventId: "missing-audit-event"
   }));
 });
 
@@ -267,7 +272,8 @@ test("membership audit events cannot be edited or deleted", async () => {
   batch.update(groupRef, {
     memberIds: arrayRemove(ownerUid),
     ["memberNames." + ownerUid]: deleteField(),
-    formerMemberIds: arrayUnion(ownerUid)
+    formerMemberIds: arrayUnion(ownerUid),
+    lastMembershipEventId: eventRef.id
   });
   batch.set(eventRef, {
     action: "removed",
