@@ -92,6 +92,7 @@ service cloud.firestore {
         && request.resource.data.actorName is string
         && request.resource.data.actorName.size() > 0
         && request.resource.data.actorName.size() <= 80
+        && request.resource.data.actorName == beforeGroup.memberNames[request.auth.uid]
         && request.resource.data.targetUid is string
         && request.resource.data.targetName is string
         && request.resource.data.targetName.size() > 0
