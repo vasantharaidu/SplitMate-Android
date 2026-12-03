@@ -331,6 +331,8 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                                     Column(Modifier.weight(1f)) {
                                         Text(former.name, style = MaterialTheme.typography.titleMedium)
                                         Text("Removed • historical transactions retained", style = MaterialTheme.typography.bodySmall)
+                                        val formerBalance = balances[former.uid] ?: 0.0
+                                        Text(if (formerBalance > .01) "Historical balance: gets back ₹${"%.2f".format(formerBalance)}" else if (formerBalance < -.01) "Historical balance: owes ₹${"%.2f".format(abs(formerBalance))}" else "Historical balance: settled", style = MaterialTheme.typography.bodySmall)
                                     }
                                     Button(enabled = !busy, onClick = {
                                         scope.launch {
