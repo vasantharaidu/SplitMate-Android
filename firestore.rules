@@ -58,6 +58,25 @@ service cloud.firestore {
 
       allow delete: if false;
 
+      // Membership activity is visible only to current group members.
+      // Events can only be written by the authenticated actor and use the
+      // two event types currently created by the Android app.
+      match /memberEvents/{eventId} {
+        allow read: if isGroupMember(groupId);
+        allow create: if isGroupMember(groupId)
+          && request.resource.data.keys().hasOnly([
+            'action', 'actorUid', 'actorName',
+            'targetUid', 'targetName', 'createdAt'
+          ])
+          && request.resource.data.action in ['removed', 'rejoined']
+          && request.resource.data.actorUid == request.auth.uid
+          && request.resource.data.actorName is string
+          && request.resource.data.targetUid is string
+          && request.resource.data.targetName is string
+          && request.resource.data.createdAt is int;
+        allow update, delete: if false;
+      }
+
       match /expenses/{expenseId} {
         allow read: if isGroupMember(groupId);
 
