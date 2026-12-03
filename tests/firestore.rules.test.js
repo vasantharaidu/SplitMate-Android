@@ -203,9 +203,10 @@ test("any active member can remove another member with an immutable audit event"
       memberNames: { [ownerUid]: "Owner", [memberUid]: "Member", [otherUid]: "Observer" }
     });
   });
-  const batch = writeBatch(db(memberUid));
-  const groupRef = doc(db(memberUid), "groups", groupId);
-  const eventRef = doc(collection(db(memberUid), "groups", groupId, "memberEvents"));
+  const clientDb = db(memberUid);
+  const batch = writeBatch(clientDb);
+  const groupRef = doc(clientDb, "groups", groupId);
+  const eventRef = doc(collection(clientDb, "groups", groupId, "memberEvents"));
   batch.update(groupRef, {
     memberIds: arrayRemove(ownerUid),
     ["memberNames." + ownerUid]: deleteField(),
@@ -230,9 +231,10 @@ test("any active member can re-add a previously removed member with an audit eve
       formerMemberIds: [outsiderUid]
     });
   });
-  const batch = writeBatch(db(memberUid));
-  const groupRef = doc(db(memberUid), "groups", groupId);
-  const eventRef = doc(collection(db(memberUid), "groups", groupId, "memberEvents"));
+  const clientDb = db(memberUid);
+  const batch = writeBatch(clientDb);
+  const groupRef = doc(clientDb, "groups", groupId);
+  const eventRef = doc(collection(clientDb, "groups", groupId, "memberEvents"));
   batch.update(groupRef, {
     memberIds: arrayUnion(outsiderUid),
     ["memberNames." + outsiderUid]: "Former member",
