@@ -237,7 +237,8 @@ service cloud.firestore {
 
     match /invites/{inviteCode} {
       // Invite document IDs are 256-bit random bearer tokens; knowing a group ID is not enough.
-      allow read: if signedIn();
+      allow get: if signedIn();
+      allow list: if false;
 
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['inviteCode', 'groupId', 'groupName'])
