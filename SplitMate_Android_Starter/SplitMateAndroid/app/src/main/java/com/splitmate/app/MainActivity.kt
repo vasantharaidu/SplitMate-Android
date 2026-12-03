@@ -75,8 +75,7 @@ class MainActivity : ComponentActivity() {
                     background = Color(0xFFF5F7FB),
                     surface = Color.White,
                     error = Color(0xFFD92D20)
-                )
-            ,
+                ),
                 shapes = Shapes(small = RoundedCornerShape(12.dp), medium = RoundedCornerShape(18.dp), large = RoundedCornerShape(24.dp), extraLarge = RoundedCornerShape(30.dp))
             ) { PanguApp(invite) }
         }
