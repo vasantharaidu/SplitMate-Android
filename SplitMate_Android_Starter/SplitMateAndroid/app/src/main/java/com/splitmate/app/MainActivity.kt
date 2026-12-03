@@ -7,7 +7,18 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.GroupAdd
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -57,7 +68,17 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         invite.value = intent?.data?.getQueryParameter("code")
         FirebaseApp.initializeApp(this)
-        setContent { MaterialTheme { PanguApp(invite) } }
+        setContent {
+            MaterialTheme(
+                colorScheme = lightColorScheme(
+                    primary = Color(0xFF087F5B),
+                    onPrimary = Color.White,
+                    secondary = Color(0xFF247BA0),
+                    background = Color(0xFFF5F8F7),
+                    surface = Color.White
+                )
+            ) { PanguApp(invite) }
+        }
     }
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent); setIntent(intent); invite.value = intent.data?.getQueryParameter("code")
@@ -190,9 +211,21 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Column(Modifier.weight(1f)) {
-                Text("Pangu", style = MaterialTheme.typography.headlineLarge)
-                Text("Shared expenses, settled simply", style = MaterialTheme.typography.bodySmall)
+            Row(
+                Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.pangu_logo),
+                    contentDescription = "Pangu logo",
+                    modifier = Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)),
+                    contentScale = ContentScale.Crop
+                )
+                Column {
+                    Text("PANGU", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
+                    Text("Shared expenses, settled simply", style = MaterialTheme.typography.bodySmall)
+                }
             }
             Box {
                 IconButton(onClick = { menu = true }) { Text("☰", style = MaterialTheme.typography.headlineMedium) }
@@ -221,6 +254,23 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
 
         when (page) {
             Page.HOME -> {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F5EF))
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Outlined.AccountCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(34.dp))
+                        Column {
+                            Text("Welcome to Pangu", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+                            Text("Split together. Settle with clarity.", style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
                 Text("Your profile", style = MaterialTheme.typography.titleLarge)
                 OutlinedTextField(myName, { myName = it }, label = { Text("Your display name") }, modifier = Modifier.fillMaxWidth())
                 Button(onClick = { prefs.edit().putString("display_name", myName.trim()).apply(); message = "Name saved" }, enabled = myName.isNotBlank()) { Text("Save name") }
@@ -240,7 +290,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                         } catch (e: Exception) { message = "Create failed: ${e.localizedMessage}" }
                         busy = false
                     }
-                }, modifier = Modifier.fillMaxWidth()) { Text("＋ Create group") }
+                }, modifier = Modifier.fillMaxWidth()) { Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { Icon(Icons.Outlined.GroupAdd, contentDescription = null); Text("Create group") } }
                 Divider()
                 Text("Join a group", style = MaterialTheme.typography.titleLarge)
                 OutlinedTextField(joinCode, { joinCode = it.filter(Char::isDigit).take(6) }, label = { Text("6-digit invite code") }, modifier = Modifier.fillMaxWidth())
@@ -259,7 +309,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                         } catch (e: Exception) { message = "Join failed: ${e.localizedMessage}" }
                         busy = false
                     }
-                }, modifier = Modifier.fillMaxWidth()) { Text("Join group") }
+                }, modifier = Modifier.fillMaxWidth()) { Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { Icon(Icons.Outlined.Groups, contentDescription = null); Text("Join group") } }
                 TextButton(onClick = { page = Page.GROUPS }) { Text("My groups (${groups.size}) →") }
             }
 
