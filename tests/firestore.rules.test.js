@@ -29,11 +29,12 @@ const ownerUid = "owner-uid";
 const memberUid = "member-uid";
 const outsiderUid = "outsider-uid";
 const otherUid = "other-uid";
+const inviteToken = "a".repeat(64);
 
 function groupData() {
   return {
     name: "Pangu test group",
-    inviteCode: "482913",
+    inviteCode: inviteToken,
     memberIds: [ownerUid, memberUid],
     memberNames: {
       [ownerUid]: "Owner",
@@ -50,6 +51,7 @@ function groupData() {
 async function seedGroup() {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     await setDoc(doc(context.firestore(), "groups", groupId), groupData());
+    await setDoc(doc(context.firestore(), "invites", inviteToken), { groupId, groupName: "Pangu test group", inviteCode: inviteToken });
   });
 }
 
@@ -104,7 +106,7 @@ test("owner can create a group containing only themselves", async () => {
   const ownerDb = db(ownerUid);
   await assertSucceeds(setDoc(doc(ownerDb, "groups", "new-group"), {
     name: "New group",
-    inviteCode: "123456",
+    inviteCode: inviteToken,
     memberIds: [ownerUid],
     memberNames: { [ownerUid]: "Owner" },
     ownerUid,
@@ -118,7 +120,7 @@ test("owner can create a group containing only themselves", async () => {
 test("user cannot create a group with other members already inserted", async () => {
   await assertFails(setDoc(doc(db(ownerUid), "groups", "bad-group"), {
     name: "Bad group",
-    inviteCode: "123456",
+    inviteCode: inviteToken,
     memberIds: [ownerUid, outsiderUid],
     memberNames: { [ownerUid]: "Owner", [outsiderUid]: "Outsider" },
     ownerUid,
@@ -129,6 +131,16 @@ test("user cannot create a group with other members already inserted", async () 
 test("a user can join by adding only their own UID and display name", async () => {
   const joiningDb = db(outsiderUid);
   await assertSucceeds(updateDoc(doc(joiningDb, "groups", groupId), {
+    memberIds: arrayUnion(outsiderUid),
+    ["memberNames." + outsiderUid]: "New member"
+  }));
+});
+
+test("a user cannot join when the group's invite token document is missing", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await deleteDoc(doc(context.firestore(), "invites", inviteToken));
+  });
+  await assertFails(updateDoc(doc(db(outsiderUid), "groups", groupId), {
     memberIds: arrayUnion(outsiderUid),
     ["memberNames." + outsiderUid]: "New member"
   }));
