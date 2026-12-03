@@ -577,4 +577,44 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
         confirmButton = { TextButton(onClick = { exitDialog = false; (context as? Activity)?.finishAffinity() }) { Text("Exit") } },
         dismissButton = { TextButton(onClick = { exitDialog = false }) { Text("Cancel") } }
     )
+    memberToRemove?.let { target ->
+        AlertDialog(
+            onDismissRequest = { if (!busy) memberToRemove = null },
+            title = { Text("Remove ${target.name}?") },
+            text = { Text("Any active group member can re-add them later. Their expenses, settlements and membership history will be retained.") },
+            confirmButton = {
+                TextButton(enabled = !busy, onClick = {
+                    memberToRemove = null
+                    scope.launch {
+                        busy = true
+                        try {
+                            val groupRef = db.collection("groups").document(g!!.id)
+                            val batch = db.batch()
+                            batch.update(groupRef, mapOf(
+                                "memberIds" to FieldValue.arrayRemove(target.uid),
+                                "memberNames.${target.uid}" to FieldValue.delete(),
+                                "formerMemberIds" to FieldValue.arrayUnion(target.uid)
+                            ))
+                            val eventRef = groupRef.collection("memberEvents").document()
+                            batch.set(eventRef, mapOf(
+                                "action" to "removed", "actorUid" to uid,
+                                "actorName" to (g.members.firstOrNull { it.uid == uid }?.name ?: myName),
+                                "targetUid" to target.uid, "targetName" to target.name,
+                                "createdAt" to System.currentTimeMillis()
+                            ))
+                            batch.commit().await()
+                            val updated = refreshGroups().firstOrNull { it.id == g.id } ?: error("Group refresh failed")
+                            selected = updated
+                            refreshGroupData(updated)
+                            message = "${target.name} removed. Historical expenses and balances are retained."
+                        } catch (e: Exception) { message = "Remove failed: ${e.localizedMessage}" }
+                        busy = false
+                    }
+                }) { Text("Remove member", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(enabled = !busy, onClick = { memberToRemove = null }) { Text("Cancel") }
+            }
+        )
+    }
 }
