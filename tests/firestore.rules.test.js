@@ -311,13 +311,13 @@ test("a group member cannot delete the group", async () => {
 
 test("signed-in users can resolve the current invite-code document", async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
-    await setDoc(doc(context.firestore(), "invites", "482913"), {
+    await setDoc(doc(context.firestore(), "invites", inviteToken), {
       groupId,
       groupName: "Pangu test group",
       inviteCode: inviteToken
     });
   });
-  await assertSucceeds(getDoc(doc(db(outsiderUid), "invites", "482913")));
+  await assertSucceeds(getDoc(doc(db(outsiderUid), "invites", inviteToken)));
 });
 
 
