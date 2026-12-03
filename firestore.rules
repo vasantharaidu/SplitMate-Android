@@ -22,8 +22,9 @@ service cloud.firestore {
         && data.keys().hasOnly(requiredKeys);
     }
 
-    function isJoiningSelf() {
-      return signedIn()
+    function isJoiningSelf(groupId) {
+      return exists(/databases/$(database)/documents/groups/$(groupId))
+        && signedIn()
         && !(request.auth.uid in resource.data.memberIds)
         && request.auth.uid in request.resource.data.memberIds
         && request.resource.data.memberIds.size()
@@ -167,7 +168,7 @@ service cloud.firestore {
 
       // Joining is still client-driven for compatibility with the current app.
       // A trusted invite-acceptance backend is required before public launch.
-      allow update: if isJoiningSelf()
+      allow update: if isJoiningSelf(groupId)
         || isMembershipChange(groupId)
         || isAddingCategories(groupId);
 
