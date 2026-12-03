@@ -260,7 +260,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                         try {
                             val code = (100000..999999).random().toString()
                             val ref = db.collection("groups").document()
-                            ref.set(mapOf("name" to groupName.trim(), "inviteCode" to code, "memberIds" to listOf(uid), "memberNames" to mapOf(uid to myName.trim()), "ownerUid" to uid, "createdAt" to System.currentTimeMillis(), "categories" to baseCategories, "formerMemberIds" to emptyList<String>())).await()
+                            ref.set(mapOf("name" to groupName.trim(), "inviteCode" to code, "memberIds" to listOf(uid), "memberNames" to mapOf(uid to myName.trim()), "ownerUid" to uid, "createdAt" to System.currentTimeMillis(), "categories" to baseCategories, "formerMemberIds" to emptyList<String>(), "lastMembershipEventId" to "")).await()
                             db.collection("invites").document(code).set(mapOf("groupId" to ref.id, "groupName" to groupName.trim(), "inviteCode" to code)).await()
                             val created = Group(ref.id, groupName.trim(), code, listOf(Friend(uid, myName.trim())), uid)
                             groups = groups + created; groupName = ""; openGroup(created); message = "Group created"
@@ -354,12 +354,13 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                                             try {
                                                 val groupRef = db.collection("groups").document(g.id)
                                                 val batch = db.batch()
+                                                val eventRef = groupRef.collection("memberEvents").document()
                                                 batch.update(groupRef, mapOf(
                                                     "memberIds" to FieldValue.arrayUnion(former.uid),
                                                     "memberNames.${former.uid}" to former.name,
-                                                    "formerMemberIds" to FieldValue.arrayRemove(former.uid)
+                                                    "formerMemberIds" to FieldValue.arrayRemove(former.uid),
+                                                    "lastMembershipEventId" to eventRef.id
                                                 ))
-                                                val eventRef = groupRef.collection("memberEvents").document()
                                                 batch.set(eventRef, mapOf(
                                                     "action" to "rejoined", "actorUid" to uid,
                                                     "actorName" to (g.members.firstOrNull { it.uid == uid }?.name ?: myName),
@@ -607,12 +608,13 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                             val group = g ?: error("Select a group before removing a member")
                             val groupRef = db.collection("groups").document(group.id)
                             val batch = db.batch()
+                            val eventRef = groupRef.collection("memberEvents").document()
                             batch.update(groupRef, mapOf(
                                 "memberIds" to FieldValue.arrayRemove(target.uid),
                                 "memberNames.${target.uid}" to FieldValue.delete(),
-                                "formerMemberIds" to FieldValue.arrayUnion(target.uid)
+                                "formerMemberIds" to FieldValue.arrayUnion(target.uid),
+                                "lastMembershipEventId" to eventRef.id
                             ))
-                            val eventRef = groupRef.collection("memberEvents").document()
                             batch.set(eventRef, mapOf(
                                 "action" to "removed", "actorUid" to uid,
                                 "actorName" to (group.members.firstOrNull { it.uid == uid }?.name ?: myName),
