@@ -167,7 +167,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
     }
 
     fun openGroup(g: Group) {
-        selected = g; page = Page.DETAILS; expenses = emptyList(); settlements = emptyList()
+        selected = g; page = Page.HOME; expenses = emptyList(); settlements = emptyList()
         message = "Loading ${g.name}…"
         scope.launch {
             try { refreshGroupData(g); message = "Cloud synced • ${g.name}" }
