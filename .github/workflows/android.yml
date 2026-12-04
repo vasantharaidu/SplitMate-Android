@@ -69,13 +69,18 @@ jobs:
         run: |
           APK="SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/release/app-release.apk"
           test -f "$APK"
-          apksigner verify --verbose --print-certs "$APK"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$SDK_ROOT" || { echo "Android SDK path is not configured"; exit 1; }
+          APKSIGNER="$(find "$SDK_ROOT/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -n "$APKSIGNER" || { echo "apksigner was not found in $SDK_ROOT/build-tools"; exit 1; }
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
           cp "$APK" "SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/release/Pangu.apk"
 
       - name: Rename debug APK
         if: github.event_name == 'pull_request'
         run: |
-          cp SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/debug/app-debug.apk              SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/debug/Pangu-debug.apk
+          cp SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/debug/app-debug.apk \
+             SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/debug/Pangu-debug.apk
 
       - name: Upload signed release APK
         if: github.event_name != 'pull_request'
