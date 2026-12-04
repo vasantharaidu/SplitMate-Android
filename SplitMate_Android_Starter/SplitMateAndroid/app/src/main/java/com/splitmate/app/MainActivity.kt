@@ -617,7 +617,15 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                     Button(enabled = !busy && title.isNotBlank() && total > 0 && valid && payerId.isNotBlank(), onClick = {
                         scope.launch {
                             busy = true
+                            var debugAuthUid = auth.currentUser?.uid.orEmpty()
+                            var debugPayerId = payerId
+                            var debugMemberIds = g.members.map { it.uid }
+                            var debugShareKeys = emptySet<String>()
                             try {
+                                require(debugAuthUid.isNotBlank()) { "No Firebase user is signed in." }
+                                require(debugAuthUid == uid) { "Account mismatch: app UID and Firebase UID differ. Sign out and sign in again." }
+                                require(g.members.any { it.uid == debugAuthUid }) { "Signed-in UID is not a member of this group." }
+                                require(g.members.any { it.uid == payerId }) { "Selected payer is not a member of this group." }
                                 val shares = if (splitMode == "Equal") {
                                     val each = total / g.members.size
                                     g.members.mapIndexed { i, m -> m.uid to if (i == g.members.lastIndex) total - each * i else each }.toMap()
@@ -625,10 +633,15 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                                     val v = customShares[m.uid]?.toDoubleOrNull() ?: error("Enter ${m.name}'s share")
                                     m.uid to if (customMode == "Percentage") total * v / 100 else v
                                 }.toMap()
+                                debugShareKeys = shares.keys
+                                require(shares.keys == g.members.map { it.uid }.toSet()) { "Split members do not match group members." }
                                 require(abs(shares.values.sum() - total) < .02) { "Shares must equal the expense total." }
                                 db.collection("groups").document(g.id).collection("expenses").add(mapOf("title" to title.trim(), "amount" to total, "paidBy" to payerId, "paidByName" to payerName, "shares" to shares, "category" to category, "createdAt" to System.currentTimeMillis())).await()
                                 title = ""; amountText = ""; customShares = emptyMap(); refreshGroupData(g); message = "Expense saved"
-                            } catch (e: Exception) { message = "Save failed: ${e.localizedMessage}" }
+                            } catch (e: Exception) {
+                                val code = (e as? com.google.firebase.firestore.FirebaseFirestoreException)?.code?.name ?: e.javaClass.simpleName
+                                message = "Save failed [$code]. Group=${g.id}; signed-in UID=${debugAuthUid}; app UID=${uid}; payer=${debugPayerId}; members=${debugMemberIds}; split keys=${debugShareKeys}. ${e.localizedMessage}"
+                            }
                             busy = false
                         }
                     }, modifier = Modifier.fillMaxWidth()) { Text("＋ Add expense") }
