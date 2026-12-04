@@ -1,5 +1,4 @@
-
-name: Build SplitMate Android APK
+name: Build Pangu Android APK
 
 on:
   workflow_dispatch:
@@ -36,20 +35,65 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build debug APK
+      - name: Prepare release signing key
+        if: github.event_name != 'pull_request'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$ANDROID_KEYSTORE_BASE64"
+          KEYSTORE_PATH="$RUNNER_TEMP/pangu-release.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          chmod 600 "$KEYSTORE_PATH"
+          echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+
+      - name: Build signed release APK
+        if: github.event_name != 'pull_request'
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_VERSION_CODE: ${{ github.run_number }}
+          ANDROID_VERSION_NAME: 1.0.${{ github.run_number }}
+        run: |
+          test -n "$ANDROID_KEYSTORE_PASSWORD"
+          test -n "$ANDROID_KEY_ALIAS"
+          test -n "$ANDROID_KEY_PASSWORD"
+          gradle --no-daemon -p SplitMate_Android_Starter/SplitMateAndroid assembleRelease
+
+      - name: Build debug APK for pull request validation
+        if: github.event_name == 'pull_request'
         run: gradle --no-daemon -p SplitMate_Android_Starter/SplitMateAndroid assembleDebug
 
-      - name: Rename APK for distribution
-        run: cp SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/debug/app-debug.apk SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/debug/Pangu.apk
+      - name: Verify release APK signature
+        if: github.event_name != 'pull_request'
+        run: |
+          APK="SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/release/app-release.apk"
+          test -f "$APK"
+          apksigner verify --verbose --print-certs "$APK"
+          cp "$APK" "SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/release/Pangu.apk"
 
-      - name: Upload APK
+      - name: Rename debug APK
+        if: github.event_name == 'pull_request'
+        run: |
+          cp SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/debug/app-debug.apk              SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/debug/Pangu-debug.apk
+
+      - name: Upload signed release APK
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
-          name: Pangu-debug-APK
-          path: SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/debug/Pangu.apk
+          name: Pangu-signed-release-APK
+          path: SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/release/Pangu.apk
           if-no-files-found: error
 
-      - name: Publish APK release
+      - name: Upload debug validation APK
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pangu-debug-validation-APK
+          path: SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/debug/Pangu-debug.apk
+          if-no-files-found: error
+
+      - name: Publish signed APK release
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
@@ -57,4 +101,4 @@ jobs:
           name: Pangu Android build ${{ github.run_number }}
           make_latest: true
           files: |
-            SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/debug/Pangu.apk
+            SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/release/Pangu.apk
