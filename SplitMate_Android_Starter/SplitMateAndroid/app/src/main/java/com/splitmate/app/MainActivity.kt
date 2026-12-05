@@ -122,6 +122,8 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
     var formerMembers by remember { mutableStateOf(listOf<Friend>()) }
     var memberEvents by remember { mutableStateOf(listOf<MemberEvent>()) }
     var memberToRemove by remember { mutableStateOf<Friend?>(null) }
+    var showLeaveDialog by remember { mutableStateOf(false) }
+    var leaveSuccessorUid by remember { mutableStateOf("") }
     var categories by remember { mutableStateOf(baseCategories) }
     var page by remember { mutableStateOf(Page.HOME) }
     var groupName by remember { mutableStateOf("") }
@@ -165,7 +167,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
         }
         memberEvents = events
         formerMembers = formerIds.map { id ->
-            Friend(id, events.firstOrNull { it.action == "removed" && it.targetUid == id }?.targetName ?: "Former member")
+            Friend(id, events.firstOrNull { (it.action == "removed" || it.action == "left") && it.targetUid == id }?.targetName ?: "Former member")
         }
         val es = ref.collection("expenses").orderBy("createdAt").get().await()
         val newExpenses = es.documents.map { d ->
@@ -427,6 +429,11 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                 if (g == null) { Text("Select a group."); Button(onClick = { page = Page.GROUPS }) { Text("Groups") } }
                 else {
                     Text(g.name, style = MaterialTheme.typography.headlineSmall)
+                    OutlinedButton(
+                        onClick = { leaveSuccessorUid = ""; showLeaveDialog = true },
+                        enabled = !busy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Leave this group", color = MaterialTheme.colorScheme.error) }
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF1FF)),
@@ -901,6 +908,119 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
         confirmButton = { TextButton(onClick = { exitDialog = false; (context as? Activity)?.finishAffinity() }) { Text("Exit") } },
         dismissButton = { TextButton(onClick = { exitDialog = false }) { Text("Cancel") } }
     )
+    if (showLeaveDialog) {
+        val currentGroup = g
+        val isOwner = currentGroup?.ownerUid == uid
+        val successor = currentGroup?.members?.firstOrNull { it.uid == leaveSuccessorUid }
+        AlertDialog(
+            onDismissRequest = { if (!busy) showLeaveDialog = false },
+            title = { Text("Leave group?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Pangu will check your latest expenses and settlements before allowing you to leave. Your historical records will remain in the group.")
+                    if (isOwner && currentGroup != null) {
+                        Text("As the group creator, choose an active member to become the new owner.")
+                        currentGroup.members.filter { it.uid != uid }.forEach { member ->
+                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                RadioButton(
+                                    selected = leaveSuccessorUid == member.uid,
+                                    onClick = { leaveSuccessorUid = member.uid }
+                                )
+                                Text(member.name)
+                            }
+                        }
+                        if (currentGroup.members.size <= 1) {
+                            Text("Add another member before leaving this group.", color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !busy && currentGroup != null && (!isOwner || successor != null),
+                    onClick = {
+                        scope.launch {
+                            busy = true
+                            try {
+                                val group = currentGroup ?: error("No group selected")
+                                val groupRef = db.collection("groups").document(group.id)
+                                val freshGroup = groupRef.get().await()
+                                require(freshGroup.exists()) { "This group no longer exists." }
+                                val activeIds = freshGroup.get("memberIds") as? List<String> ?: emptyList()
+                                require(uid in activeIds) { "You are no longer an active member of this group." }
+                                val names = freshGroup.get("memberNames") as? Map<String, String> ?: emptyMap()
+                                val activeMembers = activeIds.map { Friend(it, names[it] ?: "Member") }
+                                val ownerUid = freshGroup.getString("ownerUid") ?: activeIds.firstOrNull().orEmpty()
+                                val freshExpenses = groupRef.collection("expenses").get().await().documents.map { d ->
+                                    val shares = d.get("shares") as? Map<String, Double> ?: emptyMap()
+                                    Triple(d.getString("paidBy") ?: "", d.getDouble("amount") ?: 0.0, shares)
+                                }
+                                val freshSettlements = groupRef.collection("settlements").get().await().documents.map { d ->
+                                    Triple(d.getString("fromUid") ?: "", d.getString("toUid") ?: "", d.getDouble("amount") ?: 0.0)
+                                }
+                                var latestBalance = 0.0
+                                freshExpenses.forEach { (payer, amount, shares) ->
+                                    if (payer == uid) latestBalance += amount
+                                    latestBalance -= shares[uid] ?: 0.0
+                                }
+                                freshSettlements.forEach { (from, to, amount) ->
+                                    if (from == uid) latestBalance += amount
+                                    if (to == uid) latestBalance -= amount
+                                }
+                                require(abs(latestBalance) < 0.01) {
+                                    "You cannot leave yet. Your outstanding balance is ₹${"%.2f".format(abs(latestBalance))}. Settle it first."
+                                }
+                                val batch = db.batch()
+                                val eventRef = groupRef.collection("memberEvents").document()
+                                val updates = mutableMapOf<String, Any>(
+                                    "memberIds" to FieldValue.arrayRemove(uid),
+                                    "memberNames.$uid" to FieldValue.delete(),
+                                    "formerMemberIds" to FieldValue.arrayUnion(uid),
+                                    "lastMembershipEventId" to eventRef.id
+                                )
+                                if (ownerUid == uid) {
+                                    require(activeMembers.size > 1) { "Add another member before the owner leaves." }
+                                    require(leaveSuccessorUid in activeIds && leaveSuccessorUid != uid) { "Choose a valid new owner." }
+                                    updates["ownerUid"] = leaveSuccessorUid
+                                }
+                                batch.update(groupRef, updates)
+                                batch.set(eventRef, mapOf(
+                                    "action" to "left",
+                                    "actorUid" to uid,
+                                    "actorName" to (activeMembers.firstOrNull { it.uid == uid }?.name ?: myName),
+                                    "targetUid" to uid,
+                                    "targetName" to (activeMembers.firstOrNull { it.uid == uid }?.name ?: myName),
+                                    "createdAt" to System.currentTimeMillis()
+                                ))
+                                batch.commit().await()
+                                showLeaveDialog = false
+                                val remaining = refreshGroups()
+                                selected = remaining.firstOrNull { it.id == group.id }
+                                if (selected == null) {
+                                    expenses = emptyList()
+                                    settlements = emptyList()
+                                    formerMembers = emptyList()
+                                    memberEvents = emptyList()
+                                    page = Page.GROUPS
+                                } else {
+                                    refreshGroupData(selected!!)
+                                    page = Page.GROUPS
+                                }
+                                message = "You left ${group.name}. Your historical transactions were retained."
+                            } catch (e: Exception) {
+                                message = e.localizedMessage ?: "Could not leave this group."
+                            }
+                            busy = false
+                        }
+                    }
+                ) { Text("Confirm leave", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(enabled = !busy, onClick = { showLeaveDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
     memberToRemove?.let { target ->
         AlertDialog(
             onDismissRequest = { if (!busy) memberToRemove = null },
