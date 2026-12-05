@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.LocalActivity
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -125,6 +126,26 @@ private fun pageAccent(page: Page): Color = when (page) {
     Page.CHARTS -> Color(0xFF159A80)
     Page.EXPORT -> Color(0xFFE45F78)
     Page.SETTINGS -> Color(0xFF287A78)
+}
+
+@Composable
+private fun CategoryIcon(category: String, size: androidx.compose.ui.unit.Dp = 42.dp) {
+    val key = category.lowercase()
+    val (glyph, tint, background) = when {
+        "food" in key || "drink" in key -> Triple(Icons.Default.Restaurant, Color(0xFFE45F78), Color(0xFFFFE8EE))
+        "grocer" in key || "shop" in key -> Triple(Icons.Default.ShoppingCart, Color(0xFF2563EB), Color(0xFFE8F0FF))
+        "travel" in key || "transport" in key -> Triple(Icons.Default.DirectionsCar, Color(0xFF0B8F70), Color(0xFFE1F7ED))
+        "accommodation" in key || "rent" in key -> Triple(Icons.Default.HomeWork, Color(0xFF7C3AED), Color(0xFFF1EAFE))
+        "medical" in key -> Triple(Icons.Default.MedicalServices, Color(0xFFDC2626), Color(0xFFFFE8E8))
+        "entertainment" in key -> Triple(Icons.Default.LocalActivity, Color(0xFFD97706), Color(0xFFFFF2D8))
+        "utilities" in key -> Triple(Icons.Default.AccountBalanceWallet, Color(0xFF0891B2), Color(0xFFE0F7FA))
+        else -> Triple(Icons.Default.MoreHoriz, Color(0xFF64748B), Color(0xFFF1F5F9))
+    }
+    Surface(modifier = Modifier.size(size), color = background, shape = RoundedCornerShape(14.dp)) {
+        androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+            Icon(glyph, contentDescription = category, tint = tint, modifier = Modifier.size(size * 0.48f))
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -699,9 +720,15 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                     Text("Expense history (${expenses.size})", style = MaterialTheme.typography.titleLarge)
                     expenses.sortedByDescending { it.createdAt }.forEach { e ->
                         Card(Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(12.dp)) {
-                                Text(e.title, style = MaterialTheme.typography.titleMedium)
-                                Text("₹${"%.2f".format(e.amount)} • ${e.category} • paid by ${e.paidByName}")
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    CategoryIcon(e.category, 44.dp)
+                                    Column(Modifier.weight(1f)) {
+                                        Text(e.title, style = MaterialTheme.typography.titleMedium, color = Color(0xFF101828))
+                                        Text("₹${"%.2f".format(e.amount)} • ${e.category}", style = MaterialTheme.typography.bodyMedium, color = Color(0xFF475467))
+                                        Text("Paid by ${e.paidByName}", style = MaterialTheme.typography.bodySmall, color = Color(0xFF667085))
+                                    }
+                                }
                                 Text(SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(e.createdAt)))
                                 e.shares.forEach { (id, value) -> Text("${g.members.firstOrNull { it.uid == id }?.name ?: "Former member"}: ₹${"%.2f".format(value)}", style = MaterialTheme.typography.bodySmall) }
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
@@ -732,8 +759,20 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                     val totals = expenses.groupBy { it.category }.mapValues { it.value.sumOf { e -> e.amount } }.toList().sortedByDescending { it.second }
                     val max = (totals.maxOfOrNull { it.second } ?: 1.0).coerceAtLeast(1.0)
                     totals.forEach { (name, value) ->
-                        Text("$name • ₹${"%.2f".format(value)}")
-                        LinearProgressIndicator(progress = { (value / max).toFloat() }, modifier = Modifier.fillMaxWidth())
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            CategoryIcon(name, 38.dp)
+                            Column(Modifier.weight(1f)) {
+                                Text(name, style = MaterialTheme.typography.titleSmall)
+                                Text("₹${"%.2f".format(value)}", style = MaterialTheme.typography.bodySmall, color = Color(0xFF667085))
+                            }
+                        }
+                        LinearProgressIndicator(progress = { (value / max).toFloat() }, modifier = Modifier.fillMaxWidth(), color = when (name.lowercase()) {
+                            "food & drinks" -> Color(0xFFE45F78)
+                            "groceries" -> Color(0xFF2563EB)
+                            "travel", "transport" -> Color(0xFF0B8F70)
+                            "shopping" -> Color(0xFF7C3AED)
+                            else -> Color(0xFFD97706)
+                        })
                     }
                     OutlinedTextField(categoryToAdd, { categoryToAdd = it }, label = { Text("New category") }, modifier = Modifier.fillMaxWidth())
                     Button(enabled = categoryToAdd.isNotBlank() && categoryToAdd.trim() !in categories && !busy, onClick = {
