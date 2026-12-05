@@ -1,0 +1,23 @@
+# Signing keys and credentials
+*.jks
+*.keystore
+*keystore*.txt
+pangu-secure-base64.txt
+keystore-base64-new.txt
+local.properties
+
+# APK and Android build outputs
+*.apk
+*.aab
+**/build/
+**/.gradle/
+
+# IDE files
+.idea/
+*.iml
+.DS_Store
+
+# Local environment
+.env
+.env.*
+MainActivity-backup*.kt
