@@ -342,6 +342,11 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                                 Button(onClick = { page = Page.DETAILS }, modifier = Modifier.weight(1f)) { Text("Open group") }
                                 OutlinedButton(onClick = { page = Page.CHARTS }, modifier = Modifier.weight(1f)) { Text("View reports") }
                             }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                OutlinedButton(onClick = { page = Page.CHARTS }, modifier = Modifier.weight(1f)) { Text("Charts", maxLines = 1) }
+                                OutlinedButton(onClick = { page = Page.CATEGORIES }, modifier = Modifier.weight(1f)) { Text("Categories", maxLines = 1) }
+                                OutlinedButton(onClick = { page = Page.EXPORT }, modifier = Modifier.weight(1f)) { Text("Export", maxLines = 1) }
+                            }
                         }
                     }
                 }
