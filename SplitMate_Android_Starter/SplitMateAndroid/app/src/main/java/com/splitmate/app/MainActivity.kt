@@ -780,7 +780,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                             val monthly = expenses.groupBy {
                                 SimpleDateFormat("MMM yyyy", Locale.getDefault()).format(Date(it.createdAt))
                             }.toList().sortedBy { entry ->
-                                entry.value.minOfOrNull { it.createdAt } ?: 0L
+                                entry.value.minOfOrNull { expense: Expense -> expense.createdAt } ?: 0L
                             }
                             if (monthly.isEmpty()) Text("No monthly spending recorded yet.", color = Color(0xFF667085))
                             monthly.forEachIndexed { index, (month, items) ->
