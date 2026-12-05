@@ -15,6 +15,31 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Category
+import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.Payments
+import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.HomeWork
+import androidx.compose.material.icons.filled.MedicalServices
+import androidx.compose.material.icons.filled.LocalActivity
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -269,11 +294,13 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
         ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             FilledTonalButton(onClick = { page = Page.HOME }, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) {
-                Text("⌂  Home", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                Icon(Icons.Default.Home, contentDescription = "Home", modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Home", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
             }
             Surface(color = Color(0xFFE8F7EF), shape = RoundedCornerShape(50)) {
                 Row(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Surface(color = Color(0xFF0B8F70), shape = RoundedCornerShape(50)) { Spacer(Modifier.size(7.dp)) }
+                    Icon(Icons.Default.CloudDone, contentDescription = "Cloud sync", tint = Color(0xFF0B8F70), modifier = Modifier.size(17.dp))
                     Text(if (loading) "Syncing…" else "Cloud synced", color = Color(0xFF087F5B), style = MaterialTheme.typography.labelLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                 }
             }
@@ -305,7 +332,10 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Column(Modifier.weight(1f)) {
-                                    Text("ACTIVE GROUP", style = MaterialTheme.typography.labelMedium, color = Color(0xFF667085))
+                                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Icon(Icons.Default.Groups, contentDescription = null, tint = Color(0xFF2563EB), modifier = Modifier.size(16.dp))
+                                        Text("ACTIVE GROUP", style = MaterialTheme.typography.labelMedium, color = Color(0xFF667085))
+                                    }
                                     Text(g.name, style = MaterialTheme.typography.titleLarge, color = Color(0xFF101828))
                                 }
                                 Text("● LIVE", style = MaterialTheme.typography.labelSmall, color = Color(0xFF12A879))
@@ -314,7 +344,10 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                             Text("Total group spending", style = MaterialTheme.typography.bodySmall, color = Color(0xFF667085))
                             Surface(Modifier.fillMaxWidth(), color = Color(0xFFDDF7E8), shape = RoundedCornerShape(14.dp)) {
                                 Column(Modifier.padding(12.dp)) {
-                                    Text("To be settled by group", style = MaterialTheme.typography.labelMedium, color = Color(0xFF087F5B))
+                                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                        Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = Color(0xFF087F5B), modifier = Modifier.size(17.dp))
+                                        Text("To be settled by group", style = MaterialTheme.typography.labelMedium, color = Color(0xFF087F5B))
+                                    }
                                     Text("₹${"%.2f".format(balances.values.filter { it < -0.01 }.sumOf { abs(it) })}", style = MaterialTheme.typography.titleLarge, color = Color(0xFF075E43), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                                 }
                             }
@@ -329,13 +362,17 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                                 }
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(onClick = { page = Page.DETAILS }, modifier = Modifier.weight(1f)) { Text("Open group") }
-                                OutlinedButton(onClick = { page = Page.CHARTS }, modifier = Modifier.weight(1f)) { Text("View reports") }
+                                Button(onClick = { page = Page.DETAILS }, modifier = Modifier.weight(1f)) {
+                                    Icon(Icons.Default.Groups, contentDescription = null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(6.dp)); Text("Open group")
+                                }
+                                OutlinedButton(onClick = { page = Page.CHARTS }, modifier = Modifier.weight(1f)) {
+                                    Icon(Icons.Default.BarChart, contentDescription = null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(6.dp)); Text("View reports")
+                                }
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                OutlinedButton(onClick = { page = Page.CHARTS }, modifier = Modifier.weight(1f)) { Text("Charts", maxLines = 1) }
-                                OutlinedButton(onClick = { page = Page.CATEGORIES }, modifier = Modifier.weight(1f)) { Text("Categories", maxLines = 1) }
-                                OutlinedButton(onClick = { page = Page.EXPORT }, modifier = Modifier.weight(1f)) { Text("Export", maxLines = 1) }
+                                OutlinedButton(onClick = { page = Page.CHARTS }, modifier = Modifier.weight(1f)) { Icon(Icons.Default.BarChart, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(3.dp)); Text("Charts", maxLines = 1) }
+                                OutlinedButton(onClick = { page = Page.CATEGORIES }, modifier = Modifier.weight(1f)) { Icon(Icons.Default.Category, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(3.dp)); Text("Categories", maxLines = 1) }
+                                OutlinedButton(onClick = { page = Page.EXPORT }, modifier = Modifier.weight(1f)) { Icon(Icons.Default.FileDownload, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(3.dp)); Text("Export", maxLines = 1) }
                             }
                         }
                     }
@@ -403,7 +440,8 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                     }
                 }
                 Button(onClick = { groupName = ""; showCreateGroup = true }, enabled = !loading && !isSubmitting, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0B6E4F), contentColor = Color.White)) {
-                    Text("＋ Create new group", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    Icon(Icons.Default.Add, contentDescription = null); Spacer(Modifier.width(8.dp))
+                    Text("Create new group", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                 }
             }
 
@@ -422,12 +460,18 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                         shape = MaterialTheme.shapes.extraLarge
                     ) {
                         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("GROUP OVERVIEW", style = MaterialTheme.typography.labelMedium, color = Color(0xFF087F5B))
+                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = Color(0xFF2563EB), modifier = Modifier.size(17.dp))
+                                Text("GROUP OVERVIEW", style = MaterialTheme.typography.labelMedium, color = Color(0xFF087F5B))
+                            }
                             Text("₹${"%.2f".format(expenses.sumOf { it.amount })}", style = MaterialTheme.typography.headlineLarge, color = Color(0xFF101828))
                             Text("Total recorded expenses", style = MaterialTheme.typography.bodyMedium, color = Color(0xFF475467))
                             Surface(Modifier.fillMaxWidth(), color = Color(0xFFDDF7E8), shape = RoundedCornerShape(14.dp)) {
                                 Column(Modifier.padding(12.dp)) {
-                                    Text("To be settled by group", style = MaterialTheme.typography.labelMedium, color = Color(0xFF087F5B))
+                                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                        Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = Color(0xFF087F5B), modifier = Modifier.size(17.dp))
+                                        Text("To be settled by group", style = MaterialTheme.typography.labelMedium, color = Color(0xFF087F5B))
+                                    }
                                     Text("₹${"%.2f".format(balances.values.filter { it < -0.01 }.sumOf { abs(it) })}", style = MaterialTheme.typography.titleLarge, color = Color(0xFF075E43), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                                 }
                             }
@@ -473,7 +517,9 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                                     }
                                 }, modifier = Modifier.fillMaxWidth()) { Text("Upgrade invite security") }
                             }
-                            Button(enabled = g.inviteCode.length == 64, onClick = { share("Join my Pangu group '${g.name}'.\nInvite link: pangu://join?code=${g.inviteCode}\nInvite token: ${g.inviteCode}\nDownload: https://github.com/vasantharaidu/SplitMate-Android/releases/latest/download/Pangu.apk") }, modifier = Modifier.fillMaxWidth()) { Text("Share secure invite") }
+                            Button(enabled = g.inviteCode.length == 64, onClick = { share("Join my Pangu group '${g.name}'.\nInvite link: pangu://join?code=${g.inviteCode}\nInvite token: ${g.inviteCode}\nDownload: https://github.com/vasantharaidu/SplitMate-Android/releases/latest/download/Pangu.apk") }, modifier = Modifier.fillMaxWidth()) {
+                                Icon(Icons.Default.Share, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("Share secure invite")
+                            }
                         }
                     }
                     Text("Members", style = MaterialTheme.typography.titleLarge)
@@ -665,9 +711,10 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                                         editExpenseAmount = e.amount.toString()
                                         editExpenseCategory = e.category
                                         editExpenseShares = e.shares.mapValues { it.value.toString() }
-                                    }) { Text("✎ Edit", color = Color(0xFF2563EB), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
+                                    }) { Icon(Icons.Default.Edit, contentDescription = "Edit expense", tint = Color(0xFF2563EB), modifier = Modifier.size(17.dp)); Spacer(Modifier.width(5.dp)); Text("Edit", color = Color(0xFF2563EB), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
                                     TextButton(enabled = !busy, onClick = { expenseToDelete = e }) {
-                                        Text("🗑 Delete", color = Color(0xFFDC2626), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                                        Icon(Icons.Default.Delete, contentDescription = "Delete expense", tint = Color(0xFFDC2626), modifier = Modifier.size(17.dp)); Spacer(Modifier.width(5.dp))
+                                        Text("Delete", color = Color(0xFFDC2626), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                                     }
                                 }
                             }
@@ -870,14 +917,14 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
             NavigationBarItem(
                 selected = page == Page.HOME,
                 onClick = { page = Page.HOME },
-                icon = { Text("⌂") },
+                icon = { Icon(Icons.Default.Home, contentDescription = "Home") },
                 label = { Text("Home", fontWeight = if (page == Page.HOME) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal) },
                 colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.White, selectedTextColor = Color.White, indicatorColor = Color(0xFF2563EB))
             )
             NavigationBarItem(
                 selected = page == Page.GROUPS,
                 onClick = { page = Page.GROUPS },
-                icon = { Text("▦") },
+                icon = { Icon(Icons.Default.Groups, contentDescription = "Groups") },
                 label = { Text("Groups", fontWeight = if (page == Page.GROUPS) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal) },
                 colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.White, selectedTextColor = Color.White, indicatorColor = Color(0xFF2563EB))
             )
@@ -891,14 +938,14 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                         message = "Open a group to view its activity."
                     }
                 },
-                icon = { Text("↔") },
+                icon = { Icon(Icons.Default.ReceiptLong, contentDescription = "Activity") },
                 label = { Text("Activity", fontWeight = if (page == Page.DETAILS) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal) },
                 colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.White, selectedTextColor = Color.White, indicatorColor = Color(0xFF2563EB))
             )
             NavigationBarItem(
                 selected = page == Page.SETTINGS,
                 onClick = { page = Page.SETTINGS },
-                icon = { Text("●") },
+                icon = { Icon(Icons.Default.Person, contentDescription = "Profile") },
                 label = { Text("Profile", fontWeight = if (page == Page.SETTINGS) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal) },
                 colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.White, selectedTextColor = Color.White, indicatorColor = Color(0xFF2563EB))
             )
