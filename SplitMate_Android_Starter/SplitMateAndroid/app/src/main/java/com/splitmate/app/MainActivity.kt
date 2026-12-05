@@ -69,6 +69,7 @@ data class Group(val id: String = "", val name: String = "", val inviteCode: Str
 data class Settlement(val id: String = "", val fromUid: String = "", val fromName: String = "", val toUid: String = "", val toName: String = "", val amount: Double = 0.0, val createdAt: Long = System.currentTimeMillis())
 data class SettlementSuggestion(val from: Friend, val to: Friend, val amount: Double)
 data class MemberEvent(val id: String = "", val action: String = "", val actorUid: String = "", val actorName: String = "", val targetUid: String = "", val targetName: String = "", val createdAt: Long = 0L)
+data class ExpenseEvent(val id: String = "", val action: String = "", val actorName: String = "", val expenseTitle: String = "", val amount: Double = 0.0, val category: String = "Other", val createdAt: Long = 0L)
 
 private fun newInviteToken(): String = ByteArray(32).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
 
@@ -167,6 +168,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
     var settlements by remember { mutableStateOf(listOf<Settlement>()) }
     var formerMembers by remember { mutableStateOf(listOf<Friend>()) }
     var memberEvents by remember { mutableStateOf(listOf<MemberEvent>()) }
+    var expenseEvents by remember { mutableStateOf(listOf<ExpenseEvent>()) }
     var memberToRemove by remember { mutableStateOf<Friend?>(null) }
     var expenseToEdit by remember { mutableStateOf<Expense?>(null) }
     var expenseToDelete by remember { mutableStateOf<Expense?>(null) }
@@ -221,6 +223,10 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
             MemberEvent(d.id, d.getString("action") ?: "", d.getString("actorUid") ?: "", d.getString("actorName") ?: "Member", d.getString("targetUid") ?: "", d.getString("targetName") ?: "Former member", d.getLong("createdAt") ?: 0L)
         }
         memberEvents = events
+        val expenseEventSnap = ref.collection("expenseEvents").orderBy("createdAt", com.google.firebase.firestore.Query.Direction.DESCENDING).limit(100).get().await()
+        expenseEvents = expenseEventSnap.documents.map { d ->
+            ExpenseEvent(d.id, d.getString("action") ?: "", d.getString("actorName") ?: "Member", d.getString("expenseTitle") ?: "Expense", d.getDouble("amount") ?: 0.0, d.getString("category") ?: "Other", d.getLong("createdAt") ?: 0L)
+        }
         formerMembers = formerIds.map { id ->
             Friend(id, events.firstOrNull { (it.action == "removed" || it.action == "left") && it.targetUid == id }?.targetName ?: "Former member")
         }
@@ -621,6 +627,17 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                             }
                         }
                     }
+                    Text("Expense activity", style = MaterialTheme.typography.titleLarge)
+                    if (expenseEvents.isEmpty()) Text("No expense activity yet.", style = MaterialTheme.typography.bodySmall)
+                    expenseEvents.forEach { event ->
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(if (event.action == "added") "${event.actorName} added an expense" else "${event.actorName} deleted an expense", style = MaterialTheme.typography.titleSmall)
+                                Text("${event.expenseTitle} • ₹${"%.2f".format(event.amount)} • ${event.category}", style = MaterialTheme.typography.bodySmall)
+                                Text(SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(event.createdAt)), style = MaterialTheme.typography.labelSmall, color = Color(0xFF667085))
+                            }
+                        }
+                    }
                     Text("Balances", style = MaterialTheme.typography.titleLarge)
                     g.members.forEach { m ->
                         val b = balances[m.uid] ?: 0.0
@@ -688,8 +705,15 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                                 debugShareKeys = shares.keys
                                 require(shares.keys == g.members.map { it.uid }.toSet()) { "Split members do not match group members." }
                                 require(abs(shares.values.sum() - total) < .02) { "Shares must equal the expense total." }
-                                db.collection("groups").document(g.id).collection("expenses").add(mapOf("title" to title.trim(), "amount" to total, "paidBy" to payerId, "paidByName" to payerName, "shares" to shares, "category" to category, "createdAt" to System.currentTimeMillis())).await()
-                                title = ""; amountText = ""; customShares = emptyMap(); refreshGroupData(g); message = "Expense saved"
+                                val groupRef = db.collection("groups").document(g.id)
+                                val expenseRef = groupRef.collection("expenses").document()
+                                val eventRef = groupRef.collection("expenseEvents").document()
+                                val createdAt = System.currentTimeMillis()
+                                val actorName = g.members.firstOrNull { it.uid == uid }?.name ?: myName.trim().ifBlank { "Member" }
+                                val expenseData = mapOf("title" to title.trim(), "amount" to total, "paidBy" to payerId, "paidByName" to payerName, "shares" to shares, "category" to category, "createdAt" to createdAt)
+                                val eventData = mapOf("action" to "added", "actorUid" to uid, "actorName" to actorName, "expenseId" to expenseRef.id, "expenseTitle" to title.trim(), "amount" to total, "category" to category, "createdAt" to createdAt)
+                                db.batch().apply { set(expenseRef, expenseData); set(eventRef, eventData) }.commit().await()
+                                title = ""; amountText = ""; customShares = emptyMap(); refreshGroupData(g); message = "Expense saved and group activity recorded"
                             } catch (e: Exception) {
                                 val code = (e as? com.google.firebase.firestore.FirebaseFirestoreException)?.code?.name ?: e.javaClass.simpleName
                                 message = "Save failed [$code]. Group=${g.id}; signed-in UID=${debugAuthUid}; app UID=${uid}; payer=${debugPayerId}; members=${debugMemberIds}; split keys=${debugShareKeys}. ${e.localizedMessage}"
@@ -1047,10 +1071,16 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                             busy = true
                             try {
                                 val group = g ?: error("Select a group first.")
-                                db.collection("groups").document(group.id).collection("expenses").document(expense.id).delete().await()
+                                val groupRef = db.collection("groups").document(group.id)
+                                val expenseRef = groupRef.collection("expenses").document(expense.id)
+                                val eventRef = groupRef.collection("expenseEvents").document()
+                                val actorName = group.members.firstOrNull { it.uid == uid }?.name ?: myName.trim().ifBlank { "Member" }
+                                val deletedAt = System.currentTimeMillis()
+                                val eventData = mapOf("action" to "deleted", "actorUid" to uid, "actorName" to actorName, "expenseId" to expense.id, "expenseTitle" to expense.title, "amount" to expense.amount, "category" to expense.category, "createdAt" to deletedAt)
+                                db.batch().apply { delete(expenseRef); set(eventRef, eventData) }.commit().await()
                                 expenseToDelete = null
                                 refreshGroupData(group)
-                                message = "Expense deleted and group balances recalculated"
+                                message = "Expense deleted and activity logged for all group members"
                             } catch (e: Exception) {
                                 message = "Delete failed: ${e.localizedMessage}"
                             } finally {
