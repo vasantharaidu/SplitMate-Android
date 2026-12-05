@@ -2,6 +2,7 @@ package com.splitmate.app
 
 import android.app.Activity
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -763,6 +764,28 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                     Text("Linking keeps this account's UID and existing group access.", style = MaterialTheme.typography.bodySmall)
                 } else {
                     Text("Account: ${auth.currentUser?.email ?: auth.currentUser?.phoneNumber ?: "Signed in"}")
+                }
+
+                HorizontalDivider(color = Color(0xFFE4E7EC))
+                Text("Help & Support", style = MaterialTheme.typography.titleMedium)
+                Text("Need help with Pangu? Contact our support team.")
+                Text("vasantharaidu@gmail.com", style = MaterialTheme.typography.bodyMedium)
+
+                OutlinedButton(
+                    onClick = {
+                        val supportIntent = Intent(Intent.ACTION_SENDTO).apply {
+                            data = Uri.parse("mailto:vasantharaidu@gmail.com")
+                            putExtra(Intent.EXTRA_SUBJECT, "Pangu App Support")
+                        }
+                        if (supportIntent.resolveActivity(context.packageManager) != null) {
+                            context.startActivity(supportIntent)
+                        } else {
+                            message = "No email app is available on this device."
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Contact Support")
                 }
             }
         }
