@@ -777,10 +777,10 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("Monthly totals", style = MaterialTheme.typography.titleLarge, color = Color(0xFF101828))
-                            val monthly = expenses.groupBy {
+                            val monthly: List<Pair<String, List<Expense>>> = expenses.groupBy {
                                 SimpleDateFormat("MMM yyyy", Locale.getDefault()).format(Date(it.createdAt))
-                            }.toList().sortedBy { entry ->
-                                entry.value.minOfOrNull { expense: Expense -> expense.createdAt } ?: 0L
+                            }.toList().sortedBy { pair: Pair<String, List<Expense>> ->
+                                pair.second.firstOrNull()?.createdAt ?: 0L
                             }
                             if (monthly.isEmpty()) Text("No monthly spending recorded yet.", color = Color(0xFF667085))
                             monthly.forEachIndexed { index, (month, items) ->
