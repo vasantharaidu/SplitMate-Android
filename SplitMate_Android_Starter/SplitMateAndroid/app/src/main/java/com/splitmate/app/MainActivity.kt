@@ -249,7 +249,12 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
         net
     }
 
-    Column(Modifier.fillMaxSize().background(Color(0xFFF2F7F5)).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(Modifier.fillMaxSize().background(Color(0xFFF2F7F5))) {
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(horizontal = 18.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Surface(shape = RoundedCornerShape(17.dp), color = Color(0xFF087F5B), shadowElevation = 5.dp) {
@@ -289,22 +294,6 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                 Text(message, style = MaterialTheme.typography.labelMedium, color = Color(0xFF344054), maxLines = 2)
             }
         }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            @Composable
-            fun navChip(label: String, destination: Page) {
-                FilterChip(selected = page == destination, onClick = { page = destination }, label = { Text(label) }, shape = RoundedCornerShape(14.dp), colors = FilterChipDefaults.filterChipColors(selectedContainerColor = pageAccent(destination), selectedLabelColor = Color.White, selectedLeadingIconColor = Color.White))
-            }
-            navChip("Home", Page.HOME)
-            navChip("Groups", Page.GROUPS)
-            if (g != null) {
-                navChip("Members", Page.DETAILS)
-                navChip("Categories", Page.CATEGORIES)
-                navChip("Reports", Page.CHARTS)
-                navChip("Export", Page.EXPORT)
-            }
-            navChip("Settings", Page.SETTINGS)
-        }
-
         when (page) {
             Page.HOME -> {
                 Card(
@@ -776,6 +765,44 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                     Text("Account: ${auth.currentUser?.email ?: auth.currentUser?.phoneNumber ?: "Signed in"}")
                 }
             }
+        }
+        }
+
+        NavigationBar(
+            containerColor = Color.White,
+            tonalElevation = 8.dp
+        ) {
+            NavigationBarItem(
+                selected = page == Page.HOME,
+                onClick = { page = Page.HOME },
+                icon = { Text("⌂") },
+                label = { Text("Home") }
+            )
+            NavigationBarItem(
+                selected = page == Page.GROUPS,
+                onClick = { page = Page.GROUPS },
+                icon = { Text("▦") },
+                label = { Text("Groups") }
+            )
+            NavigationBarItem(
+                selected = page == Page.DETAILS,
+                onClick = {
+                    if (g != null) {
+                        page = Page.DETAILS
+                    } else {
+                        page = Page.GROUPS
+                        message = "Open a group to view its activity."
+                    }
+                },
+                icon = { Text("↔") },
+                label = { Text("Activity") }
+            )
+            NavigationBarItem(
+                selected = page == Page.SETTINGS,
+                onClick = { page = Page.SETTINGS },
+                icon = { Text("●") },
+                label = { Text("Profile") }
+            )
         }
     }
 
