@@ -129,6 +129,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
     var editExpenseTitle by remember { mutableStateOf("") }
     var editExpenseAmount by remember { mutableStateOf("") }
     var editExpenseCategory by remember { mutableStateOf("Other") }
+    var editExpenseShares by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var showLeaveDialog by remember { mutableStateOf(false) }
     var leaveSuccessorUid by remember { mutableStateOf("") }
     var categories by remember { mutableStateOf(baseCategories) }
@@ -663,6 +664,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                                         editExpenseTitle = e.title
                                         editExpenseAmount = e.amount.toString()
                                         editExpenseCategory = e.category
+                                        editExpenseShares = e.shares.mapValues { it.value.toString() }
                                     }) { Text("✎ Edit", color = Color(0xFF2563EB), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
                                     TextButton(enabled = !busy, onClick = { expenseToDelete = e }) {
                                         Text("🗑 Delete", color = Color(0xFFDC2626), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
@@ -1162,7 +1164,16 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                         label = { Text("Category") },
                         singleLine = true
                     )
-                    Text("Payer and split proportions are preserved. Split amounts will be adjusted proportionally if you change the total.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                    Text("Payer: ${expense.paidByName}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                    Text("Split details (₹)", style = MaterialTheme.typography.labelLarge)
+                    expense.shares.forEach { (memberUid, _) ->
+                        OutlinedTextField(
+                            value = editExpenseShares[memberUid] ?: "",
+                            onValueChange = { value -> editExpenseShares = editExpenseShares + (memberUid to value.filter { ch -> ch.isDigit() || ch == '.' }) },
+                            label = { Text(g?.members?.firstOrNull { it.uid == memberUid }?.name ?: "Former member") },
+                            singleLine = true
+                        )
+                    }
                 }
             },
             confirmButton = {
@@ -1173,13 +1184,10 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                             val group = g ?: error("Select a group first.")
                             val newAmount = editExpenseAmount.toDoubleOrNull() ?: error("Enter a valid amount.")
                             require(newAmount > 0.0) { "Amount must be greater than zero." }
-                            val newShares = if (expense.amount > 0.0 && expense.shares.isNotEmpty()) {
-                                val scaled = expense.shares.mapValues { (_, share) -> kotlin.math.round((share * newAmount / expense.amount) * 100.0) / 100.0 }.toMutableMap()
-                                val difference = kotlin.math.round((newAmount - scaled.values.sum()) * 100.0) / 100.0
-                                val firstKey = scaled.keys.first()
-                                scaled[firstKey] = (scaled[firstKey] ?: 0.0) + difference
-                                scaled
-                            } else expense.shares
+                            val newShares = editExpenseShares.mapValues { (memberUid, value) ->
+                                value.toDoubleOrNull() ?: error("Enter a valid split for ${g?.members?.firstOrNull { it.uid == memberUid }?.name ?: "member"}.")
+                            }
+                            require(abs(newShares.values.sum() - newAmount) < 0.02) { "Split amounts must add up to the expense total." }
                             db.collection("groups").document(group.id).collection("expenses").document(expense.id).update(
                                 mapOf(
                                     "title" to editExpenseTitle.trim(),
