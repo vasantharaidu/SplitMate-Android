@@ -105,7 +105,27 @@ service cloud.firestore {
           && request.resource.data.shares.keys().hasAll(resource.data.shares.keys())
           && resource.data.shares.keys().hasAll(request.resource.data.shares.keys());
 
-        allow delete: if false;
+        allow delete: if isGroupMember(groupId);
+      }
+
+      // Immutable audit trail for expense additions and deletions.
+      match /expenseEvents/{eventId} {
+        allow read: if isGroupMember(groupId);
+        allow create: if isGroupMember(groupId)
+          && request.resource.data.keys().hasOnly([
+            "action", "actorUid", "actorName", "expenseId",
+            "expenseTitle", "amount", "category", "createdAt"
+          ])
+          && request.resource.data.action in ["added", "deleted"]
+          && request.resource.data.actorUid == request.auth.uid
+          && request.resource.data.actorName is string
+          && request.resource.data.expenseId is string
+          && request.resource.data.expenseTitle is string
+          && request.resource.data.amount is number
+          && request.resource.data.amount > 0
+          && request.resource.data.category is string
+          && request.resource.data.createdAt is int;
+        allow update, delete: if false;
       }
 
       match /settlements/{settlementId} {
