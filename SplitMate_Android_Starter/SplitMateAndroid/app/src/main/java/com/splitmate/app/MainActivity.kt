@@ -872,14 +872,14 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                 onClick = { page = Page.HOME },
                 icon = { Text("⌂") },
                 label = { Text("Home", fontWeight = if (page == Page.HOME) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal) },
-                colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.White, selectedTextColor = Color(0xFF2563EB), indicatorColor = Color(0xFF2563EB))
+                colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.White, selectedTextColor = Color.White, indicatorColor = Color(0xFF2563EB))
             )
             NavigationBarItem(
                 selected = page == Page.GROUPS,
                 onClick = { page = Page.GROUPS },
                 icon = { Text("▦") },
                 label = { Text("Groups", fontWeight = if (page == Page.GROUPS) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal) },
-                colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.White, selectedTextColor = Color(0xFF2563EB), indicatorColor = Color(0xFF2563EB))
+                colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.White, selectedTextColor = Color.White, indicatorColor = Color(0xFF2563EB))
             )
             NavigationBarItem(
                 selected = page == Page.DETAILS,
@@ -893,14 +893,14 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                 },
                 icon = { Text("↔") },
                 label = { Text("Activity", fontWeight = if (page == Page.DETAILS) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal) },
-                colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.White, selectedTextColor = Color(0xFF2563EB), indicatorColor = Color(0xFF2563EB))
+                colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.White, selectedTextColor = Color.White, indicatorColor = Color(0xFF2563EB))
             )
             NavigationBarItem(
                 selected = page == Page.SETTINGS,
                 onClick = { page = Page.SETTINGS },
                 icon = { Text("●") },
                 label = { Text("Profile", fontWeight = if (page == Page.SETTINGS) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal) },
-                colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.White, selectedTextColor = Color(0xFF2563EB), indicatorColor = Color(0xFF2563EB))
+                colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.White, selectedTextColor = Color.White, indicatorColor = Color(0xFF2563EB))
             )
         }
     }
