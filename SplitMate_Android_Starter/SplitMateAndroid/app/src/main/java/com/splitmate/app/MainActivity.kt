@@ -122,6 +122,10 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
     var formerMembers by remember { mutableStateOf(listOf<Friend>()) }
     var memberEvents by remember { mutableStateOf(listOf<MemberEvent>()) }
     var memberToRemove by remember { mutableStateOf<Friend?>(null) }
+    var expenseToEdit by remember { mutableStateOf<Expense?>(null) }
+    var editExpenseTitle by remember { mutableStateOf("") }
+    var editExpenseAmount by remember { mutableStateOf("") }
+    var editExpenseCategory by remember { mutableStateOf("Other") }
     var showLeaveDialog by remember { mutableStateOf(false) }
     var leaveSuccessorUid by remember { mutableStateOf("") }
     var categories by remember { mutableStateOf(baseCategories) }
@@ -675,6 +679,14 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                                 Text("₹${"%.2f".format(e.amount)} • ${e.category} • paid by ${e.paidByName}")
                                 Text(SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(e.createdAt)))
                                 e.shares.forEach { (id, value) -> Text("${g.members.firstOrNull { it.uid == id }?.name ?: "Former member"}: ₹${"%.2f".format(value)}", style = MaterialTheme.typography.bodySmall) }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                    TextButton(enabled = !busy, onClick = {
+                                        expenseToEdit = e
+                                        editExpenseTitle = e.title
+                                        editExpenseAmount = e.amount.toString()
+                                        editExpenseCategory = e.category
+                                    }) { Text("Edit expense") }
+                                }
                             }
                         }
                     }
@@ -1065,6 +1077,72 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
             },
             dismissButton = {
                 TextButton(enabled = !busy, onClick = { memberToRemove = null }) { Text("Cancel") }
+            }
+        )
+    }
+
+    expenseToEdit?.let { expense ->
+        AlertDialog(
+            onDismissRequest = { if (!busy) expenseToEdit = null },
+            title = { Text("Edit expense") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = editExpenseTitle,
+                        onValueChange = { editExpenseTitle = it },
+                        label = { Text("Description") },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = editExpenseAmount,
+                        onValueChange = { editExpenseAmount = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                        label = { Text("Amount (₹)") },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = editExpenseCategory,
+                        onValueChange = { editExpenseCategory = it },
+                        label = { Text("Category") },
+                        singleLine = true
+                    )
+                    Text("Payer and split proportions are preserved. Split amounts will be adjusted proportionally if you change the total.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !busy && editExpenseTitle.isNotBlank() && (editExpenseAmount.toDoubleOrNull() ?: 0.0) > 0.0 && editExpenseCategory.isNotBlank(), onClick = {
+                    scope.launch {
+                        busy = true
+                        try {
+                            val group = g ?: error("Select a group first.")
+                            val newAmount = editExpenseAmount.toDoubleOrNull() ?: error("Enter a valid amount.")
+                            require(newAmount > 0.0) { "Amount must be greater than zero." }
+                            val newShares = if (expense.amount > 0.0 && expense.shares.isNotEmpty()) {
+                                val scaled = expense.shares.mapValues { (_, share) -> kotlin.math.round((share * newAmount / expense.amount) * 100.0) / 100.0 }.toMutableMap()
+                                val difference = kotlin.math.round((newAmount - scaled.values.sum()) * 100.0) / 100.0
+                                val firstKey = scaled.keys.first()
+                                scaled[firstKey] = (scaled[firstKey] ?: 0.0) + difference
+                                scaled
+                            } else expense.shares
+                            db.collection("groups").document(group.id).collection("expenses").document(expense.id).update(
+                                mapOf(
+                                    "title" to editExpenseTitle.trim(),
+                                    "amount" to newAmount,
+                                    "category" to editExpenseCategory.trim(),
+                                    "shares" to newShares
+                                )
+                            ).await()
+                            expenseToEdit = null
+                            refreshGroupData(group)
+                            message = "Expense updated"
+                        } catch (e: Exception) {
+                            message = "Expense update failed: ${e.localizedMessage}"
+                        }
+                        busy = false
+                    }
+                }) { Text("Save changes") }
+            },
+            dismissButton = {
+                TextButton(enabled = !busy, onClick = { expenseToEdit = null }) { Text("Cancel") }
             }
         )
     }
