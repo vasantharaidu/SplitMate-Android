@@ -77,7 +77,7 @@ class MainActivity : ComponentActivity() {
                     onPrimary = Color.White,
                     secondary = Color(0xFF12A879),
                     tertiary = Color(0xFFF79009),
-                    background = Color(0xFFF4F8F6),
+                    background = Color(0xFFF8FAFC),
                     surface = Color.White,
                     error = Color(0xFFD92D20)
                 ),
@@ -250,7 +250,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
         net
     }
 
-    Column(Modifier.fillMaxSize().background(Color(0xFFF2F7F5))) {
+    Column(Modifier.fillMaxSize().background(Color(0xFFF8FAFC))) {
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
                 .padding(horizontal = 18.dp, vertical = 16.dp),
@@ -299,12 +299,12 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
             Page.HOME -> {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF075E49)),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF1D4ED8)),
                     shape = RoundedCornerShape(28.dp),
                     elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
                 ) {
                     Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("WELCOME TO PANGU", style = MaterialTheme.typography.labelMedium, color = Color(0xFFD7F7EA))
+                        Text("WELCOME TO PANGU", style = MaterialTheme.typography.labelMedium, color = Color(0xFFDBEAFE))
                         Text("Shared spending,\nsorted together.", style = MaterialTheme.typography.headlineMedium, color = Color.White)
                         Text("${groups.size} group(s) connected • Your records stay synced", style = MaterialTheme.typography.bodyMedium, color = Color.White)
                     }
@@ -700,24 +700,89 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
             Page.CHARTS -> {
                 if (g == null) Text("Select a group first.")
                 else {
+                    val categoryTotals = expenses.groupBy { it.category }
+                        .mapValues { entry -> entry.value.sumOf { it.amount } }
+                        .toList().sortedByDescending { it.second }
+                    val grandTotal = expenses.sumOf { it.amount }
+                    val chartColors = listOf(
+                        Color(0xFFF97316), Color(0xFF2563EB), Color(0xFF7C3AED),
+                        Color(0xFF0B8F70), Color(0xFFD97706), Color(0xFFDB2777)
+                    )
                     Text("Charts & reports", style = MaterialTheme.typography.headlineSmall, color = Color(0xFF101828))
-                    Text("Total spending • ₹${"%.2f".format(expenses.sumOf { it.amount })}", style = MaterialTheme.typography.titleLarge)
-                    Text("Category breakdown", style = MaterialTheme.typography.titleMedium)
-                    val totals = expenses.groupBy { it.category }.mapValues { it.value.sumOf { e -> e.amount } }.toList().sortedByDescending { it.second }
-                    val max = (totals.maxOfOrNull { it.second } ?: 1.0).coerceAtLeast(1.0)
-                    totals.forEach { (name, value) ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(name); Text("₹${"%.2f".format(value)}") }
-                        LinearProgressIndicator(progress = { (value / max).toFloat() }, modifier = Modifier.fillMaxWidth())
+                    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFF1D4ED8)), shape = RoundedCornerShape(26.dp)) {
+                        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("TOTAL GROUP SPENDING", style = MaterialTheme.typography.labelMedium, color = Color(0xFFDBEAFE))
+                            Text("₹${"%.2f".format(grandTotal)}", style = MaterialTheme.typography.headlineLarge, color = Color.White)
+                            Text("${expenses.size} expenses • ${g.members.size} active members", color = Color(0xFFE0F2FE), style = MaterialTheme.typography.bodySmall)
+                        }
                     }
-                    Divider()
-                    Text("Member spending", style = MaterialTheme.typography.titleMedium)
-                    g.members.forEach { m ->
-                        val value = expenses.sumOf { it.shares[m.uid] ?: 0.0 }
-                        Text("${m.name} • ₹${"%.2f".format(value)}")
-                        LinearProgressIndicator(progress = { (value / (expenses.maxOfOrNull { it.amount } ?: 1.0).coerceAtLeast(1.0)).toFloat().coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+                    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text("Category breakdown", style = MaterialTheme.typography.titleLarge, color = Color(0xFF101828))
+                            if (categoryTotals.isEmpty()) Text("Add an expense to see category insights.", color = Color(0xFF667085))
+                            categoryTotals.forEachIndexed { index, (name, value) ->
+                                val color = chartColors[index % chartColors.size]
+                                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Surface(Modifier.size(10.dp), color = color, shape = RoundedCornerShape(50)) {}
+                                            Text(name, style = MaterialTheme.typography.bodyMedium)
+                                        }
+                                        Text("₹${"%.2f".format(value)}", style = MaterialTheme.typography.labelLarge)
+                                    }
+                                    LinearProgressIndicator(
+                                        progress = { if (grandTotal > 0) (value / grandTotal).toFloat() else 0f },
+                                        modifier = Modifier.fillMaxWidth().height(8.dp),
+                                        color = color,
+                                        trackColor = Color(0xFFF1F5F9)
+                                    )
+                                    Text("${if (grandTotal > 0) "%.1f".format(value * 100 / grandTotal) else "0.0"}% of spending", style = MaterialTheme.typography.labelSmall, color = Color(0xFF667085))
+                                }
+                            }
+                        }
                     }
-                    Text("Monthly totals", style = MaterialTheme.typography.titleMedium)
-                    expenses.groupBy { SimpleDateFormat("MMM yyyy", Locale.getDefault()).format(Date(it.createdAt)) }.forEach { (month, items) -> Text("$month • ₹${"%.2f".format(items.sumOf { it.amount })}") }
+                    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text("Member spending", style = MaterialTheme.typography.titleLarge, color = Color(0xFF101828))
+                            val memberValues = g.members.map { m -> m to expenses.sumOf { it.shares[m.uid] ?: 0.0 } }
+                            val memberMax = (memberValues.maxOfOrNull { it.second } ?: 0.0).coerceAtLeast(1.0)
+                            memberValues.forEachIndexed { index, (member, value) ->
+                                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text(member.name, style = MaterialTheme.typography.bodyMedium)
+                                        Text("₹${"%.2f".format(value)}", style = MaterialTheme.typography.labelLarge)
+                                    }
+                                    LinearProgressIndicator(
+                                        progress = { (value / memberMax).toFloat().coerceIn(0f, 1f) },
+                                        modifier = Modifier.fillMaxWidth().height(7.dp),
+                                        color = chartColors[(index + 1) % chartColors.size],
+                                        trackColor = Color(0xFFF1F5F9)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("Monthly totals", style = MaterialTheme.typography.titleLarge, color = Color(0xFF101828))
+                            val monthly = expenses.groupBy {
+                                SimpleDateFormat("MMM yyyy", Locale.getDefault()).format(Date(it.createdAt))
+                            }.toList().sortedBy { entry ->
+                                entry.value.minOfOrNull { it.createdAt } ?: 0L
+                            }
+                            if (monthly.isEmpty()) Text("No monthly spending recorded yet.", color = Color(0xFF667085))
+                            monthly.forEachIndexed { index, (month, items) ->
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text(month)
+                                    Text("₹${"%.2f".format(items.sumOf { it.amount })}", style = MaterialTheme.typography.labelLarge)
+                                }
+                                if (index != monthly.lastIndex) HorizontalDivider(color = Color(0xFFF1F5F9))
+                            }
+                        }
+                    }
+                    OutlinedButton(onClick = { page = Page.EXPORT }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Export Excel / PDF reports")
+                    }
                 }
             }
 
