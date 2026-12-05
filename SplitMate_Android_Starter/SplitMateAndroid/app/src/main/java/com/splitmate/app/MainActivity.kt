@@ -75,11 +75,11 @@ class MainActivity : ComponentActivity() {
                 colorScheme = lightColorScheme(
                     primary = Color(0xFF087F5B),
                     onPrimary = Color.White,
-                    secondary = Color(0xFF12A879),
+                    secondary = Color(0xFF2563EB),
                     tertiary = Color(0xFFF79009),
                     background = Color(0xFFF8FAFC),
                     surface = Color.White,
-                    error = Color(0xFFD92D20)
+                    error = Color(0xFFDC2626)
                 ),
                 shapes = Shapes(small = RoundedCornerShape(12.dp), medium = RoundedCornerShape(18.dp), large = RoundedCornerShape(24.dp), extraLarge = RoundedCornerShape(30.dp))
             ) { PanguEntry(invite) }
@@ -123,6 +123,9 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
     var memberEvents by remember { mutableStateOf(listOf<MemberEvent>()) }
     var memberToRemove by remember { mutableStateOf<Friend?>(null) }
     var expenseToEdit by remember { mutableStateOf<Expense?>(null) }
+    var expenseToDelete by remember { mutableStateOf<Expense?>(null) }
+    var showCreateGroup by remember { mutableStateOf(false) }
+    var isSubmitting by remember { mutableStateOf(false) }
     var editExpenseTitle by remember { mutableStateOf("") }
     var editExpenseAmount by remember { mutableStateOf("") }
     var editExpenseCategory by remember { mutableStateOf("Other") }
@@ -131,6 +134,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
     var categories by remember { mutableStateOf(baseCategories) }
     var page by remember { mutableStateOf(Page.HOME) }
     var groupName by remember { mutableStateOf("") }
+    val creatorDisplayName = auth.currentUser?.displayName?.takeIf { it.isNotBlank() } ?: myName.trim().ifBlank { "Member" }
     var joinCode by remember { mutableStateOf("") }
     var title by remember { mutableStateOf("") }
     var amountText by remember { mutableStateOf("") }
@@ -262,44 +266,19 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                 .padding(horizontal = 18.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Surface(shape = RoundedCornerShape(17.dp), color = Color(0xFF087F5B), shadowElevation = 5.dp) {
-                    Text("P", modifier = Modifier.padding(horizontal = 15.dp, vertical = 10.dp), style = MaterialTheme.typography.headlineSmall, color = Color.White)
-                }
-                Column {
-                    Text("Pangu", style = MaterialTheme.typography.headlineSmall, color = Color(0xFF101828))
-                    Text("Your money, together and in balance", style = MaterialTheme.typography.bodySmall, color = Color(0xFF667085))
-                }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            FilledTonalButton(onClick = { page = Page.HOME }, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) {
+                Text("⌂  Home", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
             }
-            Box {
-                IconButton(onClick = { menu = true }) { Text("☰", style = MaterialTheme.typography.headlineMedium) }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    @Composable
-                    fun menuItem(label: String, destination: Page) {
-                        DropdownMenuItem(
-                            text = { Text(label) },
-                            onClick = { menu = false; page = destination }
-                        )
-                    }
-                    menuItem("⌂  Home", Page.HOME)
-                    menuItem("▣  Groups", Page.GROUPS)
-                    if (g != null) {
-                        menuItem("♙  Group details / members", Page.DETAILS)
-                        menuItem("▤  Categories", Page.CATEGORIES)
-                        menuItem("◔  Charts & reports", Page.CHARTS)
-                        menuItem("⇩  Export Excel / PDF", Page.EXPORT)
-                    }
-                    menuItem("⚙  Settings", Page.SETTINGS)
-                    DropdownMenuItem(text = { Text("↪  Exit") }, onClick = { menu = false; exitDialog = true })
+            Surface(color = Color(0xFFE8F7EF), shape = RoundedCornerShape(50)) {
+                Row(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Surface(color = Color(0xFF0B8F70), shape = RoundedCornerShape(50)) { Spacer(Modifier.size(7.dp)) }
+                    Text("Cloud synced", color = Color(0xFF087F5B), style = MaterialTheme.typography.labelLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                 }
             }
         }
-        Surface(modifier = Modifier.fillMaxWidth(), color = pageAccent(page).copy(alpha = 0.10f), shape = RoundedCornerShape(14.dp)) {
-            Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Surface(color = pageAccent(page), shape = RoundedCornerShape(50)) { Spacer(Modifier.size(7.dp)) }
-                Text(message, style = MaterialTheme.typography.labelMedium, color = Color(0xFF344054), maxLines = 2)
-            }
+        if (message.isNotBlank() && !message.startsWith("Cloud synced")) {
+            Text(message, style = MaterialTheme.typography.bodySmall, color = Color(0xFF667085), maxLines = 2)
         }
         when (page) {
             Page.HOME -> {
@@ -332,6 +311,12 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                             }
                             Text("₹${"%.2f".format(expenses.sumOf { it.amount })}", style = MaterialTheme.typography.headlineMedium, color = Color(0xFF087F5B))
                             Text("Total group spending", style = MaterialTheme.typography.bodySmall, color = Color(0xFF667085))
+                            Surface(Modifier.fillMaxWidth(), color = Color(0xFFDDF7E8), shape = RoundedCornerShape(14.dp)) {
+                                Column(Modifier.padding(12.dp)) {
+                                    Text("To be settled by group", style = MaterialTheme.typography.labelMedium, color = Color(0xFF087F5B))
+                                    Text("₹${"%.2f".format(balances.values.filter { it < -0.01 }.sumOf { abs(it) })}", style = MaterialTheme.typography.titleLarge, color = Color(0xFF075E43), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                                }
+                            }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 listOf("${g.members.size}" to "Members", "${expenses.size}" to "Expenses", "${settlements.size}" to "Settlements").forEach { (value, label) ->
                                     Surface(Modifier.weight(1f), color = Color(0xFFF4F8F6), shape = MaterialTheme.shapes.medium) {
@@ -381,22 +366,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                 OutlinedTextField(myName, { myName = it }, label = { Text("Your display name") }, modifier = Modifier.fillMaxWidth())
                 Button(onClick = { prefs.edit().putString("display_name", myName.trim()).apply(); message = "Name saved" }, enabled = myName.isNotBlank()) { Text("Save name") }
                 Divider()
-                Text("Create a group", style = MaterialTheme.typography.titleLarge)
-                OutlinedTextField(groupName, { groupName = it }, label = { Text("Group name") }, modifier = Modifier.fillMaxWidth())
-                Button(enabled = !busy && !loading && groupName.isNotBlank() && myName.isNotBlank(), onClick = {
-                    scope.launch {
-                        busy = true
-                        try {
-                            val code = newInviteToken()
-                            val ref = db.collection("groups").document()
-                            ref.set(mapOf("name" to groupName.trim(), "inviteCode" to code, "memberIds" to listOf(uid), "memberNames" to mapOf(uid to myName.trim()), "ownerUid" to uid, "createdAt" to System.currentTimeMillis(), "categories" to baseCategories, "formerMemberIds" to emptyList<String>(), "lastMembershipEventId" to "")).await()
-                            db.collection("invites").document(code).set(mapOf("groupId" to ref.id, "groupName" to groupName.trim(), "inviteCode" to code)).await()
-                            val created = Group(ref.id, groupName.trim(), code, listOf(Friend(uid, myName.trim())), uid)
-                            groups = groups + created; groupName = ""; openGroup(created); message = "Group created"
-                        } catch (e: Exception) { message = "Create failed: ${e.localizedMessage}" }
-                        busy = false
-                    }
-                }, modifier = Modifier.fillMaxWidth()) { Text("＋ Create group") }
+                Button(onClick = { page = Page.GROUPS }, modifier = Modifier.fillMaxWidth()) { Text("＋ Create or find a group") }
                 Divider()
                 Text("Join a group", style = MaterialTheme.typography.titleLarge)
                 OutlinedTextField(joinCode, { joinCode = it.filter { ch -> ch.isDigit() || ch.lowercaseChar() in 'a'..'f' }.take(64).lowercase() }, label = { Text("Secure invite token (64 characters)") }, supportingText = { Text("Paste the token from a Pangu group invitation.") }, modifier = Modifier.fillMaxWidth())
@@ -431,7 +401,9 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                         }
                     }
                 }
-                Button(onClick = { page = Page.HOME }) { Text("Create / join group") }
+                Button(onClick = { groupName = ""; showCreateGroup = true }, enabled = !loading && !isSubmitting, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0B6E4F), contentColor = Color.White)) {
+                    Text("＋ Create new group", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                }
             }
 
             Page.DETAILS -> {
@@ -452,6 +424,12 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                             Text("GROUP OVERVIEW", style = MaterialTheme.typography.labelMedium, color = Color(0xFF087F5B))
                             Text("₹${"%.2f".format(expenses.sumOf { it.amount })}", style = MaterialTheme.typography.headlineLarge, color = Color(0xFF101828))
                             Text("Total recorded expenses", style = MaterialTheme.typography.bodyMedium, color = Color(0xFF475467))
+                            Surface(Modifier.fillMaxWidth(), color = Color(0xFFDDF7E8), shape = RoundedCornerShape(14.dp)) {
+                                Column(Modifier.padding(12.dp)) {
+                                    Text("To be settled by group", style = MaterialTheme.typography.labelMedium, color = Color(0xFF087F5B))
+                                    Text("₹${"%.2f".format(balances.values.filter { it < -0.01 }.sumOf { abs(it) })}", style = MaterialTheme.typography.titleLarge, color = Color(0xFF075E43), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                                }
+                            }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Column(Modifier.weight(1f)) {
                                     Text("${g.members.size}", style = MaterialTheme.typography.titleLarge, color = Color(0xFF087F5B))
@@ -685,7 +663,10 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                                         editExpenseTitle = e.title
                                         editExpenseAmount = e.amount.toString()
                                         editExpenseCategory = e.category
-                                    }) { Text("Edit expense") }
+                                    }) { Text("✎ Edit", color = Color(0xFF2563EB), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
+                                    TextButton(enabled = !busy, onClick = { expenseToDelete = e }) {
+                                        Text("🗑 Delete", color = Color(0xFFDC2626), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                                    }
                                 }
                             }
                         }
@@ -888,13 +869,15 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                 selected = page == Page.HOME,
                 onClick = { page = Page.HOME },
                 icon = { Text("⌂") },
-                label = { Text("Home") }
+                label = { Text("Home", fontWeight = if (page == Page.HOME) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal) },
+                colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.White, selectedTextColor = Color(0xFF2563EB), indicatorColor = Color(0xFF2563EB))
             )
             NavigationBarItem(
                 selected = page == Page.GROUPS,
                 onClick = { page = Page.GROUPS },
                 icon = { Text("▦") },
-                label = { Text("Groups") }
+                label = { Text("Groups", fontWeight = if (page == Page.GROUPS) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal) },
+                colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.White, selectedTextColor = Color(0xFF2563EB), indicatorColor = Color(0xFF2563EB))
             )
             NavigationBarItem(
                 selected = page == Page.DETAILS,
@@ -907,17 +890,91 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                     }
                 },
                 icon = { Text("↔") },
-                label = { Text("Activity") }
+                label = { Text("Activity", fontWeight = if (page == Page.DETAILS) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal) },
+                colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.White, selectedTextColor = Color(0xFF2563EB), indicatorColor = Color(0xFF2563EB))
             )
             NavigationBarItem(
                 selected = page == Page.SETTINGS,
                 onClick = { page = Page.SETTINGS },
                 icon = { Text("●") },
-                label = { Text("Profile") }
+                label = { Text("Profile", fontWeight = if (page == Page.SETTINGS) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal) },
+                colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.White, selectedTextColor = Color(0xFF2563EB), indicatorColor = Color(0xFF2563EB))
             )
         }
     }
 
+    if (showCreateGroup) {
+        AlertDialog(
+            onDismissRequest = { if (!isSubmitting) showCreateGroup = false },
+            title = { Text("Create new group") },
+            text = {
+                OutlinedTextField(value = groupName, onValueChange = { groupName = it }, label = { Text("Group name") }, singleLine = true, enabled = !isSubmitting)
+            },
+            confirmButton = {
+                Button(
+                    enabled = !isSubmitting && !loading && groupName.isNotBlank(),
+                    onClick = {
+                        if (isSubmitting) return@Button
+                        isSubmitting = true
+                        scope.launch {
+                            try {
+                                val name = groupName.trim()
+                                val memberName = creatorDisplayName
+                                val code = newInviteToken()
+                                val ref = db.collection("groups").document()
+                                ref.set(mapOf("name" to name, "inviteCode" to code, "memberIds" to listOf(uid), "memberNames" to mapOf(uid to memberName), "ownerUid" to uid, "createdAt" to System.currentTimeMillis(), "categories" to baseCategories, "formerMemberIds" to emptyList<String>(), "lastMembershipEventId" to "")).await()
+                                db.collection("invites").document(code).set(mapOf("groupId" to ref.id, "groupName" to name, "inviteCode" to code)).await()
+                                val created = Group(ref.id, name, code, listOf(Friend(uid, memberName)), uid)
+                                groups = groups + created
+                                groupName = ""
+                                showCreateGroup = false
+                                openGroup(created)
+                                message = "Group created"
+                            } catch (e: Exception) {
+                                message = "Create failed: ${e.localizedMessage}"
+                            } finally {
+                                isSubmitting = false
+                            }
+                        }
+                    }
+                ) {
+                    if (isSubmitting) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
+                    else Text("Create")
+                }
+            },
+            dismissButton = { TextButton(enabled = !isSubmitting, onClick = { showCreateGroup = false }) { Text("Cancel") } }
+        )
+    }
+    expenseToDelete?.let { expense ->
+        AlertDialog(
+            onDismissRequest = { if (!busy) expenseToDelete = null },
+            title = { Text("Delete expense?") },
+            text = { Text("Delete '${expense.title}' from this group's expense history? This cannot be undone.") },
+            confirmButton = {
+                Button(
+                    enabled = !busy,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626), contentColor = Color.White),
+                    onClick = {
+                        scope.launch {
+                            busy = true
+                            try {
+                                val group = g ?: error("Select a group first.")
+                                db.collection("groups").document(group.id).collection("expenses").document(expense.id).delete().await()
+                                expenseToDelete = null
+                                refreshGroupData(group)
+                                message = "Expense deleted and group balances recalculated"
+                            } catch (e: Exception) {
+                                message = "Delete failed: ${e.localizedMessage}"
+                            } finally {
+                                busy = false
+                            }
+                        }
+                    }
+                ) { Text("Delete expense") }
+            },
+            dismissButton = { TextButton(enabled = !busy, onClick = { expenseToDelete = null }) { Text("Cancel") } }
+        )
+    }
     if (exitDialog) AlertDialog(
         onDismissRequest = { exitDialog = false },
         title = { Text("Exit Pangu?") },
