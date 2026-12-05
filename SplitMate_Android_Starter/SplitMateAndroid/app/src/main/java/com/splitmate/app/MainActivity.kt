@@ -73,7 +73,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme(
                 colorScheme = lightColorScheme(
-                    primary = Color(0xFF087F5B),
+                    primary = Color(0xFF0B6E4F),
                     onPrimary = Color.White,
                     secondary = Color(0xFF2563EB),
                     tertiary = Color(0xFFF79009),
@@ -274,7 +274,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
             Surface(color = Color(0xFFE8F7EF), shape = RoundedCornerShape(50)) {
                 Row(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     Surface(color = Color(0xFF0B8F70), shape = RoundedCornerShape(50)) { Spacer(Modifier.size(7.dp)) }
-                    Text("Cloud synced", color = Color(0xFF087F5B), style = MaterialTheme.typography.labelLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    Text(if (loading) "Syncing…" else "Cloud synced", color = Color(0xFF087F5B), style = MaterialTheme.typography.labelLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                 }
             }
         }
