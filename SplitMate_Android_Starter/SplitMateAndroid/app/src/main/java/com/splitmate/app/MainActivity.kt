@@ -44,6 +44,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.google.firebase.FirebaseApp
@@ -320,10 +321,20 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            FilledTonalButton(onClick = { page = Page.HOME }, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) {
-                Icon(Icons.Default.Home, contentDescription = "Home", modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Home", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(
+                    Modifier.size(42.dp).background(
+                        brush = Brush.linearGradient(listOf(Color(0xFF2563EB), Color(0xFF0B8F70), Color(0xFF7C3AED))),
+                        shape = RoundedCornerShape(14.dp)
+                    ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("P", style = MaterialTheme.typography.headlineSmall, color = Color.White, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold)
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text("Pangu", style = MaterialTheme.typography.titleLarge, color = Color(0xFF101828), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    Text("Shared spending, sorted.", style = MaterialTheme.typography.labelSmall, color = Color(0xFF667085))
+                }
             }
             Surface(color = Color(0xFFE8F7EF), shape = RoundedCornerShape(50)) {
                 Row(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -339,11 +350,19 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
             Page.HOME -> {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF1D4ED8)),
+                    colors = CardDefaults.cardColors(containerColor = Color.Transparent),
                     shape = RoundedCornerShape(28.dp),
                     elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
                 ) {
-                    Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(
+                        Modifier.fillMaxWidth()
+                            .background(
+                                brush = Brush.linearGradient(listOf(Color(0xFF2563EB), Color(0xFF0B8F70))),
+                                shape = RoundedCornerShape(28.dp)
+                            )
+                            .padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         Text("WELCOME TO PANGU", style = MaterialTheme.typography.labelMedium, color = Color(0xFFDBEAFE))
                         Text("Shared spending,\nsorted together.", style = MaterialTheme.typography.headlineMedium, color = Color.White)
                         Text("${groups.size} group(s) connected • Your records stay synced", style = MaterialTheme.typography.bodyMedium, color = Color.White)
