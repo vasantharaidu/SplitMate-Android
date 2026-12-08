@@ -564,7 +564,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                                 }, modifier = Modifier.fillMaxWidth()) { Text("Upgrade invite security") }
                             }
                             Text("Invite someone to join this group. They can use the secure token below from Home → Join a group.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
-                            Button(enabled = g.inviteCode.length == 64 && !busy, onClick = { share("Join my Pangu group '${g.name}'.\nInvite link: pangu://join?code=${g.inviteCode}\nInvite token: ${g.inviteCode}") }, modifier = Modifier.fillMaxWidth()) {
+                            Button(enabled = g.inviteCode.length == 64 && !busy, onClick = { share("Join my Pangu group '${g.name}'.\nTap this link to open Pangu: https://splitmate-expenses.web.app/join?code=${g.inviteCode}\nIf the link does not open the app, use this invite token: ${g.inviteCode}") }, modifier = Modifier.fillMaxWidth()) {
                                 Icon(Icons.Default.Share, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("Add member • Share invite")
                             }
                             Text("The invited person must sign in to Pangu, enter their display name, paste the 64-character token, and tap Join group.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
