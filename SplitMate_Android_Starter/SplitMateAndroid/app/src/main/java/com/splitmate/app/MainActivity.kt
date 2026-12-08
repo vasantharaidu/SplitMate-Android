@@ -355,112 +355,124 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
         }
         when (page) {
             Page.HOME -> {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                    shape = RoundedCornerShape(28.dp),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
-                ) {
-                    Column(
-                        Modifier.fillMaxWidth()
-                            .background(
-                                brush = Brush.linearGradient(listOf(Color(0xFF2563EB), Color(0xFF0B8F70))),
-                                shape = RoundedCornerShape(28.dp)
-                            )
-                            .padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text("WELCOME TO PANGU", style = MaterialTheme.typography.labelMedium, color = Color(0xFFDBEAFE))
-                        Text("Shared spending,\nsorted together.", style = MaterialTheme.typography.headlineMedium, color = Color.White)
-                        Text("${groups.size} group(s) connected • Your records stay synced", style = MaterialTheme.typography.bodyMedium, color = Color.White)
+                Text("Good ${if (java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) < 12) "morning" else if (java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) < 17) "afternoon" else "evening"}, ${myName.trim().ifBlank { "there" }}",
+                    style = MaterialTheme.typography.titleMedium, color = Color(0xFF667085))
+                Text("Your money, in sync.", style = MaterialTheme.typography.headlineMedium, color = Color(0xFF101828), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(26.dp), colors = CardDefaults.cardColors(containerColor = Color.Transparent)) {
+                    Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF1D4ED8), Color(0xFF087F5B))), RoundedCornerShape(26.dp)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("YOUR GROUPS", style = MaterialTheme.typography.labelMedium, color = Color(0xFFDCEBFF))
+                        Text("${groups.size} active ${if (groups.size == 1) "group" else "groups"}", style = MaterialTheme.typography.headlineSmall, color = Color.White, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                        Text("Keep shared expenses clear, fair and up to date.", style = MaterialTheme.typography.bodyMedium, color = Color.White)
+                        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Button(onClick = { page = Page.GROUPS }, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF174A83))) { Text("View groups") }
+                            OutlinedButton(onClick = { groupName = ""; showCreateGroup = true }, colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) { Text("＋ New group") }
+                        }
                     }
                 }
                 if (g != null) {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.extraLarge,
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                    ) {
-                        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Column(Modifier.weight(1f)) {
-                                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Icon(Icons.Default.Groups, contentDescription = null, tint = Color(0xFF2563EB), modifier = Modifier.size(16.dp))
-                                        Text("ACTIVE GROUP", style = MaterialTheme.typography.labelMedium, color = Color(0xFF667085))
-                                    }
-                                    Text(g.name, style = MaterialTheme.typography.titleLarge, color = Color(0xFF101828))
-                                }
-                                Text("● LIVE", style = MaterialTheme.typography.labelSmall, color = Color(0xFF12A879))
-                            }
-                            Text("₹${"%.2f".format(expenses.sumOf { it.amount })}", style = MaterialTheme.typography.headlineMedium, color = Color(0xFF087F5B))
+                    Text("At a glance", style = MaterialTheme.typography.titleLarge, color = Color(0xFF101828), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Text(g.name, style = MaterialTheme.typography.titleMedium, color = Color(0xFF475467))
+                            Text("₹${"%.2f".format(expenses.sumOf { it.amount })}", style = MaterialTheme.typography.headlineLarge, color = Color(0xFF101828), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                             Text("Total group spending", style = MaterialTheme.typography.bodySmall, color = Color(0xFF667085))
-                            Surface(Modifier.fillMaxWidth(), color = Color(0xFFDDF7E8), shape = RoundedCornerShape(14.dp)) {
-                                Column(Modifier.padding(12.dp)) {
-                                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                        Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = Color(0xFF087F5B), modifier = Modifier.size(17.dp))
-                                        Text("To be settled by group", style = MaterialTheme.typography.labelMedium, color = Color(0xFF087F5B))
-                                    }
-                                    Text("₹${"%.2f".format(balances.values.filter { it < -0.01 }.sumOf { abs(it) })}", style = MaterialTheme.typography.titleLarge, color = Color(0xFF075E43), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                            HorizontalDivider(color = Color(0xFFEAECF0))
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Column {
+                                    Text("You owe", style = MaterialTheme.typography.labelMedium, color = Color(0xFF667085))
+                                    Text("₹${"%.2f".format(abs((balances[uid] ?: 0.0).coerceAtMost(0.0)))}", style = MaterialTheme.typography.titleLarge, color = Color(0xFFDC5656), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                                }
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text("You are owed", style = MaterialTheme.typography.labelMedium, color = Color(0xFF667085))
+                                    Text("₹${"%.2f".format((balances[uid] ?: 0.0).coerceAtLeast(0.0))}", style = MaterialTheme.typography.titleLarge, color = Color(0xFF087F5B), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                                 }
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf("${g.members.size}" to "Members", "${expenses.size}" to "Expenses", "${settlements.size}" to "Settlements").forEach { (value, label) ->
-                                    Surface(Modifier.weight(1f), color = Color(0xFFF4F8F6), shape = MaterialTheme.shapes.medium) {
-                                        Column(Modifier.padding(10.dp)) {
-                                            Text(value, style = MaterialTheme.typography.titleLarge, color = Color(0xFF101828))
-                                            Text(label, style = MaterialTheme.typography.labelSmall, color = Color(0xFF667085))
-                                        }
-                                    }
-                                }
+                                Button(onClick = { page = Page.DETAILS }, modifier = Modifier.weight(1f)) { Text("Open group") }
+                                OutlinedButton(onClick = { page = Page.CHARTS }, modifier = Modifier.weight(1f)) { Text("Reports") }
                             }
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(onClick = { page = Page.DETAILS }, modifier = Modifier.weight(1f)) {
-                                    Icon(Icons.Default.Groups, contentDescription = null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(6.dp)); Text("Open group")
-                                }
-                                OutlinedButton(onClick = { page = Page.CHARTS }, modifier = Modifier.weight(1f)) {
-                                    Icon(Icons.Default.BarChart, contentDescription = null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(6.dp)); Text("View reports")
-                                }
-                            }
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                OutlinedButton(onClick = { page = Page.CHARTS }, modifier = Modifier.weight(1f)) { Icon(Icons.Default.BarChart, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(3.dp)); Text("Charts", maxLines = 1) }
-                                OutlinedButton(onClick = { page = Page.CATEGORIES }, modifier = Modifier.weight(1f)) { Icon(Icons.Default.Category, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(3.dp)); Text("Categories", maxLines = 1) }
-                                OutlinedButton(onClick = { page = Page.EXPORT }, modifier = Modifier.weight(1f)) { Icon(Icons.Default.FileDownload, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(3.dp)); Text("Export", maxLines = 1) }
-                            }
+                        }
+                    }
+                } else {
+                    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.Default.Groups, contentDescription = null, tint = Color(0xFF2563EB), modifier = Modifier.size(32.dp))
+                            Text("Start with a group", style = MaterialTheme.typography.titleLarge, color = Color(0xFF101828))
+                            Text("Create a group for a trip, home, event or shared plan—or join one with an invite.", color = Color(0xFF667085))
+                            Button(onClick = { page = Page.GROUPS }, modifier = Modifier.fillMaxWidth()) { Text("Create or join a group") }
                         }
                     }
                 }
                 if (groups.isNotEmpty()) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Your groups", style = MaterialTheme.typography.titleLarge)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Recent groups", style = MaterialTheme.typography.titleLarge, color = Color(0xFF101828), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                         TextButton(onClick = { page = Page.GROUPS }) { Text("See all") }
                     }
                     groups.take(3).forEach { item ->
-                        Card(
-                            onClick = { openGroup(item) },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = MaterialTheme.shapes.large,
-                            colors = CardDefaults.cardColors(containerColor = Color.White),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-                        ) {
-                            Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Card(onClick = { openGroup(item) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                            Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Box(Modifier.size(46.dp).background(Color(0xFFEAF1FF), RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Default.Groups, contentDescription = null, tint = Color(0xFF2563EB))
+                                }
                                 Column(Modifier.weight(1f)) {
                                     Text(item.name, style = MaterialTheme.typography.titleMedium, color = Color(0xFF101828))
-                                    Text("${item.members.size} active members", style = MaterialTheme.typography.bodySmall, color = Color(0xFF667085))
+                                    Text("${item.members.size} members", style = MaterialTheme.typography.bodySmall, color = Color(0xFF667085))
                                 }
-                                Text(if (item.id == g?.id) "OPEN" else "VIEW  →", style = MaterialTheme.typography.labelSmall, color = Color(0xFF087F5B))
+                                Icon(Icons.Default.ArrowForward, contentDescription = "Open group", tint = Color(0xFF98A2B3))
                             }
                         }
                     }
                 }
-                Text("Your profile", style = MaterialTheme.typography.titleLarge)
-                OutlinedTextField(myName, { myName = it }, label = { Text("Your display name") }, modifier = Modifier.fillMaxWidth())
-                Button(onClick = { prefs.edit().putString("display_name", myName.trim()).apply(); message = "Name saved" }, enabled = myName.isNotBlank()) { Text("Save name") }
-                Divider()
-                Button(onClick = { page = Page.GROUPS }, modifier = Modifier.fillMaxWidth()) { Text("＋ Create or find a group") }
-                Divider()
-                Text("Join a group", style = MaterialTheme.typography.titleLarge)
-                OutlinedTextField(joinCode, { joinCode = it.filter { ch -> ch.isDigit() || ch.lowercaseChar() in 'a'..'f' }.take(64).lowercase() }, label = { Text("Secure invite token (64 characters)") }, supportingText = { Text("Paste the token from a Pangu group invitation.") }, modifier = Modifier.fillMaxWidth())
+                if (expenses.isNotEmpty()) {
+                    Text("Latest activity", style = MaterialTheme.typography.titleLarge, color = Color(0xFF101828), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    expenses.sortedByDescending { it.createdAt }.take(3).forEach { e ->
+                        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                            Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+                                CategoryIcon(e.category, 42.dp)
+                                Column(Modifier.weight(1f)) {
+                                    Text(e.title, style = MaterialTheme.typography.titleSmall, color = Color(0xFF101828))
+                                    Text("${e.category} • Paid by ${e.paidByName}", style = MaterialTheme.typography.bodySmall, color = Color(0xFF667085))
+                                }
+                                Text("₹${"%.2f".format(e.amount)}", style = MaterialTheme.typography.titleSmall, color = Color(0xFF101828), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+
+            Page.GROUPS -> {
+                Text("Your groups", style = MaterialTheme.typography.headlineMedium, color = Color(0xFF101828), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                Text("All your shared spaces in one place.", style = MaterialTheme.typography.bodyMedium, color = Color(0xFF667085))
+                Button(onClick = { groupName = ""; showCreateGroup = true }, enabled = !loading && !isSubmitting, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                    Icon(Icons.Default.Add, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("Create new group")
+                }
+                if (loading) CircularProgressIndicator()
+                else if (groups.isEmpty()) {
+                    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.Default.Groups, contentDescription = null, tint = Color(0xFF2563EB), modifier = Modifier.size(32.dp))
+                            Text("No groups yet", style = MaterialTheme.typography.titleLarge, color = Color(0xFF101828))
+                            Text("Create a group or join one using a secure invitation token.", color = Color(0xFF667085))
+                        }
+                    }
+                }
+                groups.forEach { item ->
+                    Card(onClick = { openGroup(item) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White), elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)) {
+                        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Box(Modifier.size(50.dp).background(Color(0xFFEAF7F2), RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Default.Groups, contentDescription = null, tint = Color(0xFF087F5B), modifier = Modifier.size(25.dp))
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(item.name, style = MaterialTheme.typography.titleMedium, color = Color(0xFF101828), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                                Text("${item.members.size} active members • Secure invite ready", style = MaterialTheme.typography.bodySmall, color = Color(0xFF667085))
+                            }
+                            Icon(Icons.Default.ArrowForward, contentDescription = "Open", tint = Color(0xFF98A2B3))
+                        }
+                    }
+                }
+                Text("Join a group", style = MaterialTheme.typography.titleLarge, color = Color(0xFF101828), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                Text("Paste the 64-character token from your Pangu invitation.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF667085))
+                OutlinedTextField(joinCode, { joinCode = it.filter { ch -> ch.isDigit() || ch.lowercaseChar() in 'a'..'f' }.take(64).lowercase() }, label = { Text("Secure invite token") }, supportingText = { Text("${joinCode.length}/64 characters") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), singleLine = true)
                 Button(enabled = !busy && !loading && joinCode.length == 64 && myName.isNotBlank(), onClick = {
                     scope.launch {
                         busy = true
@@ -469,33 +481,14 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                             val inv = db.collection("invites").document(code).get().await()
                             require(inv.exists() && inv.getString("inviteCode") == code) { "Invite code not found" }
                             val groupId = inv.getString("groupId") ?: error("Invalid invite")
-                            db.collection("groups").document(groupId).update(mapOf("memberIds" to FieldValue.arrayUnion(uid), "memberNames.$uid" to myName.trim())).await()
+                            db.collection("groups").document(groupId).update(mapOf("memberIds" to FieldValue.arrayUnion(uid), "memberNames.${uid}" to myName.trim())).await()
                             val joined = refreshGroups().firstOrNull { it.id == groupId } ?: error("Group refresh failed")
                             prefs.edit().putString("display_name", myName.trim()).apply()
                             joinCode = ""; pendingInvite = false; openGroup(joined); message = "Joined ${joined.name}"
                         } catch (e: Exception) { message = "Join failed: ${e.localizedMessage}" }
                         busy = false
                     }
-                }, modifier = Modifier.fillMaxWidth()) { Text("Join group") }
-                TextButton(onClick = { page = Page.GROUPS }) { Text("My groups (${groups.size}) →") }
-            }
-
-            Page.GROUPS -> {
-                Text("Your groups", style = MaterialTheme.typography.headlineSmall)
-                if (loading) CircularProgressIndicator()
-                else if (groups.isEmpty()) Text("No groups linked to this account.")
-                groups.forEach { item ->
-                    Card(onClick = { openGroup(item) }, modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(14.dp)) {
-                            Text(item.name, style = MaterialTheme.typography.titleMedium)
-                            Text("${item.members.size} members • Secure invite ready")
-                        }
-                    }
-                }
-                Button(onClick = { groupName = ""; showCreateGroup = true }, enabled = !loading && !isSubmitting, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0B6E4F), contentColor = Color.White)) {
-                    Icon(Icons.Default.Add, contentDescription = null); Spacer(Modifier.width(8.dp))
-                    Text("Create new group", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                }
+                }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text("Join group") }
             }
 
             Page.DETAILS -> {
