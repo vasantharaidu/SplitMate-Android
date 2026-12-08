@@ -55,13 +55,13 @@ service cloud.firestore {
           && request.resource.data.formerMemberIds is list
           && request.auth.uid in request.resource.data.formerMemberIds
           && request.resource.data.lastMembershipEventId is string
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'memberIds', 'memberNames', 'formerMemberIds', 'lastMembershipEventId'
-          ])
           && (
             (
               resource.data.ownerUid != request.auth.uid
               && request.resource.data.ownerUid == resource.data.ownerUid
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                'memberIds', 'memberNames', 'formerMemberIds', 'lastMembershipEventId'
+              ])
             )
             ||
             (
