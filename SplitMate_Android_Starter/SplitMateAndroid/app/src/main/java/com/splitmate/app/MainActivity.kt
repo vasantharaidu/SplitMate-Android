@@ -987,6 +987,29 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                 } else {
                     Text("Account: ${auth.currentUser?.email ?: auth.currentUser?.phoneNumber ?: "Signed in"}")
                 }
+                OutlinedButton(
+                    onClick = {
+                        auth.signOut()
+                        uid = ""
+                        signedIn = false
+                        showAccountAuth = false
+                        selected = null
+                        groups = emptyList()
+                        expenses = emptyList()
+                        settlements = emptyList()
+                        formerMembers = emptyList()
+                        memberEvents = emptyList()
+                        expenseEvents = emptyList()
+                        page = Page.HOME
+                        message = "Signed out. Sign in with another account to join a group."
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Sign out") }
+                Text(
+                    "Signing out does not delete your groups, expenses, or settlements.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFF667085)
+                )
 
                 HorizontalDivider(color = Color(0xFFE4E7EC))
                 Text("Help & Support", style = MaterialTheme.typography.titleMedium)
