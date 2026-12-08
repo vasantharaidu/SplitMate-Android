@@ -186,6 +186,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
     var groupName by remember { mutableStateOf("") }
     val creatorDisplayName = auth.currentUser?.displayName?.takeIf { it.isNotBlank() } ?: myName.trim().ifBlank { "Member" }
     var joinCode by remember { mutableStateOf("") }
+    var pendingInvite by remember { mutableStateOf(false) }
     var title by remember { mutableStateOf("") }
     var amountText by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("Food & Drinks") }
@@ -277,17 +278,23 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
             try {
                 uid = auth.currentUser?.uid ?: error("No signed-in account")
                 val list = refreshGroups()
-                val last = list.firstOrNull { it.id == prefs.getString("last_group_id", null) }
-                    ?: list.firstOrNull()
-                if (last != null) { selected = last; page = Page.DETAILS; refreshGroupData(last); message = "Restored ${last.name}" }
-                else { selected = null; page = Page.HOME; message = "Signed in • No groups yet. Join or create a group." }
+                if (pendingInvite) {
+                    selected = null
+                    page = Page.HOME
+                    message = "Invitation ready • Confirm your name and join the group."
+                } else {
+                    val last = list.firstOrNull { it.id == prefs.getString("last_group_id", null) }
+                        ?: list.firstOrNull()
+                    if (last != null) { selected = last; page = Page.DETAILS; refreshGroupData(last); message = "Restored ${last.name}" }
+                    else { selected = null; page = Page.HOME; message = "Signed in • No groups yet. Join or create a group." }
+                }
             } catch (e: Exception) { message = "Cloud load failed; existing data is safe. ${e.localizedMessage}" }
         }
         loading = false
     }
     LaunchedEffect(selected?.id) { selected?.id?.let { prefs.edit().putString("last_group_id", it).apply() } }
     LaunchedEffect(inviteCode) {
-        if (!inviteCode.isNullOrBlank()) { joinCode = inviteCode!!; page = Page.HOME; inviteFlow.value = null; message = "Invite link received. Enter your name and join." }
+        if (!inviteCode.isNullOrBlank()) { joinCode = inviteCode!!; pendingInvite = true; selected = null; page = Page.HOME; inviteFlow.value = null; message = "Invite link received. Confirm your name and join." }
     }
 
     if (!signedIn || showAccountAuth) {
@@ -465,7 +472,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                             db.collection("groups").document(groupId).update(mapOf("memberIds" to FieldValue.arrayUnion(uid), "memberNames.$uid" to myName.trim())).await()
                             val joined = refreshGroups().firstOrNull { it.id == groupId } ?: error("Group refresh failed")
                             prefs.edit().putString("display_name", myName.trim()).apply()
-                            joinCode = ""; openGroup(joined); message = "Joined ${joined.name}"
+                            joinCode = ""; pendingInvite = false; openGroup(joined); message = "Joined ${joined.name}"
                         } catch (e: Exception) { message = "Join failed: ${e.localizedMessage}" }
                         busy = false
                     }
