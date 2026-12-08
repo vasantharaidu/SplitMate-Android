@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.splitmate.app",
+      "sha256_cert_fingerprints": [
+        "D7:6E:E9:E2:C5:1D:47:C5:86:2A:6A:AE:4D:EB:02:E1:D9:AB:10:EF:2F:A0:63:C9:85:C4:90:E9:CF:76:9A:76"
+      ]
+    }
+  }
+]
