@@ -708,7 +708,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                             expenses.forEach { e -> e.shares.forEach { (id, share) ->
                                 val member = g.members.firstOrNull { it.uid == id }?.name ?: "Former member"
                                 val cols = listOf(SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(e.createdAt)), e.title, e.category, e.amount.toString(), e.paidByName, member, share.toString())
-                                append(cols.joinToString(",") { "\"\${it.replace("\"", "\"\"")}\"" }).append("\n")
+                                append(cols.joinToString(",") { "\"${it.replace("\"", "\"\"")}\"" }).append("\n")
                             } }
                         }
                         share(csv)
