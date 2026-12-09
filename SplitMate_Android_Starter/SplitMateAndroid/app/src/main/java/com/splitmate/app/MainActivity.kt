@@ -247,8 +247,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
     val g = selected
     fun currentMemberName(memberUid: String, snapshotName: String): String =
         g?.members?.firstOrNull { it.uid == memberUid }?.name?.takeIf { it.isNotBlank() } ?: snapshotName
-    val balances = remember(g, expenses, settlements) {
-        val net = (g?.members ?: emptyList()).associate { it.uid to 0.0 }.toMutableMap()
+    val balances = remember(g, expenses, settlements) {        val net = (g?.members ?: emptyList()).associate { it.uid to 0.0 }.toMutableMap()
         expenses.forEach { e ->
             net[e.paidBy] = (net[e.paidBy] ?: 0.0) + e.amount
             e.shares.forEach { (id, share) -> net[id] = (net[id] ?: 0.0) - share }
@@ -497,37 +496,15 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                                         refreshGroupData(updated)
                                         message = "${former.name} re-added. Previous transactions remain linked."
                                     } catch (e: Exception) { message = "Re-add failed: ${e.localizedMessage}" }
-                                    busy = false
-                                }
+                                    busy = false                                }
                             }
                         )
                     }
                     if (groupSection == "Activity") {
-                    Text("Membership activity", style = MaterialTheme.typography.titleLarge)
-                    if (memberEvents.isEmpty()) Text("No membership changes yet.", style = MaterialTheme.typography.bodySmall)
-                    memberEvents.forEach { event ->
-                        Card(Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(12.dp)) {
-                                Text(
-                                    if (event.action == "removed") "${event.targetName} was removed" else "${event.targetName} rejoined",
-                                    style = MaterialTheme.typography.titleMedium
-                                )
-                                Text("By ${event.actorName}", style = MaterialTheme.typography.bodySmall)
-                                Text(SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(event.createdAt)), style = MaterialTheme.typography.bodySmall)
-                            }
-                        }
-                    }
-                    Text("Expense activity", style = MaterialTheme.typography.titleLarge)
-                    if (expenseEvents.isEmpty()) Text("No expense activity yet.", style = MaterialTheme.typography.bodySmall)
-                    expenseEvents.forEach { event ->
-                        Card(Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(if (event.action == "added") "${event.actorName} added an expense" else "${event.actorName} deleted an expense", style = MaterialTheme.typography.titleSmall)
-                                Text("${event.expenseTitle} • ₹${"%.2f".format(event.amount)} • ${event.category}", style = MaterialTheme.typography.bodySmall)
-                                Text(SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(event.createdAt)), style = MaterialTheme.typography.labelSmall, color = Color(0xFF667085))
-                            }
-                        }
-                    }
+                        GroupActivitySection(
+                            memberEvents = memberEvents,
+                            expenseEvents = expenseEvents
+                        )
                     }
                     if (groupSection == "Settle up") {
                     Text("Balances", style = MaterialTheme.typography.titleLarge)
@@ -747,8 +724,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                     )
                     Text("Charts & reports", style = MaterialTheme.typography.headlineSmall, color = Color(0xFF101828))
                     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFF1D4ED8)), shape = RoundedCornerShape(26.dp)) {
-                        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("TOTAL GROUP SPENDING", style = MaterialTheme.typography.labelMedium, color = Color(0xFFDBEAFE))
+                        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {                            Text("TOTAL GROUP SPENDING", style = MaterialTheme.typography.labelMedium, color = Color(0xFFDBEAFE))
                             Text("₹${"%.2f".format(grandTotal)}", style = MaterialTheme.typography.headlineLarge, color = Color.White)
                             Text("${expenses.size} expenses • ${g.members.size} active members", color = Color(0xFFE0F2FE), style = MaterialTheme.typography.bodySmall)
                         }
@@ -997,8 +973,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                         if (isSubmitting) return@Button
                         isSubmitting = true
                         scope.launch {
-                            try {
-                                val name = groupName.trim()
+                            try {                                val name = groupName.trim()
                                 val memberName = creatorDisplayName
                                 val code = newInviteToken()
                                 val created = repository.createGroup(name, code, uid, memberName, baseCategories)
@@ -1247,8 +1222,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
 @Composable
 private fun AuthScreen(
     auth: FirebaseAuth,
-    linkExisting: Boolean,
-    onAuthenticated: (String) -> Unit,
+    linkExisting: Boolean,    onAuthenticated: (String) -> Unit,
     onCancelLink: () -> Unit = {}
 ) {
     val context = LocalContext.current
