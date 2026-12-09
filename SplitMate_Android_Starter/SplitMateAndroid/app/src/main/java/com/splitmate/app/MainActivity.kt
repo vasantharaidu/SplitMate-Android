@@ -120,6 +120,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
     var categories by remember { mutableStateOf(baseCategories) }
     var page by remember { mutableStateOf(Page.HOME) }
     var groupSection by remember { mutableStateOf("Overview") }
+    var activitySection by remember { mutableStateOf("All activity") }
     var showAddExpenseForm by remember { mutableStateOf(false) }
     var groupName by remember { mutableStateOf("") }
     val creatorDisplayName = auth.currentUser?.displayName?.takeIf { it.isNotBlank() } ?: myName.trim().ifBlank { "Member" }
@@ -310,17 +311,39 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                         balances = balances
                     )
                     ScrollableTabRow(
-                        selectedTabIndex = listOf("Overview", "Activity", "Expenses", "Settle up", "Members").indexOf(groupSection).coerceAtLeast(0),
+                        selectedTabIndex = listOf("Overview", "Activity", "Members").indexOf(groupSection).coerceAtLeast(0),
                         edgePadding = 0.dp,
                         containerColor = Color.Transparent,
                         contentColor = Color(0xFF087F5B)
                     ) {
-                        listOf("Overview", "Activity", "Expenses", "Settle up", "Members").forEach { section ->
+                        listOf("Overview", "Activity", "Members").forEach { section ->
                             Tab(
                                 selected = groupSection == section,
-                                onClick = { groupSection = section; if (section != "Expenses") showAddExpenseForm = false },
+                                onClick = {
+                                    groupSection = section
+                                    if (section != "Activity") showAddExpenseForm = false
+                                },
                                 text = { Text(section) }
                             )
+                        }
+                    }
+                    if (groupSection == "Activity") {
+                        ScrollableTabRow(
+                            selectedTabIndex = listOf("All activity", "Expenses", "Settle up").indexOf(activitySection).coerceAtLeast(0),
+                            edgePadding = 0.dp,
+                            containerColor = Color.Transparent,
+                            contentColor = Color(0xFF087F5B)
+                        ) {
+                            listOf("All activity", "Expenses", "Settle up").forEach { section ->
+                                Tab(
+                                    selected = activitySection == section,
+                                    onClick = {
+                                        activitySection = section
+                                        if (section != "Expenses") showAddExpenseForm = false
+                                    },
+                                    text = { Text(section) }
+                                )
+                            }
                         }
                     }
                     Spacer(Modifier.height(6.dp))
@@ -366,13 +389,13 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                                     busy = false                                }
                             }                        )
                     }
-                    if (groupSection == "Activity") {
+                    if (groupSection == "Activity" && activitySection == "All activity") {
                         GroupActivitySection(
                             memberEvents = memberEvents,
                             expenseEvents = expenseEvents
                         )
                     }
-                    if (groupSection == "Settle up") {
+                    if (groupSection == "Activity" && activitySection == "Settle up") {
                         SettleUpSection(
                             group = g,
                             balances = balances,
@@ -394,14 +417,26 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                             }
                         )
                     }
-                    if (groupSection == "Expenses") {
-                        ExtendedFloatingActionButton(
-                            onClick = { showAddExpenseForm = !showAddExpenseForm },
-                            icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                            text = { Text(if (showAddExpenseForm) "Close expense form" else "Add expense") },
-                            containerColor = Color(0xFF087F5B),
-                            contentColor = Color.White
-                        )
+                    if (groupSection == "Activity" && activitySection == "Expenses") {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            SmallFloatingActionButton(
+                                onClick = { showAddExpenseForm = !showAddExpenseForm },
+                                containerColor = Color(0xFF087F5B),
+                                contentColor = Color.White
+                            ) {
+                                Icon(
+                                    Icons.Default.Add,
+                                    contentDescription = if (showAddExpenseForm) "Close add expense form" else "Add expense"
+                                )
+                            }
+                            Text(
+                                if (showAddExpenseForm) "Close expense form" else "Add expense",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                        }
                         if (showAddExpenseForm) {
                             val total = amountText.toDoubleOrNull() ?: 0.0
                             val entered = g.members.sumOf { customShares[it.uid]?.toDoubleOrNull() ?: 0.0 }
