@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun AddExpenseSection(
     group: Group,
+    currentUid: String,
     categories: List<String>,
     title: String,
     amountText: String,
@@ -36,9 +37,9 @@ fun AddExpenseSection(
     var categoryMenu by remember { mutableStateOf(false) }
     var payerMenu by remember { mutableStateOf(false) }
 
-    LaunchedEffect(group.id, payerId) {
+    LaunchedEffect(group.id, currentUid) {
         if (group.members.none { it.uid == payerId }) {
-            val me = group.members.firstOrNull { it.uid == payerId }
+            val me = group.members.firstOrNull { it.uid == currentUid }
                 ?: group.members.firstOrNull()
             me?.let(onPayerInitialized)
         }
