@@ -693,34 +693,37 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
 
             Page.EXPORT -> {
                 if (g == null) Text("Select a group first.")
-                else {
-                    Text("Export reports", style = MaterialTheme.typography.headlineSmall, color = Color(0xFF101828))
-                    Text("${g.name} • ${expenses.size} expenses")
-                    Button(onClick = { xlsxLauncher.launch("Pangu-${g.name.replace(Regex("[^A-Za-z0-9_-]"), "_")}.xlsx") }, modifier = Modifier.fillMaxWidth()) { Text("Export Excel (.xlsx)") }
-                    Button(onClick = { pdfLauncher.launch("Pangu-${g.name.replace(Regex("[^A-Za-z0-9_-]"), "_")}.pdf") }, modifier = Modifier.fillMaxWidth()) { Text("Export PDF") }
-                    OutlinedButton(onClick = {
+                else ExportReportsSection(
+                    group = g,
+                    expenseCount = expenses.size,
+                    onExportExcel = {
+                        xlsxLauncher.launch("Pangu-${g.name.replace(Regex("[^A-Za-z0-9_-]"), "_")}.xlsx")
+                    },
+                    onExportPdf = {
+                        pdfLauncher.launch("Pangu-${g.name.replace(Regex("[^A-Za-z0-9_-]"), "_")}.pdf")
+                    },
+                    onShareCsv = {
                         val csv = buildString {
                             append("Date,Expense,Category,Amount,Paid by,Member,Share\n")
                             expenses.forEach { e -> e.shares.forEach { (id, share) ->
                                 val member = g.members.firstOrNull { it.uid == id }?.name ?: "Former member"
                                 val cols = listOf(SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(e.createdAt)), e.title, e.category, e.amount.toString(), e.paidByName, member, share.toString())
-                                append(cols.joinToString(",") { "\"${it.replace("\"", "\"\"")}\"" }).append("\n")
+                                append(cols.joinToString(",") { "\"\${it.replace("\"", "\"\"")}\"" }).append("\n")
                             } }
                         }
                         share(csv)
-                    }, modifier = Modifier.fillMaxWidth()) { Text("Share CSV") }
-                    OutlinedButton(onClick = {
+                    },
+                    onShareBalanceSummary = {
                         val report = buildString {
                             append("Pangu • ${g.name}\n")
-                            g.members.forEach { m ->
-                                val b = balances[m.uid] ?: 0.0
-                                append("${m.name}: ${if (b >= 0) "gets back" else "owes"} ₹${"%.2f".format(abs(b))}\n")
+                            g.members.forEach { member ->
+                                val balance = balances[member.uid] ?: 0.0
+                                append("${member.name}: ${if (balance >= 0) "gets back" else "owes"} ₹${"%.2f".format(abs(balance))}\n")
                             }
                         }
                         share(report)
-                    }, modifier = Modifier.fillMaxWidth()) { Text("Share balance summary") }
-                    Text("Choose a destination such as Downloads or Drive in the Android file picker.", style = MaterialTheme.typography.bodySmall)
-                }
+                    }
+                )
             }
 
             Page.SETTINGS -> {
