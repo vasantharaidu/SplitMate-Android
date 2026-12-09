@@ -460,6 +460,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                     if (groupSection == "Members") {
                         GroupMembersSection(
                             group = g,
+                            currentUid = uid,
                             expenseCount = expenses.size,
                             balances = balances,
                             formerMembers = formerMembers,
