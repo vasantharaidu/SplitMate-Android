@@ -23,6 +23,7 @@ import kotlin.math.abs
 @Composable
 fun GroupMembersSection(
     group: Group,
+    currentUid: String,
     expenseCount: Int,
     balances: Map<String, Double>,
     formerMembers: List<Friend>,
@@ -85,8 +86,7 @@ fun GroupMembersSection(
                         else "Settled"
                     )
                 }
-                if (member.uid != group.ownerUid || member.uid != "") {
-                    // The caller controls removal visibility for the current account via callback.
+                if (member.uid != currentUid) {
                     TextButton(enabled = !busy, onClick = { onRemoveMember(member) }) {
                         Text("Remove", color = MaterialTheme.colorScheme.error)
                     }
