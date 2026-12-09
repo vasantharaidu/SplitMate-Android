@@ -134,6 +134,7 @@ private fun CategoryIcon(category: String, size: androidx.compose.ui.unit.Dp = 4
 fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
     val auth = remember { FirebaseAuth.getInstance() }
     val db = remember { FirebaseFirestore.getInstance() }
+    val repository = remember { FirestoreRepository(db) }
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("pangu_preferences", android.content.Context.MODE_PRIVATE) }
     val scope = rememberCoroutineScope()
@@ -186,43 +187,19 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
     var message by remember { mutableStateOf("Connecting to cloud…") }
 
     suspend fun refreshGroups(): List<Group> {
-        val snap = db.collection("groups").whereArrayContains("memberIds", uid).get().await()
-        val list = snap.documents.map { d ->
-            val ids = d.get("memberIds") as? List<String> ?: emptyList()
-            val names = d.get("memberNames") as? Map<String, String> ?: emptyMap()
-            Group(d.id, d.getString("name") ?: "Group", d.getString("inviteCode") ?: "", ids.map { Friend(it, names[it] ?: "Friend") }, d.getString("ownerUid") ?: ids.firstOrNull().orEmpty())
-        }
+        val list = repository.getGroupsForMember(uid)
         groups = list
         return list
     }
 
     suspend fun refreshGroupData(g: Group) {
-        val ref = db.collection("groups").document(g.id)
-        val doc = ref.get().await()
-        categories = (baseCategories + (doc.get("categories") as? List<String> ?: emptyList())).distinct()
-        val formerIds = doc.get("formerMemberIds") as? List<String> ?: emptyList()
-        val eventSnap = ref.collection("memberEvents").orderBy("createdAt", com.google.firebase.firestore.Query.Direction.DESCENDING).limit(100).get().await()
-        val events = eventSnap.documents.map { d ->
-            MemberEvent(d.id, d.getString("action") ?: "", d.getString("actorUid") ?: "", d.getString("actorName") ?: "Member", d.getString("targetUid") ?: "", d.getString("targetName") ?: "Former member", d.getLong("createdAt") ?: 0L)
-        }
-        memberEvents = events
-        val expenseEventSnap = ref.collection("expenseEvents").orderBy("createdAt", com.google.firebase.firestore.Query.Direction.DESCENDING).limit(100).get().await()
-        expenseEvents = expenseEventSnap.documents.map { d ->
-            ExpenseEvent(d.id, d.getString("action") ?: "", d.getString("actorName") ?: "Member", d.getString("expenseTitle") ?: "Expense", d.getDouble("amount") ?: 0.0, d.getString("category") ?: "Other", d.getLong("createdAt") ?: 0L)
-        }
-        formerMembers = formerIds.map { id ->
-            Friend(id, events.firstOrNull { (it.action == "removed" || it.action == "left") && it.targetUid == id }?.targetName ?: "Former member")
-        }
-        val es = ref.collection("expenses").orderBy("createdAt").get().await()
-        val newExpenses = es.documents.map { d ->
-            Expense(d.id, d.getString("title") ?: "", d.getDouble("amount") ?: 0.0, d.getString("paidBy") ?: "", d.getString("paidByName") ?: "", d.get("shares") as? Map<String, Double> ?: emptyMap(), d.getLong("createdAt") ?: 0L, d.getString("category") ?: "Other")
-        }
-        val ss = ref.collection("settlements").orderBy("createdAt").get().await()
-        val newSettlements = ss.documents.map { d ->
-            Settlement(d.id, d.getString("fromUid") ?: "", d.getString("fromName") ?: "", d.getString("toUid") ?: "", d.getString("toName") ?: "", d.getDouble("amount") ?: 0.0, d.getLong("createdAt") ?: 0L)
-        }
-        expenses = newExpenses
-        settlements = newSettlements
+        val data = repository.getGroupData(g.id, baseCategories)
+        categories = data.categories
+        formerMembers = data.formerMembers
+        memberEvents = data.memberEvents
+        expenseEvents = data.expenseEvents
+        expenses = data.expenses
+        settlements = data.settlements
     }
 
     fun openGroup(g: Group) {
