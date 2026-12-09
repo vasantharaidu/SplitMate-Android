@@ -48,6 +48,146 @@ service cloud.firestore {
         && getAfter(eventPath).data.createdAt is int;
     }
 
+    function canJoinGroup(groupId) {
+      let oldMembers = resource.data.memberIds;
+      let newMembers = request.resource.data.memberIds;
+      let oldNames = resource.data.memberNames;
+      let newNames = request.resource.data.memberNames;
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      let formerMembers = resource.data.formerMemberIds is list ? resource.data.formerMemberIds : [];
+      return !(request.auth.uid in oldMembers)
+        && !(request.auth.uid in formerMembers)
+        && hasJoinClaim(groupId)
+        && newMembers is list
+        && request.auth.uid in newMembers
+        && newMembers.size() == oldMembers.size() + 1
+        && newMembers.hasAll(oldMembers)
+        && newNames is map
+        && newNames[request.auth.uid] is string
+        && newNames.diff(oldNames).addedKeys().hasOnly([request.auth.uid])
+        && changed.hasOnly(['memberIds', 'memberNames']);
+    }
+
+    function canRejoinMember(groupId) {
+      let oldMembers = resource.data.memberIds;
+      let newMembers = request.resource.data.memberIds;
+      let oldFormer = resource.data.formerMemberIds;
+      let newFormer = request.resource.data.formerMemberIds;
+      let nameChanges = request.resource.data.memberNames.diff(resource.data.memberNames);
+      let addedNames = nameChanges.addedKeys();
+      let eventId = request.resource.data.lastMembershipEventId;
+      let eventPath = /databases/$(database)/documents/groups/$(groupId)/memberEvents/$(eventId);
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      return request.auth.uid in oldMembers
+        && newMembers is list
+        && newMembers.size() == oldMembers.size() + 1
+        && newMembers.hasAll(oldMembers)
+        && request.resource.data.memberNames is map
+        && oldFormer is list
+        && newFormer is list
+        && newFormer.size() == oldFormer.size() - 1
+        && oldFormer.hasAll(newFormer)
+        && addedNames.size() == 1
+        && addedNames.hasOnly(oldFormer)
+        && eventId is string
+        && existsAfter(eventPath)
+        && getAfter(eventPath).data.action == 'rejoined'
+        && getAfter(eventPath).data.actorUid == request.auth.uid
+        && getAfter(eventPath).data.targetUid is string
+        && getAfter(eventPath).data.actorName is string
+        && getAfter(eventPath).data.targetName is string
+        && getAfter(eventPath).data.createdAt is int
+        && addedNames.hasOnly([getAfter(eventPath).data.targetUid])
+        && getAfter(eventPath).data.targetUid in oldFormer
+        && !(getAfter(eventPath).data.targetUid in newFormer)
+        && getAfter(eventPath).data.targetUid in newMembers
+        && !(getAfter(eventPath).data.targetUid in oldMembers)
+        && changed.hasOnly(['memberIds', 'memberNames', 'formerMemberIds', 'lastMembershipEventId']);
+    }
+
+    function canRemoveMember(groupId) {
+      let oldMembers = resource.data.memberIds;
+      let newMembers = request.resource.data.memberIds;
+      let oldFormer = resource.data.formerMemberIds;
+      let newFormer = request.resource.data.formerMemberIds;
+      let removedNames = request.resource.data.memberNames.diff(resource.data.memberNames).removedKeys();
+      let eventId = request.resource.data.lastMembershipEventId;
+      let eventPath = /databases/$(database)/documents/groups/$(groupId)/memberEvents/$(eventId);
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      return request.auth.uid in oldMembers
+        && request.auth.uid in newMembers
+        && newMembers is list
+        && newMembers.size() == oldMembers.size() - 1
+        && oldMembers.hasAll(newMembers)
+        && request.resource.data.memberNames is map
+        && removedNames.size() == 1
+        && !removedNames.hasAny([request.auth.uid])
+        && oldFormer is list
+        && newFormer is list
+        && newFormer.size() == oldFormer.size() + 1
+        && newFormer.hasAll(oldFormer)
+        && eventId is string
+        && existsAfter(eventPath)
+        && getAfter(eventPath).data.action == 'removed'
+        && getAfter(eventPath).data.actorUid == request.auth.uid
+        && getAfter(eventPath).data.targetUid is string
+        && getAfter(eventPath).data.actorName is string
+        && getAfter(eventPath).data.targetName is string
+        && getAfter(eventPath).data.createdAt is int
+        && removedNames.hasOnly([getAfter(eventPath).data.targetUid])
+        && !(getAfter(eventPath).data.targetUid in oldFormer)
+        && getAfter(eventPath).data.targetUid in oldMembers
+        && !(getAfter(eventPath).data.targetUid in newMembers)
+        && getAfter(eventPath).data.targetUid in newFormer
+        && getAfter(eventPath).data.targetUid != request.auth.uid
+        && getAfter(eventPath).data.targetUid != resource.data.ownerUid
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && changed.hasOnly(['memberIds', 'memberNames', 'formerMemberIds', 'lastMembershipEventId']);
+    }
+
+    function canLeaveGroup(groupId) {
+      let oldMembers = resource.data.memberIds;
+      let newMembers = request.resource.data.memberIds;
+      let oldFormer = resource.data.formerMemberIds;
+      let newFormer = request.resource.data.formerMemberIds;
+      let removedNames = request.resource.data.memberNames.diff(resource.data.memberNames).removedKeys();
+      let eventId = request.resource.data.lastMembershipEventId;
+      let eventPath = /databases/$(database)/documents/groups/$(groupId)/memberEvents/$(eventId);
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      let isOwner = resource.data.ownerUid == request.auth.uid;
+      return request.auth.uid in oldMembers
+        && !(request.auth.uid in newMembers)
+        && newMembers is list
+        && request.resource.data.memberNames is map
+        && newMembers.size() == oldMembers.size() - 1
+        && oldMembers.hasAll(newMembers)
+        && removedNames.hasOnly([request.auth.uid])
+        && removedNames.size() == 1
+        && oldFormer is list
+        && newFormer is list
+        && newFormer.size() == oldFormer.size() + 1
+        && newFormer.hasAll(oldFormer)
+        && request.auth.uid in newFormer
+        && eventId is string
+        && existsAfter(eventPath)
+        && getAfter(eventPath).data.action == 'left'
+        && getAfter(eventPath).data.actorUid == request.auth.uid
+        && getAfter(eventPath).data.targetUid == request.auth.uid
+        && getAfter(eventPath).data.actorName is string
+        && getAfter(eventPath).data.targetName is string
+        && getAfter(eventPath).data.createdAt is int
+        && (
+          ( !isOwner
+            && request.resource.data.ownerUid == resource.data.ownerUid
+            && changed.hasOnly(['memberIds', 'memberNames', 'formerMemberIds', 'lastMembershipEventId']) )
+          ||
+          ( isOwner
+            && request.resource.data.ownerUid is string
+            && request.resource.data.ownerUid in newMembers
+            && changed.hasOnly(['memberIds', 'memberNames', 'formerMemberIds', 'lastMembershipEventId', 'ownerUid']) )
+        );
+    }
+
     match /groups/{groupId} {
       allow create: if signedIn()
         && request.resource.data.memberIds is list
@@ -62,30 +202,13 @@ service cloud.firestore {
         && request.auth.uid in resource.data.memberIds;
 
       allow update: if signedIn() && (
-        // Join only with the group's current, live invitation.
-        (
-          !(request.auth.uid in resource.data.memberIds)
-          && !(request.auth.uid in (resource.data.formerMemberIds is list
-            ? resource.data.formerMemberIds : []))
-          && hasJoinClaim(groupId)
-          && request.auth.uid in request.resource.data.memberIds
-          && request.resource.data.memberIds.size() == resource.data.memberIds.size() + 1
-          && request.resource.data.memberIds.hasAll(resource.data.memberIds)
-          && request.resource.data.memberNames is map
-          && request.resource.data.memberNames[request.auth.uid] is string
-          && request.resource.data.memberNames.diff(resource.data.memberNames).addedKeys().hasOnly([request.auth.uid])
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds', 'memberNames'])
-        )
-        ||
-        // Only the owner can change group categories.
-        (
+        canJoinGroup(groupId)
+        || (
           isGroupOwner()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['categories'])
           && request.resource.data.categories is list
         )
-        ||
-        // A member may update only their own display-name entry.
-        (
+        || (
           request.auth.uid in resource.data.memberIds
           && request.resource.data.memberIds == resource.data.memberIds
           && request.resource.data.memberNames is map
@@ -93,100 +216,9 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberNames'])
           && request.resource.data.memberNames.diff(resource.data.memberNames).affectedKeys().hasOnly([request.auth.uid])
         )
-        ||
-        // An active member may re-add one former member; history remains intact.
-        (
-          request.auth.uid in resource.data.memberIds
-          && request.resource.data.memberIds is list
-          && request.resource.data.memberIds.size() == resource.data.memberIds.size() + 1
-          && request.resource.data.memberIds.hasAll(resource.data.memberIds)
-          && request.resource.data.memberNames is map
-          && request.resource.data.formerMemberIds is list
-          && resource.data.formerMemberIds is list
-          && request.resource.data.formerMemberIds.size() == resource.data.formerMemberIds.size() - 1
-          && resource.data.formerMemberIds.hasAll(request.resource.data.formerMemberIds)
-          && request.resource.data.memberNames.diff(resource.data.memberNames).addedKeys().size() == 1
-          && request.resource.data.memberNames.diff(resource.data.memberNames).addedKeys().hasOnly(resource.data.formerMemberIds)
-          && request.resource.data.memberNames.diff(resource.data.memberNames).addedKeys().hasOnly(
-            [getAfter(/databases/$(database)/documents/groups/$(groupId)/memberEvents/$(request.resource.data.lastMembershipEventId)).data.targetUid]
-          )
-          && !(getAfter(/databases/$(database)/documents/groups/$(groupId)/memberEvents/$(request.resource.data.lastMembershipEventId)).data.targetUid in request.resource.data.formerMemberIds)
-          && membershipEventMatches(groupId, 'rejoined')
-          && getAfter(/databases/$(database)/documents/groups/$(groupId)/memberEvents/$(request.resource.data.lastMembershipEventId)).data.targetUid in resource.data.formerMemberIds
-          && getAfter(/databases/$(database)/documents/groups/$(groupId)/memberEvents/$(request.resource.data.lastMembershipEventId)).data.targetUid in request.resource.data.memberIds
-          && !(getAfter(/databases/$(database)/documents/groups/$(groupId)/memberEvents/$(request.resource.data.lastMembershipEventId)).data.targetUid in resource.data.memberIds)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'memberIds', 'memberNames', 'formerMemberIds', 'lastMembershipEventId'
-          ])
-        )
-        ||
-        // Any active member may remove one other member, but not themselves.
-        (
-          request.auth.uid in resource.data.memberIds
-          && request.auth.uid in request.resource.data.memberIds
-          && request.resource.data.memberIds is list
-          && request.resource.data.memberIds.size() == resource.data.memberIds.size() - 1
-          && resource.data.memberIds.hasAll(request.resource.data.memberIds)
-          && request.resource.data.memberNames is map
-          && request.resource.data.memberNames.diff(resource.data.memberNames).removedKeys().size() == 1
-          && !request.resource.data.memberNames.diff(resource.data.memberNames).removedKeys().hasAny([request.auth.uid])
-          && request.resource.data.formerMemberIds is list
-          && resource.data.formerMemberIds is list
-          && request.resource.data.formerMemberIds.size() == resource.data.formerMemberIds.size() + 1
-          && request.resource.data.formerMemberIds.hasAll(resource.data.formerMemberIds)
-          && request.resource.data.memberNames.diff(resource.data.memberNames).removedKeys().hasOnly(
-            [getAfter(/databases/$(database)/documents/groups/$(groupId)/memberEvents/$(request.resource.data.lastMembershipEventId)).data.targetUid]
-          )
-          && !(getAfter(/databases/$(database)/documents/groups/$(groupId)/memberEvents/$(request.resource.data.lastMembershipEventId)).data.targetUid in resource.data.formerMemberIds)
-          && request.resource.data.ownerUid == resource.data.ownerUid
-          && membershipEventMatches(groupId, 'removed')
-          && getAfter(/databases/$(database)/documents/groups/$(groupId)/memberEvents/$(request.resource.data.lastMembershipEventId)).data.targetUid in resource.data.memberIds
-          && !(getAfter(/databases/$(database)/documents/groups/$(groupId)/memberEvents/$(request.resource.data.lastMembershipEventId)).data.targetUid in request.resource.data.memberIds)
-          && getAfter(/databases/$(database)/documents/groups/$(groupId)/memberEvents/$(request.resource.data.lastMembershipEventId)).data.targetUid in request.resource.data.formerMemberIds
-          && getAfter(/databases/$(database)/documents/groups/$(groupId)/memberEvents/$(request.resource.data.lastMembershipEventId)).data.targetUid != request.auth.uid
-          && getAfter(/databases/$(database)/documents/groups/$(groupId)/memberEvents/$(request.resource.data.lastMembershipEventId)).data.targetUid != resource.data.ownerUid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'memberIds', 'memberNames', 'formerMemberIds', 'lastMembershipEventId'
-          ])
-        )
-        ||
-        // A member may leave; an owner must transfer ownership to a remaining member.
-        (
-          request.auth.uid in resource.data.memberIds
-          && !(request.auth.uid in request.resource.data.memberIds)
-          && request.resource.data.memberIds is list
-          && request.resource.data.memberNames is map
-          && request.resource.data.memberIds.size() == resource.data.memberIds.size() - 1
-          && resource.data.memberIds.hasAll(request.resource.data.memberIds)
-          && request.resource.data.memberNames.diff(resource.data.memberNames).removedKeys().hasOnly([request.auth.uid])
-          && request.resource.data.memberNames.diff(resource.data.memberNames).removedKeys().size() == 1
-          && request.resource.data.formerMemberIds is list
-          && resource.data.formerMemberIds is list
-          && request.resource.data.formerMemberIds.size() == resource.data.formerMemberIds.size() + 1
-          && request.resource.data.formerMemberIds.hasAll(resource.data.formerMemberIds)
-          && request.auth.uid in request.resource.data.formerMemberIds
-          && membershipEventMatches(groupId, 'left')
-          && getAfter(/databases/$(database)/documents/groups/$(groupId)/memberEvents/$(request.resource.data.lastMembershipEventId)).data.targetUid == request.auth.uid
-          && (
-            (
-              resource.data.ownerUid != request.auth.uid
-              && request.resource.data.ownerUid == resource.data.ownerUid
-              && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-                'memberIds', 'memberNames', 'formerMemberIds', 'lastMembershipEventId'
-              ])
-            )
-            ||
-            (
-              resource.data.ownerUid == request.auth.uid
-              && request.resource.data.ownerUid is string
-              && request.resource.data.ownerUid in request.resource.data.memberIds
-              && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-                'memberIds', 'memberNames', 'formerMemberIds',
-                'lastMembershipEventId', 'ownerUid'
-              ])
-            )
-          )
-        )
+        || canRejoinMember(groupId)
+        || canRemoveMember(groupId)
+        || canLeaveGroup(groupId)
       );
 
       allow delete: if false;
