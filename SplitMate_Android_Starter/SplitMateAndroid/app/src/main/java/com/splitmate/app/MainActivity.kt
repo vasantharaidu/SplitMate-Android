@@ -438,10 +438,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                         busy = true
                         try {
                             val code = joinCode.trim()
-                            val inv = db.collection("invites").document(code).get().await()
-                            require(inv.exists() && inv.getString("inviteCode") == code) { "Invite code not found" }
-                            val groupId = inv.getString("groupId") ?: error("Invalid invite")
-                            db.collection("groups").document(groupId).update(mapOf("memberIds" to FieldValue.arrayUnion(uid), "memberNames.${uid}" to myName.trim())).await()
+                            val groupId = repository.joinGroup(code, uid, myName.trim())
                             val joined = refreshGroups().firstOrNull { it.id == groupId } ?: error("Group refresh failed")
                             prefs.edit().putString("display_name", myName.trim()).apply()
                             joinCode = ""; pendingInvite = false; openGroup(joined); message = "Joined ${joined.name}"
@@ -524,12 +521,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                                         busy = true
                                         try {
                                             val token = newInviteToken()
-                                            val groupRef = db.collection("groups").document(g.id)
-                                            val batch = db.batch()
-                                            batch.update(groupRef, "inviteCode", token)
-                                            batch.set(db.collection("invites").document(token), mapOf("groupId" to g.id, "groupName" to g.name, "inviteCode" to token))
-                                            batch.delete(db.collection("invites").document(g.inviteCode))
-                                            batch.commit().await()
+                                            repository.rotateInvite(g.id, g.inviteCode, token, g.name)
                                             val updated = g.copy(inviteCode = token)
                                             selected = updated
                                             groups = groups.map { if (it.id == updated.id) updated else it }
@@ -581,22 +573,11 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                                         scope.launch {
                                             busy = true
                                             try {
-                                                val groupRef = db.collection("groups").document(g.id)
-                                                val batch = db.batch()
-                                                val eventRef = groupRef.collection("memberEvents").document()
-                                                batch.update(groupRef, mapOf(
-                                                    "memberIds" to FieldValue.arrayUnion(former.uid),
-                                                    "memberNames.${former.uid}" to former.name,
-                                                    "formerMemberIds" to FieldValue.arrayRemove(former.uid),
-                                                    "lastMembershipEventId" to eventRef.id
-                                                ))
-                                                batch.set(eventRef, mapOf(
-                                                    "action" to "rejoined", "actorUid" to uid,
-                                                    "actorName" to (g.members.firstOrNull { it.uid == uid }?.name ?: myName),
-                                                    "targetUid" to former.uid, "targetName" to former.name,
-                                                    "createdAt" to System.currentTimeMillis()
-                                                ))
-                                                batch.commit().await()
+                                                repository.rejoinMember(
+                                                    g.id, uid,
+                                                    g.members.firstOrNull { it.uid == uid }?.name ?: myName,
+                                                    former
+                                                )
                                                 val updated = refreshGroups().firstOrNull { it.id == g.id } ?: error("Group refresh failed")
                                                 selected = updated
                                                 refreshGroupData(updated)
@@ -655,7 +636,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                                     scope.launch {
                                         busy = true
                                         try {
-                                            db.collection("groups").document(g.id).collection("settlements").add(mapOf("fromUid" to s.from.uid, "fromName" to s.from.name, "toUid" to s.to.uid, "toName" to s.to.name, "amount" to s.amount, "recordedBy" to uid, "createdAt" to System.currentTimeMillis())).await()
+                                            repository.recordSettlement(g.id, s, uid)
                                             refreshGroupData(g); message = "Payment recorded"
                                         } catch (e: Exception) { message = "Payment failed: ${e.localizedMessage}" }
                                         busy = false
@@ -1303,22 +1284,11 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                         busy = true
                         try {
                             val group = g ?: error("Select a group before removing a member")
-                            val groupRef = db.collection("groups").document(group.id)
-                            val batch = db.batch()
-                            val eventRef = groupRef.collection("memberEvents").document()
-                            batch.update(groupRef, mapOf(
-                                "memberIds" to FieldValue.arrayRemove(target.uid),
-                                "memberNames.${target.uid}" to FieldValue.delete(),
-                                "formerMemberIds" to FieldValue.arrayUnion(target.uid),
-                                "lastMembershipEventId" to eventRef.id
-                            ))
-                            batch.set(eventRef, mapOf(
-                                "action" to "removed", "actorUid" to uid,
-                                "actorName" to (group.members.firstOrNull { it.uid == uid }?.name ?: myName),
-                                "targetUid" to target.uid, "targetName" to target.name,
-                                "createdAt" to System.currentTimeMillis()
-                            ))
-                            batch.commit().await()
+                            repository.removeMember(
+                                group.id, uid,
+                                group.members.firstOrNull { it.uid == uid }?.name ?: myName,
+                                target
+                            )
                             val updated = refreshGroups().firstOrNull { it.id == group.id } ?: error("Group refresh failed")
                             selected = updated
                             refreshGroupData(updated)
