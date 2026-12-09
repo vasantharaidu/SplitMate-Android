@@ -312,51 +312,32 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                 )
             }
             Page.GROUPS -> {
-                Text("Your groups", style = MaterialTheme.typography.headlineMedium, color = Color(0xFF101828), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                Text("All your shared spaces in one place.", style = MaterialTheme.typography.bodyMedium, color = Color(0xFF667085))
-                Button(onClick = { groupName = ""; showCreateGroup = true }, enabled = !loading && !isSubmitting, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
-                    Icon(Icons.Default.Add, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("Create new group")
-                }
-                if (loading) CircularProgressIndicator()
-                else if (groups.isEmpty()) {
-                    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
-                        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Default.Groups, contentDescription = null, tint = Color(0xFF2563EB), modifier = Modifier.size(32.dp))
-                            Text("No groups yet", style = MaterialTheme.typography.titleLarge, color = Color(0xFF101828))
-                            Text("Create a group or join one using a secure invitation token.", color = Color(0xFF667085))
+                GroupsSection(
+                    groups = groups,
+                    loading = loading,
+                    isSubmitting = isSubmitting,
+                    busy = busy,
+                    joinCode = joinCode,
+                    canJoin = joinCode.length == 64 && myName.isNotBlank(),
+                    onCreateGroup = { groupName = ""; showCreateGroup = true },
+                    onOpenGroup = { openGroup(it) },
+                    onJoinCodeChange = { value ->
+                        joinCode = value.filter { ch -> ch.isDigit() || ch.lowercaseChar() in 'a'..'f' }.take(64).lowercase()
+                    },
+                    onJoinGroup = {
+                        scope.launch {
+                            busy = true
+                            try {
+                                val code = joinCode.trim()
+                                val groupId = repository.joinGroup(code, uid, myName.trim())
+                                val joined = refreshGroups().firstOrNull { it.id == groupId } ?: error("Group refresh failed")
+                                prefs.edit().putString("display_name", myName.trim()).apply()
+                                joinCode = ""; pendingInvite = false; openGroup(joined); message = "Joined ${joined.name}"
+                            } catch (e: Exception) { message = "Join failed: ${e.localizedMessage}" }
+                            busy = false
                         }
                     }
-                }
-                groups.forEach { item ->
-                    Card(onClick = { openGroup(item) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White), elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)) {
-                        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Box(Modifier.size(50.dp).background(Color(0xFFEAF7F2), RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
-                                Icon(Icons.Default.Groups, contentDescription = null, tint = Color(0xFF087F5B), modifier = Modifier.size(25.dp))
-                            }
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(item.name, style = MaterialTheme.typography.titleMedium, color = Color(0xFF101828), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                                Text("${item.members.size} active members • Secure invite ready", style = MaterialTheme.typography.bodySmall, color = Color(0xFF667085))
-                            }
-                            Icon(Icons.Default.ArrowForward, contentDescription = "Open", tint = Color(0xFF98A2B3))
-                        }
-                    }
-                }
-                Text("Join a group", style = MaterialTheme.typography.titleLarge, color = Color(0xFF101828), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                Text("Paste the 64-character token from your Pangu invitation.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF667085))
-                OutlinedTextField(joinCode, { joinCode = it.filter { ch -> ch.isDigit() || ch.lowercaseChar() in 'a'..'f' }.take(64).lowercase() }, label = { Text("Secure invite token") }, supportingText = { Text("${joinCode.length}/64 characters") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), singleLine = true)
-                Button(enabled = !busy && !loading && joinCode.length == 64 && myName.isNotBlank(), onClick = {
-                    scope.launch {
-                        busy = true
-                        try {
-                            val code = joinCode.trim()
-                            val groupId = repository.joinGroup(code, uid, myName.trim())
-                            val joined = refreshGroups().firstOrNull { it.id == groupId } ?: error("Group refresh failed")
-                            prefs.edit().putString("display_name", myName.trim()).apply()
-                            joinCode = ""; pendingInvite = false; openGroup(joined); message = "Joined ${joined.name}"
-                        } catch (e: Exception) { message = "Join failed: ${e.localizedMessage}" }
-                        busy = false
-                    }
-                }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text("Join group") }
+                )
             }
 
             Page.DETAILS -> {
