@@ -842,34 +842,29 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
     }
 
     memberToRemove?.let { target ->
-        AlertDialog(
-            onDismissRequest = { if (!busy) memberToRemove = null },
-            title = { Text("Remove ${target.name}?") },
-            text = { Text("Any active group member can re-add them later. Their expenses, settlements and membership history will be retained.") },
-            confirmButton = {
-                TextButton(enabled = !busy, onClick = {
-                    memberToRemove = null
-                    scope.launch {
-                        busy = true
-                        try {
-                            val group = g ?: error("Select a group before removing a member")
-                            repository.removeMember(
-                                group.id, uid,
-                                group.members.firstOrNull { it.uid == uid }?.name ?: myName,
-                                target
-                            )
-                            val updated = refreshGroups().firstOrNull { it.id == group.id } ?: error("Group refresh failed")
-                            selected = updated
-                            refreshGroupData(updated)
-                            message = "${target.name} removed. Historical expenses and balances are retained."
-                        } catch (e: Exception) { message = "Remove failed: ${e.localizedMessage}" }
-                        busy = false
-                    }
-                }) { Text("Remove member", color = MaterialTheme.colorScheme.error) }
+        RemoveMemberDialog(
+            member = target,
+            busy = busy,
+            onConfirm = {
+                memberToRemove = null
+                scope.launch {
+                    busy = true
+                    try {
+                        val group = g ?: error("Select a group before removing a member")
+                        repository.removeMember(
+                            group.id, uid,
+                            group.members.firstOrNull { it.uid == uid }?.name ?: myName,
+                            target
+                        )
+                        val updated = refreshGroups().firstOrNull { it.id == group.id } ?: error("Group refresh failed")
+                        selected = updated
+                        refreshGroupData(updated)
+                        message = "${target.name} removed. Historical expenses and balances are retained."
+                    } catch (e: Exception) { message = "Remove failed: ${e.localizedMessage}" }
+                    busy = false
+                }
             },
-            dismissButton = {
-                TextButton(enabled = !busy, onClick = { memberToRemove = null }) { Text("Cancel") }
-            }
+            onDismiss = { memberToRemove = null }
         )
     }
 
