@@ -1,0 +1,204 @@
+const fs = require("node:fs");
+const path = require("node:path");
+const {
+  initializeTestEnvironment,
+  assertSucceeds,
+  assertFails
+} = require("@firebase/rules-unit-testing");
+const {
+  doc,
+  getDoc,
+  setDoc,
+  writeBatch
+} = require("firebase/firestore");
+
+const PROJECT_ID = "demo-pangu";
+const GROUP_ID = "group-1";
+const INVITE_CODE = "invite-current";
+let testEnv;
+
+function groupRef(db) {
+  return doc(db, "groups", GROUP_ID);
+}
+
+function eventData(action, actorUid, targetUid, eventId) {
+  return {
+    action,
+    actorUid,
+    actorName: actorUid === "owner" ? "Owner" : "Member",
+    targetUid,
+    targetName: targetUid === "member" ? "Member" : targetUid,
+    createdAt: Date.now()
+  };
+}
+
+async function seed() {
+  await testEnv.clearFirestore();
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(groupRef(db), {
+      name: "Test group",
+      inviteCode: INVITE_CODE,
+      memberIds: ["owner", "member"],
+      memberNames: { owner: "Owner", member: "Member" },
+      ownerUid: "owner",
+      formerMemberIds: ["former"],
+      lastMembershipEventId: ""
+    });
+    await setDoc(doc(db, "invites", INVITE_CODE), {
+      groupId: GROUP_ID,
+      groupName: "Test group",
+      inviteCode: INVITE_CODE
+    });
+    await setDoc(doc(db, "invites", "invite-old"), {
+      groupId: GROUP_ID,
+      groupName: "Test group",
+      inviteCode: "invite-old"
+    });
+  });
+}
+
+before(async () => {
+  testEnv = await initializeTestEnvironment({
+    projectId: PROJECT_ID,
+    firestore: {
+      rules: fs.readFileSync(path.join(__dirname, "..", "firestore.rules"), "utf8")
+    }
+  });
+});
+
+beforeEach(async () => seed());
+after(async () => {
+  if (testEnv) await testEnv.cleanup();
+});
+
+describe("Pangu Firestore authorization", () => {
+  it("allows current members to read their group", async () => {
+    const db = testEnv.authenticatedContext("member").firestore();
+    await assertSucceeds(getDoc(groupRef(db)));
+  });
+
+  it("denies non-members access to group documents", async () => {
+    const db = testEnv.authenticatedContext("outsider").firestore();
+    await assertFails(getDoc(groupRef(db)));
+  });
+
+  it("denies joining without an invitation claim", async () => {
+    const db = testEnv.authenticatedContext("new-user").firestore();
+    const batch = writeBatch(db);
+    batch.update(groupRef(db), {
+      memberIds: ["owner", "member", "new-user"],
+      memberNames: { owner: "Owner", member: "Member", "new-user": "New user" }
+    });
+    await assertFails(batch.commit());
+  });
+
+  it("allows joining with a claim for the current invitation in the same batch", async () => {
+    const db = testEnv.authenticatedContext("new-user").firestore();
+    const batch = writeBatch(db);
+    batch.update(groupRef(db), {
+      memberIds: ["owner", "member", "new-user"],
+      memberNames: { owner: "Owner", member: "Member", "new-user": "New user" }
+    });
+    batch.set(doc(db, "invites", INVITE_CODE, "claims", "new-user"), {
+      groupId: GROUP_ID,
+      uid: "new-user",
+      createdAt: Date.now()
+    });
+    await assertSucceeds(batch.commit());
+  });
+
+  it("denies a claim against a rotated or stale invitation", async () => {
+    const db = testEnv.authenticatedContext("new-user").firestore();
+    await assertFails(setDoc(doc(db, "invites", "invite-old", "claims", "new-user"), {
+      groupId: GROUP_ID,
+      uid: "new-user",
+      createdAt: Date.now()
+    }));
+  });
+
+  it("denies member removal when the audit event is missing", async () => {
+    const db = testEnv.authenticatedContext("owner").firestore();
+    await assertFails(setDoc(groupRef(db), {
+      name: "Test group",
+      inviteCode: INVITE_CODE,
+      memberIds: ["owner"],
+      memberNames: { owner: "Owner" },
+      ownerUid: "owner",
+      formerMemberIds: ["former", "member"],
+      lastMembershipEventId: "missing-event"
+    }));
+  });
+
+  it("allows removal when the exact target and event are committed atomically", async () => {
+    const db = testEnv.authenticatedContext("owner").firestore();
+    const batch = writeBatch(db);
+    batch.update(groupRef(db), {
+      memberIds: ["owner"],
+      memberNames: { owner: "Owner" },
+      formerMemberIds: ["former", "member"],
+      lastMembershipEventId: "remove-event"
+    });
+    batch.set(doc(db, "groups", GROUP_ID, "memberEvents", "remove-event"),
+      eventData("removed", "owner", "member"));
+    await assertSucceeds(batch.commit());
+  });
+
+  it("denies a member from removing the group owner", async () => {
+    const db = testEnv.authenticatedContext("member").firestore();
+    const batch = writeBatch(db);
+    batch.update(groupRef(db), {
+      memberIds: ["member"],
+      memberNames: { member: "Member" },
+      formerMemberIds: ["former", "owner"],
+      lastMembershipEventId: "remove-owner-event"
+    });
+    batch.set(doc(db, "groups", GROUP_ID, "memberEvents", "remove-owner-event"),
+      eventData("removed", "member", "owner"));
+    await assertFails(batch.commit());
+  });
+
+  it("allows rejoining a former member with the matching audit event", async () => {
+    const db = testEnv.authenticatedContext("owner").firestore();
+    const batch = writeBatch(db);
+    batch.update(groupRef(db), {
+      memberIds: ["owner", "member", "former"],
+      memberNames: { owner: "Owner", member: "Member", former: "Former" },
+      formerMemberIds: [],
+      lastMembershipEventId: "rejoin-event"
+    });
+    batch.set(doc(db, "groups", GROUP_ID, "memberEvents", "rejoin-event"),
+      eventData("rejoined", "owner", "former"));
+    await assertSucceeds(batch.commit());
+  });
+
+  it("allows an owner to leave only while transferring ownership atomically", async () => {
+    const db = testEnv.authenticatedContext("owner").firestore();
+    const batch = writeBatch(db);
+    batch.update(groupRef(db), {
+      memberIds: ["member"],
+      memberNames: { member: "Member" },
+      formerMemberIds: ["former", "owner"],
+      ownerUid: "member",
+      lastMembershipEventId: "owner-leave-event"
+    });
+    batch.set(doc(db, "groups", GROUP_ID, "memberEvents", "owner-leave-event"),
+      eventData("left", "owner", "owner"));
+    await assertSucceeds(batch.commit());
+  });
+
+  it("denies an owner leaving without transferring ownership", async () => {
+    const db = testEnv.authenticatedContext("owner").firestore();
+    const batch = writeBatch(db);
+    batch.update(groupRef(db), {
+      memberIds: ["member"],
+      memberNames: { member: "Member" },
+      formerMemberIds: ["former", "owner"],
+      ownerUid: "owner",
+      lastMembershipEventId: "bad-owner-leave-event"
+    });
+    batch.set(doc(db, "groups", GROUP_ID, "memberEvents", "bad-owner-leave-event"),
+      eventData("left", "owner", "owner"));
+    await assertFails(batch.commit());
+  });
+});
