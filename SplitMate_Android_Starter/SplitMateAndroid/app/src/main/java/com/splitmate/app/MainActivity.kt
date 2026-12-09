@@ -727,10 +727,13 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
             }
 
             Page.SETTINGS -> {
-                Text("Settings", style = MaterialTheme.typography.headlineSmall, color = Color(0xFF101828))
-                OutlinedTextField(myName, { myName = it }, label = { Text("Display name") }, modifier = Modifier.fillMaxWidth())
-                Button(
-                    onClick = {
+                SettingsSection(
+                    displayName = myName,
+                    busy = busy,
+                    isAnonymous = auth.currentUser?.isAnonymous == true,
+                    accountLabel = auth.currentUser?.email ?: auth.currentUser?.phoneNumber ?: "Signed in",
+                    onDisplayNameChange = { myName = it },
+                    onSaveSettings = {
                         val updatedName = myName.trim()
                         scope.launch {
                             busy = true
@@ -753,18 +756,8 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                             }
                         }
                     },
-                    enabled = myName.isNotBlank() && !busy
-                ) { Text(if (busy) "Updating…" else "Save settings") }
-                Text("Currency: Indian Rupee (₹)")
-                Text("Data is stored in Firebase Cloud Firestore. Exit only closes the app.")
-                if (auth.currentUser?.isAnonymous == true) {
-                    OutlinedButton(onClick = { showAccountAuth = true }, modifier = Modifier.fillMaxWidth()) { Text("Secure this account with email or mobile") }
-                    Text("Linking keeps this account's UID and existing group access.", style = MaterialTheme.typography.bodySmall)
-                } else {
-                    Text("Account: ${auth.currentUser?.email ?: auth.currentUser?.phoneNumber ?: "Signed in"}")
-                }
-                OutlinedButton(
-                    onClick = {
+                    onSecureAccount = { showAccountAuth = true },
+                    onSignOut = {
                         auth.signOut()
                         uid = ""
                         signedIn = false
@@ -779,21 +772,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                         page = Page.HOME
                         message = "Signed out. Sign in with another account to join a group."
                     },
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Sign out") }
-                Text(
-                    "Signing out does not delete your groups, expenses, or settlements.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF667085)
-                )
-
-                HorizontalDivider(color = Color(0xFFE4E7EC))
-                Text("Help & Support", style = MaterialTheme.typography.titleMedium)
-                Text("Need help with Pangu? Contact our support team.")
-                Text("vasantharaidu@gmail.com", style = MaterialTheme.typography.bodyMedium)
-
-                OutlinedButton(
-                    onClick = {
+                    onContactSupport = {
                         val supportIntent = Intent(Intent.ACTION_SENDTO).apply {
                             data = Uri.parse("mailto:vasantharaidu@gmail.com")
                             putExtra(Intent.EXTRA_SUBJECT, "Pangu App Support")
@@ -803,11 +782,8 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                         } else {
                             message = "No email app is available on this device."
                         }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Contact Support")
-                }
+                    }
+                )
             }
         }
         }
