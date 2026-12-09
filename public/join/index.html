@@ -21,7 +21,7 @@
   <p>Open this invitation in Pangu to join the shared group. Don't have Pangu yet? Download the APK, install it, then return here to finish joining.</p>
   <div class="token" id="token">No invite token was found in this link.</div>
   <a class="primary" id="open" href="#">Open invitation in Pangu</a>
-  <a class="secondary" id="download" href="https://github.com/vasantharaidu/SplitMate-Android/releases/latest/download/Pangu-latest.apk">Download Pangu APK</a>
+  <a class="secondary" id="download" href="https://github.com/vasantharaidu/SplitMate-Android/releases/latest/download/Pangu.apk">Download Pangu APK</a>
   <button id="copy" type="button">Copy invite token</button>
   <p class="muted">After installation, come back to this page and tap “Open invitation in Pangu”. Sign in if asked, confirm your name, then tap Join group. Android may ask you to allow installation from your browser.</p>
 </main>
@@ -35,7 +35,7 @@
   if (valid) {
     token.textContent = code;
     open.href = 'pangu://join?code=' + encodeURIComponent(code);
-    download.href = 'https://github.com/vasantharaidu/SplitMate-Android/releases/latest/download/Pangu-latest.apk';
+    download.href = 'https://github.com/vasantharaidu/SplitMate-Android/releases/latest/download/Pangu.apk';
     copy.addEventListener('click', async () => {
       try { await navigator.clipboard.writeText(code); copy.textContent = 'Copied'; }
       catch (_) { token.textContent = code; copy.textContent = 'Select and copy the token above'; }
