@@ -12,7 +12,6 @@ concurrency:
 
 jobs:
   test-and-deploy:
-    if: github.ref == 'refs/heads/feat/pangu-product-redesign'
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
