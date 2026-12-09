@@ -321,4 +321,44 @@ class FirestoreRepository(
             .update("categories", categories).await()
     }
 
+
+    suspend fun updateMemberDisplayName(uid: String, updatedName: String) {
+        val memberships = firestore.collection("groups")
+            .whereArrayContains("memberIds", uid)
+            .get()
+            .await()
+        val batch = firestore.batch()
+        memberships.documents.forEach { groupDocument ->
+            batch.update(groupDocument.reference, "memberNames.$uid", updatedName)
+        }
+        if (!memberships.isEmpty) batch.commit().await()
+    }
+
+    suspend fun createGroup(
+        name: String,
+        inviteCode: String,
+        uid: String,
+        memberName: String,
+        categories: List<String>
+    ): Group {
+        val groupRef = firestore.collection("groups").document()
+        groupRef.set(
+            mapOf(
+                "name" to name,
+                "inviteCode" to inviteCode,
+                "memberIds" to listOf(uid),
+                "memberNames" to mapOf(uid to memberName),
+                "ownerUid" to uid,
+                "createdAt" to System.currentTimeMillis(),
+                "categories" to categories,
+                "formerMemberIds" to emptyList<String>(),
+                "lastMembershipEventId" to ""
+            )
+        ).await()
+        // Keep the invite as a separate write to preserve the existing creation semantics.
+        firestore.collection("invites").document(inviteCode).set(
+            mapOf("groupId" to groupRef.id, "groupName" to name, "inviteCode" to inviteCode)
+        ).await()
+        return Group(groupRef.id, name, inviteCode, listOf(Friend(uid, memberName)), uid)
+    }
 }
