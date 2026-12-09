@@ -172,6 +172,21 @@ describe("Pangu Firestore authorization", () => {
     await assertSucceeds(batch.commit());
   });
 
+  it("allows a non-owner to leave with the matching event and unchanged owner", async () => {
+    const db = testEnv.authenticatedContext("member").firestore();
+    const batch = writeBatch(db);
+    batch.update(groupRef(db), {
+      memberIds: ["owner"],
+      memberNames: { owner: "Owner" },
+      formerMemberIds: ["former", "member"],
+      ownerUid: "owner",
+      lastMembershipEventId: "member-leave-event"
+    });
+    batch.set(doc(db, "groups", GROUP_ID, "memberEvents", "member-leave-event"),
+      eventData("left", "member", "member"));
+    await assertSucceeds(batch.commit());
+  });
+
   it("allows an owner to leave only while transferring ownership atomically", async () => {
     const db = testEnv.authenticatedContext("owner").firestore();
     const batch = writeBatch(db);
