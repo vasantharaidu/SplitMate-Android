@@ -449,100 +449,87 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                             contentColor = Color.White
                         )
                         if (showAddExpenseForm) {
-                    Divider()
-                    Text("Add expense", style = MaterialTheme.typography.titleLarge)
-                    OutlinedTextField(title, { title = it }, label = { Text("Expense description") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(amountText, { amountText = it.filter { ch -> ch.isDigit() || ch == '.' } }, label = { Text("Amount (₹)") }, modifier = Modifier.fillMaxWidth())
-                    ExposedDropdownMenuBox(expanded = categoryMenu, onExpandedChange = { categoryMenu = it }) {
-                        OutlinedTextField(category, {}, readOnly = true, label = { Text("Category") }, modifier = Modifier.menuAnchor().fillMaxWidth())
-                        ExposedDropdownMenu(expanded = categoryMenu, onDismissRequest = { categoryMenu = false }) {
-                            categories.forEach { c -> DropdownMenuItem(text = { Text(c) }, onClick = { category = c; categoryMenu = false }) }
-                        }
-                    }
-                    LaunchedEffect(g.id, uid) {
-                        if (g.members.none { it.uid == payerId }) {
-                            val me = g.members.firstOrNull { it.uid == uid } ?: g.members.firstOrNull()
-                            payerId = me?.uid.orEmpty(); payerName = me?.name.orEmpty()
-                        }
-                    }
-                    ExposedDropdownMenuBox(expanded = payerMenu, onExpandedChange = { payerMenu = it }) {
-                        OutlinedTextField(payerName, {}, readOnly = true, label = { Text("Paid by") }, modifier = Modifier.menuAnchor().fillMaxWidth())
-                        ExposedDropdownMenu(expanded = payerMenu, onDismissRequest = { payerMenu = false }) {
-                            g.members.forEach { m -> DropdownMenuItem(text = { Text(m.name) }, onClick = { payerId = m.uid; payerName = m.name; payerMenu = false }) }
-                        }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(splitMode == "Equal", { splitMode = "Equal" }, label = { Text("Equal") })
-                        FilterChip(splitMode == "Custom", { splitMode = "Custom" }, label = { Text("Custom") })
-                    }
-                    val total = amountText.toDoubleOrNull() ?: 0.0
-                    val entered = g.members.sumOf { customShares[it.uid]?.toDoubleOrNull() ?: 0.0 }
-                    val expected = if (customMode == "Percentage") 100.0 else total
-                    val valid = splitMode != "Custom" || (
-                        g.members.all { m -> customShares[m.uid]?.toDoubleOrNull()?.let { it >= 0 && (customMode != "Percentage" || it <= 100) } == true } &&
-                            when (customMode) {
-                                "Percentage" -> abs(entered - 100.0) < .01
-                                "Shares" -> entered > 0.0
-                                else -> abs(entered - total) < .01
-                            }
-                    )
-                    if (splitMode == "Custom") {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(customMode == "Amount", { customMode = "Amount" }, label = { Text("Amounts ₹") })
-                            FilterChip(customMode == "Percentage", { customMode = "Percentage" }, label = { Text("Percent %") })
-                            FilterChip(customMode == "Shares", { customMode = "Shares" }, label = { Text("Shares") })
-                        }
-                        g.members.forEach { m ->
-                            OutlinedTextField(customShares[m.uid].orEmpty(), { v -> if (v.isEmpty() || v.matches(Regex("^[0-9]*(\\.[0-9]{0,2})?$"))) customShares = customShares + (m.uid to v) }, label = { Text("${m.name} • ${when (customMode) { "Percentage" -> "%"; "Shares" -> "shares"; else -> "₹" }}") }, modifier = Modifier.fillMaxWidth())
-                        }
-                        Text(if (customMode == "Shares") "Total weight: ${"%.2f".format(entered)}" else "Total entered: ${"%.2f".format(entered)} / ${"%.2f".format(expected)}")
-                    }
-                    Button(enabled = !busy && title.isNotBlank() && total > 0 && valid && payerId.isNotBlank(), onClick = {
-                        scope.launch {
-                            busy = true
-                            var debugAuthUid = auth.currentUser?.uid.orEmpty()
-                            var debugPayerId = payerId
-                            var debugMemberIds = g.members.map { it.uid }
-                            var debugShareKeys = emptySet<String>()
-                            try {
-                                require(debugAuthUid.isNotBlank()) { "No Firebase user is signed in." }
-                                require(debugAuthUid == uid) { "Account mismatch: app UID and Firebase UID differ. Sign out and sign in again." }
-                                require(g.members.any { it.uid == debugAuthUid }) { "Signed-in UID is not a member of this group." }
-                                require(g.members.any { it.uid == payerId }) { "Selected payer is not a member of this group." }
-                                val shares = if (splitMode == "Equal") {
-                                    val each = total / g.members.size
-                                    g.members.mapIndexed { i, m -> m.uid to if (i == g.members.lastIndex) total - each * i else each }.toMap()
-                                } else g.members.map { m ->
-                                    val v = customShares[m.uid]?.toDoubleOrNull() ?: error("Enter ${m.name}'s share")
-                                    m.uid to when (customMode) {
-                                        "Percentage" -> total * v / 100
-                                        "Shares" -> if (entered > 0) total * v / entered else 0.0
-                                        else -> v
+                            val total = amountText.toDoubleOrNull() ?: 0.0
+                            val entered = g.members.sumOf { customShares[it.uid]?.toDoubleOrNull() ?: 0.0 }
+                            val expected = if (customMode == "Percentage") 100.0 else total
+                            val valid = splitMode != "Custom" || (
+                                g.members.all { m -> customShares[m.uid]?.toDoubleOrNull()?.let { it >= 0 && (customMode != "Percentage" || it <= 100) } == true } &&
+                                    when (customMode) {
+                                        "Percentage" -> abs(entered - 100.0) < .01
+                                        "Shares" -> entered > 0.0
+                                        else -> abs(entered - total) < .01
                                     }
-                                }.toMap()
-                                debugShareKeys = shares.keys
-                                require(shares.keys == g.members.map { it.uid }.toSet()) { "Split members do not match group members." }
-                                require(abs(shares.values.sum() - total) < .02) { "Shares must equal the expense total." }
-                                val actorName = g.members.firstOrNull { it.uid == uid }?.name ?: myName.trim().ifBlank { "Member" }
-                                repository.addExpense(
-                                    groupId = g.id,
-                                    title = title.trim(),
-                                    amount = total,
-                                    paidBy = payerId,
-                                    paidByName = payerName,
-                                    shares = shares,
-                                    category = category,
-                                    actorUid = uid,
-                                    actorName = actorName
-                                )
-                                title = ""; amountText = ""; customShares = emptyMap(); refreshGroupData(g); message = "Expense saved and group activity recorded"
-                            } catch (e: Exception) {
-                                val code = (e as? com.google.firebase.firestore.FirebaseFirestoreException)?.code?.name ?: e.javaClass.simpleName
-                                message = "Save failed [$code]. Group=${g.id}; signed-in UID=${debugAuthUid}; app UID=${uid}; payer=${debugPayerId}; members=${debugMemberIds}; split keys=${debugShareKeys}. ${e.localizedMessage}"
-                            }
-                            busy = false
-                        }
-                    }, modifier = Modifier.fillMaxWidth()) { Text("＋ Add expense") }
+                            )
+                            AddExpenseSection(
+                                group = g,
+                                categories = categories,
+                                title = title,
+                                amountText = amountText,
+                                category = category,
+                                payerId = payerId,
+                                payerName = payerName,
+                                splitMode = splitMode,
+                                customMode = customMode,
+                                customShares = customShares,
+                                entered = entered,
+                                expected = expected,
+                                busy = busy,
+                                canSubmit = title.isNotBlank() && total > 0 && valid && payerId.isNotBlank(),
+                                onTitleChange = { title = it },
+                                onAmountChange = { amountText = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                                onCategoryChange = { category = it },
+                                onPayerSelected = { member -> payerId = member.uid; payerName = member.name },
+                                onPayerInitialized = { member -> payerId = member.uid; payerName = member.name },
+                                onSplitModeChange = { splitMode = it },
+                                onCustomModeChange = { customMode = it },
+                                onCustomShareChange = { memberId, value -> customShares = customShares + (memberId to value) },
+                                onSubmit = {
+                                    scope.launch {
+                                        busy = true
+                                        var debugAuthUid = auth.currentUser?.uid.orEmpty()
+                                        var debugPayerId = payerId
+                                        var debugMemberIds = g.members.map { it.uid }
+                                        var debugShareKeys = emptySet<String>()
+                                        try {
+                                            require(debugAuthUid.isNotBlank()) { "No Firebase user is signed in." }
+                                            require(debugAuthUid == uid) { "Account mismatch: app UID and Firebase UID differ. Sign out and sign in again." }
+                                            require(g.members.any { it.uid == debugAuthUid }) { "Signed-in UID is not a member of this group." }
+                                            require(g.members.any { it.uid == payerId }) { "Selected payer is not a member of this group." }
+                                            val shares = if (splitMode == "Equal") {
+                                                val each = total / g.members.size
+                                                g.members.mapIndexed { i, m -> m.uid to if (i == g.members.lastIndex) total - each * i else each }.toMap()
+                                            } else g.members.map { m ->
+                                                val v = customShares[m.uid]?.toDoubleOrNull() ?: error("Enter ${m.name}'s share")
+                                                m.uid to when (customMode) {
+                                                    "Percentage" -> total * v / 100
+                                                    "Shares" -> if (entered > 0) total * v / entered else 0.0
+                                                    else -> v
+                                                }
+                                            }.toMap()
+                                            debugShareKeys = shares.keys
+                                            require(shares.keys == g.members.map { it.uid }.toSet()) { "Split members do not match group members." }
+                                            require(abs(shares.values.sum() - total) < .02) { "Shares must equal the expense total." }
+                                            val actorName = g.members.firstOrNull { it.uid == uid }?.name ?: myName.trim().ifBlank { "Member" }
+                                            repository.addExpense(
+                                                groupId = g.id,
+                                                title = title.trim(),
+                                                amount = total,
+                                                paidBy = payerId,
+                                                paidByName = payerName,
+                                                shares = shares,
+                                                category = category,
+                                                actorUid = uid,
+                                                actorName = actorName
+                                            )
+                                            title = ""; amountText = ""; customShares = emptyMap(); refreshGroupData(g); message = "Expense saved and group activity recorded"
+                                        } catch (e: Exception) {
+                                            val code = (e as? com.google.firebase.firestore.FirebaseFirestoreException)?.code?.name ?: e.javaClass.simpleName
+                                            message = "Save failed [$code]. Group=${g.id}; signed-in UID=${debugAuthUid}; app UID=${uid}; payer=${debugPayerId}; members=${debugMemberIds}; split keys=${debugShareKeys}. ${e.localizedMessage}"
+                                        }
+                                        busy = false
+                                    }
+                                }
+                            )
                         }
                     ExpenseHistorySection(
                         group = g,
