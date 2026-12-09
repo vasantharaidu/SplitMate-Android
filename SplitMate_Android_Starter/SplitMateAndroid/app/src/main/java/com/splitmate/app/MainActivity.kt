@@ -184,6 +184,8 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
     var leaveSuccessorUid by remember { mutableStateOf("") }
     var categories by remember { mutableStateOf(baseCategories) }
     var page by remember { mutableStateOf(Page.HOME) }
+    var groupSection by remember { mutableStateOf("Overview") }
+    var showAddExpenseForm by remember { mutableStateOf(false) }
     var groupName by remember { mutableStateOf("") }
     val creatorDisplayName = auth.currentUser?.displayName?.takeIf { it.isNotBlank() } ?: myName.trim().ifBlank { "Member" }
     var joinCode by remember { mutableStateOf("") }
@@ -246,7 +248,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
     }
 
     fun openGroup(g: Group) {
-        selected = g; page = Page.DETAILS; expenses = emptyList(); settlements = emptyList()
+        selected = g; page = Page.DETAILS; groupSection = "Overview"; showAddExpenseForm = false; expenses = emptyList(); settlements = emptyList()
         message = "Loading ${g.name}…"
         scope.launch {
             try { refreshGroupData(g); message = "Cloud synced • ${g.name}" }
@@ -540,6 +542,23 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                             }
                         }
                     }
+                    Spacer(Modifier.height(4.dp))
+                    ScrollableTabRow(
+                        selectedTabIndex = listOf("Overview", "Activity", "Expenses", "Settle up", "Members").indexOf(groupSection).coerceAtLeast(0),
+                        edgePadding = 0.dp,
+                        containerColor = Color.Transparent,
+                        contentColor = Color(0xFF087F5B)
+                    ) {
+                        listOf("Overview", "Activity", "Expenses", "Settle up", "Members").forEach { section ->
+                            Tab(
+                                selected = groupSection == section,
+                                onClick = { groupSection = section; if (section != "Expenses") showAddExpenseForm = false },
+                                text = { Text(section) }
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    if (groupSection == "Members") {
                     Text("${g.members.size} members • ${expenses.size} expenses")
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(14.dp)) {
@@ -637,6 +656,8 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                         }
                     }
 
+                    if (groupSection == "Activity") {
+                    }
                     Text("Membership activity", style = MaterialTheme.typography.titleLarge)
                     if (memberEvents.isEmpty()) Text("No membership changes yet.", style = MaterialTheme.typography.bodySmall)
                     memberEvents.forEach { event ->
@@ -662,11 +683,23 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                             }
                         }
                     }
+                    if (groupSection == "Settle up") {
+                    }
                     Text("Balances", style = MaterialTheme.typography.titleLarge)
                     g.members.forEach { m ->
                         val b = balances[m.uid] ?: 0.0
                         Text("${m.name}: ${if (b >= 0) "gets back" else "owes"} ₹${"%.2f".format(abs(b))}")
                     }
+                    if (groupSection == "Expenses") {
+                    }
+                    ExtendedFloatingActionButton(
+                        onClick = { showAddExpenseForm = !showAddExpenseForm },
+                        icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                        text = { Text(if (showAddExpenseForm) "Close expense form" else "Add expense") },
+                        containerColor = Color(0xFF087F5B),
+                        contentColor = Color.White
+                    )
+                    if (showAddExpenseForm) {
                     Divider()
                     Text("Add expense", style = MaterialTheme.typography.titleLarge)
                     OutlinedTextField(title, { title = it }, label = { Text("Expense description") }, modifier = Modifier.fillMaxWidth())
@@ -757,6 +790,9 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                             busy = false
                         }
                     }, modifier = Modifier.fillMaxWidth()) { Text("＋ Add expense") }
+                    if (groupSection == "Settle up") {
+                    }
+                    }
                     Text("Settle up", style = MaterialTheme.typography.titleLarge)
                     val suggestions = settleSuggestions(g.members, balances)
                     if (suggestions.isEmpty()) Text("All balances are settled.")
@@ -776,6 +812,8 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                                 }) { Text("Record payment") }
                             }
                         }
+                    }
+                    if (groupSection == "Expenses") {
                     }
                     Text("Expense history (${expenses.size})", style = MaterialTheme.typography.titleLarge)
                     expenses.sortedByDescending { it.createdAt }.forEach { e ->
@@ -807,8 +845,11 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                             }
                         }
                     }
+                    if (groupSection == "Settle up") {
+                    }
                     Text("Settlement history (${settlements.size})", style = MaterialTheme.typography.titleLarge)
-                    settlements.sortedByDescending { it.createdAt }.forEach { s -> Text("${currentMemberName(s.fromUid, s.fromName)} paid ${currentMemberName(s.toUid, s.toName)} ₹${"%.2f".format(s.amount)}") }
+                    settlements.sortedByDescending { it.createdAt }.forEach { s -> Text("${currentMemberName(s.fromUid, s.fromName)} paid ${currentMemberName(s.toUid, s.toName)} ₹${"%.2f".format(s.amount)}") }                    }
+
                 }
             }
 
