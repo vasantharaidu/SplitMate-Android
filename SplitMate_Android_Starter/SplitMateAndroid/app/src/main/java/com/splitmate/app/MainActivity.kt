@@ -439,8 +439,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Leave this group", color = MaterialTheme.colorScheme.error) }
                     GroupOverviewCard(
-                        group = g,
-                        expenses = expenses,
+                                                expenses = expenses,
                         settlements = settlements,
                         balances = balances
                     )
