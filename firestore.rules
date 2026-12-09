@@ -104,8 +104,9 @@ service cloud.firestore {
           && request.resource.data.memberNames.diff(resource.data.memberNames).addedKeys().size() == 1
           && request.resource.data.memberNames.diff(resource.data.memberNames).addedKeys().hasOnly(resource.data.formerMemberIds)
           && request.resource.data.memberNames.diff(resource.data.memberNames).addedKeys().hasOnly(
-            request.resource.data.memberIds
+            [getAfter(/databases/$(database)/documents/groups/$(groupId)/memberEvents/$(request.resource.data.lastMembershipEventId)).data.targetUid]
           )
+          && !(getAfter(/databases/$(database)/documents/groups/$(groupId)/memberEvents/$(request.resource.data.lastMembershipEventId)).data.targetUid in request.resource.data.formerMemberIds)
           && membershipEventMatches(groupId, 'rejoined')
           && getAfter(/databases/$(database)/documents/groups/$(groupId)/memberEvents/$(request.resource.data.lastMembershipEventId)).data.targetUid in resource.data.formerMemberIds
           && getAfter(/databases/$(database)/documents/groups/$(groupId)/memberEvents/$(request.resource.data.lastMembershipEventId)).data.targetUid in request.resource.data.memberIds
@@ -130,8 +131,9 @@ service cloud.firestore {
           && request.resource.data.formerMemberIds.size() == resource.data.formerMemberIds.size() + 1
           && request.resource.data.formerMemberIds.hasAll(resource.data.formerMemberIds)
           && request.resource.data.memberNames.diff(resource.data.memberNames).removedKeys().hasOnly(
-            request.resource.data.formerMemberIds
+            [getAfter(/databases/$(database)/documents/groups/$(groupId)/memberEvents/$(request.resource.data.lastMembershipEventId)).data.targetUid]
           )
+          && !(getAfter(/databases/$(database)/documents/groups/$(groupId)/memberEvents/$(request.resource.data.lastMembershipEventId)).data.targetUid in resource.data.formerMemberIds)
           && request.resource.data.ownerUid == resource.data.ownerUid
           && membershipEventMatches(groupId, 'removed')
           && getAfter(/databases/$(database)/documents/groups/$(groupId)/memberEvents/$(request.resource.data.lastMembershipEventId)).data.targetUid in resource.data.memberIds
@@ -296,6 +298,7 @@ service cloud.firestore {
           && request.resource.data.groupId is string
           && request.resource.data.uid == uid
           && request.resource.data.createdAt is int
+          && get(invitePath(inviteCode)).data.groupId == request.resource.data.groupId
           && get(/databases/$(database)/documents/groups/$(request.resource.data.groupId)).data.inviteCode == inviteCode;
         allow read, update, delete: if false;
       }
