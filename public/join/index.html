@@ -18,12 +18,12 @@
 <main>
   <div class="logo">P</div>
   <h1>You're invited to Pangu</h1>
-  <p>Open the invitation in Pangu to join the shared group. If the app isn't installed, install it first, then return to this page.</p>
+  <p>Open this invitation in Pangu to join the shared group. Don't have Pangu yet? Download the APK, install it, then return here to finish joining.</p>
   <div class="token" id="token">No invite token was found in this link.</div>
-  <a class="primary" id="open" href="#">Open in Pangu</a>
-  <button class="secondary" id="copy" type="button">Copy invite token</button>
-  <a href="https://github.com/vasantharaidu/SplitMate-Android/releases/latest" target="_blank" rel="noopener">Get Pangu for Android</a>
-  <p class="muted">After opening Pangu, sign in if asked. The invitation token will be filled in for you; confirm your name and tap Join group.</p>
+  <a class="primary" id="open" href="#">Open invitation in Pangu</a>
+  <a class="secondary" id="download" href="https://github.com/vasantharaidu/SplitMate-Android/releases/latest/download/Pangu-latest.apk">Download Pangu APK</a>
+  <button id="copy" type="button">Copy invite token</button>
+  <p class="muted">After installation, come back to this page and tap “Open invitation in Pangu”. Sign in if asked, confirm your name, then tap Join group. Android may ask you to allow installation from your browser.</p>
 </main>
 <script>
   const code = new URLSearchParams(location.search).get('code') || '';
@@ -31,15 +31,18 @@
   const token = document.getElementById('token');
   const open = document.getElementById('open');
   const copy = document.getElementById('copy');
+  const download = document.getElementById('download');
   if (valid) {
     token.textContent = code;
     open.href = 'pangu://join?code=' + encodeURIComponent(code);
+    download.href = 'https://github.com/vasantharaidu/SplitMate-Android/releases/latest/download/Pangu-latest.apk';
     copy.addEventListener('click', async () => {
       try { await navigator.clipboard.writeText(code); copy.textContent = 'Copied'; }
       catch (_) { token.textContent = code; copy.textContent = 'Select and copy the token above'; }
     });
   } else {
     open.hidden = true;
+    download.hidden = true;
     copy.disabled = true;
     copy.textContent = 'Invite token missing or invalid';
   }
