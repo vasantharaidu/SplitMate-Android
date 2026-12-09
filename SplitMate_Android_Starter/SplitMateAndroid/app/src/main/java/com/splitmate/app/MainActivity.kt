@@ -730,14 +730,18 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                                 debugShareKeys = shares.keys
                                 require(shares.keys == g.members.map { it.uid }.toSet()) { "Split members do not match group members." }
                                 require(abs(shares.values.sum() - total) < .02) { "Shares must equal the expense total." }
-                                val groupRef = db.collection("groups").document(g.id)
-                                val expenseRef = groupRef.collection("expenses").document()
-                                val eventRef = groupRef.collection("expenseEvents").document()
-                                val createdAt = System.currentTimeMillis()
                                 val actorName = g.members.firstOrNull { it.uid == uid }?.name ?: myName.trim().ifBlank { "Member" }
-                                val expenseData = mapOf("title" to title.trim(), "amount" to total, "paidBy" to payerId, "paidByName" to payerName, "shares" to shares, "category" to category, "createdAt" to createdAt)
-                                val eventData = mapOf("action" to "added", "actorUid" to uid, "actorName" to actorName, "expenseId" to expenseRef.id, "expenseTitle" to title.trim(), "amount" to total, "category" to category, "createdAt" to createdAt)
-                                db.batch().apply { set(expenseRef, expenseData); set(eventRef, eventData) }.commit().await()
+                                repository.addExpense(
+                                    groupId = g.id,
+                                    title = title.trim(),
+                                    amount = total,
+                                    paidBy = payerId,
+                                    paidByName = payerName,
+                                    shares = shares,
+                                    category = category,
+                                    actorUid = uid,
+                                    actorName = actorName
+                                )
                                 title = ""; amountText = ""; customShares = emptyMap(); refreshGroupData(g); message = "Expense saved and group activity recorded"
                             } catch (e: Exception) {
                                 val code = (e as? com.google.firebase.firestore.FirebaseFirestoreException)?.code?.name ?: e.javaClass.simpleName
@@ -810,7 +814,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                             busy = true
                             try {
                                 val updated = (categories + categoryToAdd.trim()).distinct()
-                                db.collection("groups").document(g.id).update("categories", updated).await()
+                                repository.updateCategories(g.id, updated)
                                 categories = updated; categoryToAdd = ""; message = "Category added"
                             } catch (e: Exception) { message = "Category save failed: ${e.localizedMessage}" }
                             busy = false
@@ -1130,13 +1134,16 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                             busy = true
                             try {
                                 val group = g ?: error("Select a group first.")
-                                val groupRef = db.collection("groups").document(group.id)
-                                val expenseRef = groupRef.collection("expenses").document(expense.id)
-                                val eventRef = groupRef.collection("expenseEvents").document()
                                 val actorName = group.members.firstOrNull { it.uid == uid }?.name ?: myName.trim().ifBlank { "Member" }
-                                val deletedAt = System.currentTimeMillis()
-                                val eventData = mapOf("action" to "deleted", "actorUid" to uid, "actorName" to actorName, "expenseId" to expense.id, "expenseTitle" to expense.title, "amount" to expense.amount, "category" to expense.category, "createdAt" to deletedAt)
-                                db.batch().apply { delete(expenseRef); set(eventRef, eventData) }.commit().await()
+                                repository.deleteExpense(
+                                    groupId = group.id,
+                                    expenseId = expense.id,
+                                    title = expense.title,
+                                    amount = expense.amount,
+                                    category = expense.category,
+                                    actorUid = uid,
+                                    actorName = actorName
+                                )
                                 expenseToDelete = null
                                 refreshGroupData(group)
                                 message = "Expense deleted and activity logged for all group members"
@@ -1352,14 +1359,14 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                                 value.toDoubleOrNull() ?: error("Enter a valid split for ${g?.members?.firstOrNull { it.uid == memberUid }?.name ?: "member"}.")
                             }
                             require(abs(newShares.values.sum() - newAmount) < 0.02) { "Split amounts must add up to the expense total." }
-                            db.collection("groups").document(group.id).collection("expenses").document(expense.id).update(
-                                mapOf(
-                                    "title" to editExpenseTitle.trim(),
-                                    "amount" to newAmount,
-                                    "category" to editExpenseCategory.trim(),
-                                    "shares" to newShares
-                                )
-                            ).await()
+                            repository.updateExpense(
+                                groupId = group.id,
+                                expenseId = expense.id,
+                                title = editExpenseTitle.trim(),
+                                amount = newAmount,
+                                category = editExpenseCategory.trim(),
+                                shares = newShares
+                            )
                             expenseToEdit = null
                             refreshGroupData(group)
                             message = "Expense updated"
