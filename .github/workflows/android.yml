@@ -76,7 +76,7 @@ jobs:
           "$APKSIGNER" verify --verbose --print-certs "$APK"
           RELEASE_DIR="SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/release"
           cp "$APK" "$RELEASE_DIR/Pangu-v1.0.${GITHUB_RUN_NUMBER}.apk"
-          cp "$APK" "$RELEASE_DIR/Pangu-latest.apk"
+          cp "$APK" "$RELEASE_DIR/Pangu.apk"
 
       - name: Rename debug APK
         if: github.event_name == 'pull_request'
@@ -91,7 +91,7 @@ jobs:
           name: Pangu-v1.0.${{ github.run_number }}-signed-release-APK
           path: |
             SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/release/Pangu-v1.0.${{ github.run_number }}.apk
-            SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/release/Pangu-latest.apk
+            SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/release/Pangu.apk
           if-no-files-found: error
 
       - name: Upload debug validation APK
