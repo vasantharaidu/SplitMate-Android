@@ -683,6 +683,36 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                         page = Page.HOME
                         message = "Signed out. Sign in with another account to join a group."
                     },
+                    onDeleteAccount = {
+                        scope.launch {
+                            busy = true
+                            try {
+                                val activeGroups = repository.getGroupsForMember(uid)
+                                require(activeGroups.isEmpty()) {
+                                    "Leave all groups first. Settle every balance and transfer group ownership before deleting your account."
+                                }
+                                val user = auth.currentUser ?: error("You are already signed out.")
+                                user.delete().await()
+                                prefs.edit().clear().apply()
+                                uid = ""
+                                signedIn = false
+                                showAccountAuth = false
+                                selected = null
+                                groups = emptyList()
+                                expenses = emptyList()
+                                settlements = emptyList()
+                                formerMembers = emptyList()
+                                memberEvents = emptyList()
+                                expenseEvents = emptyList()
+                                page = Page.HOME
+                                message = "Your Pangu sign-in account was permanently deleted. Shared group history remains for other members."
+                            } catch (e: Exception) {
+                                message = e.localizedMessage ?: "Account deletion failed. Sign in again if Firebase requests recent authentication, then retry."
+                            } finally {
+                                busy = false
+                            }
+                        }
+                    },
                     onContactSupport = {
                         val supportIntent = Intent(Intent.ACTION_SENDTO).apply {
                             data = Uri.parse("mailto:vasantharaidu@gmail.com")
