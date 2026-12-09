@@ -227,4 +227,98 @@ class FirestoreRepository(
         batch.commit().await()
     }
 
+    suspend fun addExpense(
+        groupId: String,
+        title: String,
+        amount: Double,
+        paidBy: String,
+        paidByName: String,
+        shares: Map<String, Double>,
+        category: String,
+        actorUid: String,
+        actorName: String
+    ) {
+        val groupRef = firestore.collection("groups").document(groupId)
+        val expenseRef = groupRef.collection("expenses").document()
+        val eventRef = groupRef.collection("expenseEvents").document()
+        val createdAt = System.currentTimeMillis()
+        val expenseData = mapOf(
+            "title" to title,
+            "amount" to amount,
+            "paidBy" to paidBy,
+            "paidByName" to paidByName,
+            "shares" to shares,
+            "category" to category,
+            "createdAt" to createdAt
+        )
+        val eventData = mapOf(
+            "action" to "added",
+            "actorUid" to actorUid,
+            "actorName" to actorName,
+            "expenseId" to expenseRef.id,
+            "expenseTitle" to title,
+            "amount" to amount,
+            "category" to category,
+            "createdAt" to createdAt
+        )
+        firestore.batch().apply {
+            set(expenseRef, expenseData)
+            set(eventRef, eventData)
+        }.commit().await()
+    }
+
+    suspend fun updateExpense(
+        groupId: String,
+        expenseId: String,
+        title: String,
+        amount: Double,
+        category: String,
+        shares: Map<String, Double>
+    ) {
+        firestore.collection("groups").document(groupId)
+            .collection("expenses").document(expenseId)
+            .update(
+                mapOf(
+                    "title" to title,
+                    "amount" to amount,
+                    "category" to category,
+                    "shares" to shares
+                )
+            ).await()
+    }
+
+    suspend fun deleteExpense(
+        groupId: String,
+        expenseId: String,
+        title: String,
+        amount: Double,
+        category: String,
+        actorUid: String,
+        actorName: String
+    ) {
+        val groupRef = firestore.collection("groups").document(groupId)
+        val expenseRef = groupRef.collection("expenses").document(expenseId)
+        val eventRef = groupRef.collection("expenseEvents").document()
+        val deletedAt = System.currentTimeMillis()
+        val eventData = mapOf(
+            "action" to "deleted",
+            "actorUid" to actorUid,
+            "actorName" to actorName,
+            "expenseId" to expenseId,
+            "expenseTitle" to title,
+            "amount" to amount,
+            "category" to category,
+            "createdAt" to deletedAt
+        )
+        firestore.batch().apply {
+            delete(expenseRef)
+            set(eventRef, eventData)
+        }.commit().await()
+    }
+
+    suspend fun updateCategories(groupId: String, categories: List<String>) {
+        firestore.collection("groups").document(groupId)
+            .update("categories", categories).await()
+    }
+
 }
