@@ -458,87 +458,48 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                     }
                     Spacer(Modifier.height(6.dp))
                     if (groupSection == "Members") {
-                    Text("${g.members.size} members • ${expenses.size} expenses")
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(14.dp)) {
-                            Text("Invite code", style = MaterialTheme.typography.labelMedium)
-                            Text(g.inviteCode, style = MaterialTheme.typography.bodySmall)
-                            if (g.inviteCode.length != 64) {
-                                Button(enabled = !busy, onClick = {
-                                    scope.launch {
-                                        busy = true
-                                        try {
-                                            val token = newInviteToken()
-                                            repository.rotateInvite(g.id, g.inviteCode, token, g.name)
-                                            val updated = g.copy(inviteCode = token)
-                                            selected = updated
-                                            groups = groups.map { if (it.id == updated.id) updated else it }
-                                            message = "Invite security upgraded. Share the new link with members."
-                                        } catch (e: Exception) { message = "Invite upgrade failed: ${e.localizedMessage}" }
-                                        busy = false
-                                    }
-                                }, modifier = Modifier.fillMaxWidth()) { Text("Upgrade invite security") }
-                            }
-                            Text("Invite someone to join this group. They can use the secure token below from Home → Join a group.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
-                            Button(enabled = g.inviteCode.length == 64 && !busy, onClick = { share("Join my Pangu group '${g.name}'.\nTap this link to open Pangu: https://splitmate-expenses.web.app/join?code=${g.inviteCode}\nIf the link does not open the app, use this invite token: ${g.inviteCode}") }, modifier = Modifier.fillMaxWidth()) {
-                                Icon(Icons.Default.Share, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("Add member • Share invite")
-                            }
-                            Text("The invited person must sign in to Pangu, enter their display name, paste the 64-character token, and tap Join group.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
-                        }
-                    }
-                    Text("Members", style = MaterialTheme.typography.titleLarge)
-                    Text("Every active member can manage membership in this group.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
-                    g.members.forEach { m ->
-                        Card(Modifier.fillMaxWidth()) {
-                            Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(m.name, style = MaterialTheme.typography.titleMedium)
-                                    Text(if (m.uid == g.ownerUid) "Original creator" else "Active member")
-                                    val b = balances[m.uid] ?: 0.0
-                                    Text(if (b > .01) "Gets back ₹${"%.2f".format(b)}" else if (b < -.01) "Owes ₹${"%.2f".format(abs(b))}" else "Settled")
+                        GroupMembersSection(
+                            group = g,
+                            expenseCount = expenses.size,
+                            balances = balances,
+                            formerMembers = formerMembers,
+                            busy = busy,
+                            onUpgradeInvite = {
+                                scope.launch {
+                                    busy = true
+                                    try {
+                                        val token = newInviteToken()
+                                        repository.rotateInvite(g.id, g.inviteCode, token, g.name)
+                                        val updated = g.copy(inviteCode = token)
+                                        selected = updated
+                                        groups = groups.map { if (it.id == updated.id) updated else it }
+                                        message = "Invite security upgraded. Share the new link with members."
+                                    } catch (e: Exception) { message = "Invite upgrade failed: ${e.localizedMessage}" }
+                                    busy = false
                                 }
-                                if (m.uid != uid) {
-                                    TextButton(enabled = !busy, onClick = { memberToRemove = m }) {
-                                        Text("Remove", color = MaterialTheme.colorScheme.error)
-                                    }
+                            },
+                            onShareInvite = {
+                                share("Join my Pangu group '${g.name}'.\nTap this link to open Pangu: https://splitmate-expenses.web.app/join?code=${g.inviteCode}\nIf the link does not open the app, use this invite token: ${g.inviteCode}")
+                            },
+                            onRemoveMember = { member -> memberToRemove = member },
+                            onRejoinMember = { former ->
+                                scope.launch {
+                                    busy = true
+                                    try {
+                                        repository.rejoinMember(
+                                            g.id, uid,
+                                            g.members.firstOrNull { it.uid == uid }?.name ?: myName,
+                                            former
+                                        )
+                                        val updated = refreshGroups().firstOrNull { it.id == g.id } ?: error("Group refresh failed")
+                                        selected = updated
+                                        refreshGroupData(updated)
+                                        message = "${former.name} re-added. Previous transactions remain linked."
+                                    } catch (e: Exception) { message = "Re-add failed: ${e.localizedMessage}" }
+                                    busy = false
                                 }
                             }
-                        }
-                    }
-
-                    if (formerMembers.isNotEmpty()) {
-                        Text("Removed members", style = MaterialTheme.typography.titleLarge)
-                        formerMembers.forEach { former ->
-                            Card(Modifier.fillMaxWidth()) {
-                                Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text(former.name, style = MaterialTheme.typography.titleMedium)
-                                        Text("Removed • historical transactions retained", style = MaterialTheme.typography.bodySmall)
-                                        val formerBalance = balances[former.uid] ?: 0.0
-                                        Text(if (formerBalance > .01) "Historical balance: gets back ₹${"%.2f".format(formerBalance)}" else if (formerBalance < -.01) "Historical balance: owes ₹${"%.2f".format(abs(formerBalance))}" else "Historical balance: settled", style = MaterialTheme.typography.bodySmall)
-                                    }
-                                    Button(enabled = !busy, onClick = {
-                                        scope.launch {
-                                            busy = true
-                                            try {
-                                                repository.rejoinMember(
-                                                    g.id, uid,
-                                                    g.members.firstOrNull { it.uid == uid }?.name ?: myName,
-                                                    former
-                                                )
-                                                val updated = refreshGroups().firstOrNull { it.id == g.id } ?: error("Group refresh failed")
-                                                selected = updated
-                                                refreshGroupData(updated)
-                                                message = "${former.name} re-added. Previous transactions remain linked."
-                                            } catch (e: Exception) { message = "Re-add failed: ${e.localizedMessage}" }
-                                            busy = false
-                                        }
-                                    }) { Text("Re-add") }
-                                }
-                            }
-                        }
-                    }
-
+                        )
                     }
                     if (groupSection == "Activity") {
                     Text("Membership activity", style = MaterialTheme.typography.titleLarge)
