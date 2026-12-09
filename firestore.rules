@@ -286,6 +286,19 @@ service cloud.firestore {
         && getAfter(groupPath(resource.data.groupId)).data.inviteCode != inviteCode;
 
       allow update: if false;
+
+      match /claims/{uid} {
+        // A claim proves the caller possessed this exact, currently active invite.
+        // The matching group membership update must occur in the same batch.
+        allow create: if signedIn()
+          && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['groupId', 'uid', 'createdAt'])
+          && request.resource.data.groupId is string
+          && request.resource.data.uid == uid
+          && request.resource.data.createdAt is int
+          && get(/databases/$(database)/documents/groups/$(request.resource.data.groupId)).data.inviteCode == inviteCode;
+        allow read, update, delete: if false;
+      }
     }
   }
 }
