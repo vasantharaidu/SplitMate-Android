@@ -260,29 +260,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                 .padding(horizontal = 18.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(
-                    Modifier.size(42.dp).background(
-                        brush = Brush.linearGradient(listOf(Color(0xFF2563EB), Color(0xFF0B8F70), Color(0xFF7C3AED))),
-                        shape = RoundedCornerShape(14.dp)
-                    ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("P", style = MaterialTheme.typography.headlineSmall, color = Color.White, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold)
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    Text("Pangu", style = MaterialTheme.typography.titleLarge, color = Color(0xFF101828), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                    Text("Shared spending, sorted.", style = MaterialTheme.typography.labelSmall, color = Color(0xFF667085))
-                }
-            }
-            Surface(color = Color(0xFFE8F7EF), shape = RoundedCornerShape(50)) {
-                Row(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Icon(Icons.Default.CloudDone, contentDescription = "Cloud sync", tint = Color(0xFF0B8F70), modifier = Modifier.size(17.dp))
-                    Text(if (loading) "Syncing…" else "Cloud synced", color = Color(0xFF087F5B), style = MaterialTheme.typography.labelLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                }
-            }
-        }
+        PanguAppHeader(isLoading = loading)
         if (message.isNotBlank() && !message.startsWith("Cloud synced")) {
             Text(message, style = MaterialTheme.typography.bodySmall, color = Color(0xFF667085), maxLines = 2)
         }
