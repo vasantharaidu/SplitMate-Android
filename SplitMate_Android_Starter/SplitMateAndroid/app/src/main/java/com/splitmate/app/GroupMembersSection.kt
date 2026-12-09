@@ -30,6 +30,7 @@ fun GroupMembersSection(
     busy: Boolean,
     onUpgradeInvite: () -> Unit,
     onShareInvite: () -> Unit,
+    onAddFromContacts: () -> Unit,
     onRemoveMember: (Friend) -> Unit,
     onRejoinMember: (Friend) -> Unit
 ) {
@@ -57,8 +58,13 @@ fun GroupMembersSection(
                 Spacer(Modifier.width(8.dp))
                 Text("Add member • Share invite")
             }
+            OutlinedButton(
+                enabled = group.inviteCode.length == 64 && !busy,
+                onClick = onAddFromContacts,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Add from mobile contacts") }
             Text(
-                "The invited person must sign in to Pangu, enter their display name, paste the 64-character token, and tap Join group.",
+                "Choose a contact with a phone number. Pangu opens your SMS app with the group invitation ready to send.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.secondary
             )
