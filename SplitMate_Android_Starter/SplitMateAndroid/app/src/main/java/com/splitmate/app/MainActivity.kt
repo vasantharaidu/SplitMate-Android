@@ -247,13 +247,17 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
     val g = selected
     fun currentMemberName(memberUid: String, snapshotName: String): String =
         g?.members?.firstOrNull { it.uid == memberUid }?.name?.takeIf { it.isNotBlank() } ?: snapshotName
-    val balances = remember(g, expenses, settlements) {        val net = (g?.members ?: emptyList()).associate { it.uid to 0.0 }.toMutableMap()        expenses.forEach { e ->
-            net[e.paidBy] = (net[e.paidBy] ?: 0.0) + e.amount
-            e.shares.forEach { (id, share) -> net[id] = (net[id] ?: 0.0) - share }
+    val balances = remember(g, expenses, settlements) {
+        val net = (g?.members ?: emptyList()).associate { it.uid to 0.0 }.toMutableMap()
+        expenses.forEach { expense ->
+            net[expense.paidBy] = (net[expense.paidBy] ?: 0.0) + expense.amount
+            expense.shares.forEach { (memberId, share) ->
+                net[memberId] = (net[memberId] ?: 0.0) - share
+            }
         }
-        settlements.forEach { s ->
-            net[s.fromUid] = (net[s.fromUid] ?: 0.0) + s.amount
-            net[s.toUid] = (net[s.toUid] ?: 0.0) - s.amount
+        settlements.forEach { settlement ->
+            net[settlement.fromUid] = (net[settlement.fromUid] ?: 0.0) + settlement.amount
+            net[settlement.toUid] = (net[settlement.toUid] ?: 0.0) - settlement.amount
         }
         net
     }
