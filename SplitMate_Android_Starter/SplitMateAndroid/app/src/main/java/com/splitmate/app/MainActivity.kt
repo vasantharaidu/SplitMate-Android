@@ -658,7 +658,6 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                 if (g == null) Text("Select a group first.")
                 else {
                     SpendingCategoriesSection(
-                        group = g,
                         expenses = expenses,
                         categories = categories,
                         categoryToAdd = categoryToAdd,
