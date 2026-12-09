@@ -760,41 +760,36 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
             onDismiss = { showCreateGroup = false }
         )
     }
-    expenseToDelete?.let { expense ->        AlertDialog(
-            onDismissRequest = { if (!busy) expenseToDelete = null },
-            title = { Text("Delete expense?") },
-            text = { Text("Delete '${expense.title}' from this group's expense history? This cannot be undone.") },
-            confirmButton = {
-                Button(
-                    enabled = !busy,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626), contentColor = Color.White),
-                    onClick = {
-                        scope.launch {
-                            busy = true
-                            try {
-                                val group = g ?: error("Select a group first.")
-                                val actorName = group.members.firstOrNull { it.uid == uid }?.name ?: myName.trim().ifBlank { "Member" }
-                                repository.deleteExpense(
-                                    groupId = group.id,
-                                    expenseId = expense.id,
-                                    title = expense.title,
-                                    amount = expense.amount,
-                                    category = expense.category,
-                                    actorUid = uid,
-                                    actorName = actorName
-                                )
-                                expenseToDelete = null
-                                refreshGroupData(group)
-                                message = "Expense deleted and activity logged for all group members"
-                            } catch (e: Exception) {
-                                message = "Delete failed: ${e.localizedMessage}"
-                            } finally {
-                                busy = false                            }
-                        }
+    expenseToDelete?.let { expense ->
+        DeleteExpenseDialog(
+            expense = expense,
+            busy = busy,
+            onDelete = {
+                scope.launch {
+                    busy = true
+                    try {
+                        val group = g ?: error("Select a group first.")
+                        val actorName = group.members.firstOrNull { it.uid == uid }?.name ?: myName.trim().ifBlank { "Member" }
+                        repository.deleteExpense(
+                            groupId = group.id,
+                            expenseId = expense.id,
+                            title = expense.title,
+                            amount = expense.amount,
+                            category = expense.category,
+                            actorUid = uid,
+                            actorName = actorName
+                        )
+                        expenseToDelete = null
+                        refreshGroupData(group)
+                        message = "Expense deleted and activity logged for all group members"
+                    } catch (e: Exception) {
+                        message = "Delete failed: ${e.localizedMessage}"
+                    } finally {
+                        busy = false
                     }
-                ) { Text("Delete expense") }
+                }
             },
-            dismissButton = { TextButton(enabled = !busy, onClick = { expenseToDelete = null }) { Text("Cancel") } }
+            onDismiss = { expenseToDelete = null }
         )
     }
     if (exitDialog) AlertDialog(
