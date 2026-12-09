@@ -542,7 +542,6 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                             }
                         }
                     }
-                    Spacer(Modifier.height(4.dp))
                     ScrollableTabRow(
                         selectedTabIndex = listOf("Overview", "Activity", "Expenses", "Settle up", "Members").indexOf(groupSection).coerceAtLeast(0),
                         edgePadding = 0.dp,
@@ -557,7 +556,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                             )
                         }
                     }
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(6.dp))
                     if (groupSection == "Members") {
                     Text("${g.members.size} members • ${expenses.size} expenses")
                     Card(Modifier.fillMaxWidth()) {
@@ -656,8 +655,8 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                         }
                     }
 
-                    if (groupSection == "Activity") {
                     }
+                    if (groupSection == "Activity") {
                     Text("Membership activity", style = MaterialTheme.typography.titleLarge)
                     if (memberEvents.isEmpty()) Text("No membership changes yet.", style = MaterialTheme.typography.bodySmall)
                     memberEvents.forEach { event ->
@@ -683,23 +682,44 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                             }
                         }
                     }
-                    if (groupSection == "Settle up") {
                     }
+                    if (groupSection == "Settle up") {
                     Text("Balances", style = MaterialTheme.typography.titleLarge)
                     g.members.forEach { m ->
                         val b = balances[m.uid] ?: 0.0
                         Text("${m.name}: ${if (b >= 0) "gets back" else "owes"} ₹${"%.2f".format(abs(b))}")
                     }
-                    if (groupSection == "Expenses") {
+                    Text("Settle up", style = MaterialTheme.typography.titleLarge)
+                    val suggestions = settleSuggestions(g.members, balances)
+                    if (suggestions.isEmpty()) Text("All balances are settled.")
+                    suggestions.forEach { s ->
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(12.dp)) {
+                                Text("${s.from.name} pays ${s.to.name} • ₹${"%.2f".format(s.amount)}")
+                                Button(enabled = !busy, onClick = {
+                                    scope.launch {
+                                        busy = true
+                                        try {
+                                            db.collection("groups").document(g.id).collection("settlements").add(mapOf("fromUid" to s.from.uid, "fromName" to s.from.name, "toUid" to s.to.uid, "toName" to s.to.name, "amount" to s.amount, "recordedBy" to uid, "createdAt" to System.currentTimeMillis())).await()
+                                            refreshGroupData(g); message = "Payment recorded"
+                                        } catch (e: Exception) { message = "Payment failed: ${e.localizedMessage}" }
+                                        busy = false
+                                    }
+                                }) { Text("Record payment") }
+                            }
+                        }
                     }
-                    ExtendedFloatingActionButton(
-                        onClick = { showAddExpenseForm = !showAddExpenseForm },
-                        icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                        text = { Text(if (showAddExpenseForm) "Close expense form" else "Add expense") },
-                        containerColor = Color(0xFF087F5B),
-                        contentColor = Color.White
-                    )
-                    if (showAddExpenseForm) {
+                    Text("Settlement history (${settlements.size})", style = MaterialTheme.typography.titleLarge)
+                    settlements.sortedByDescending { it.createdAt }.forEach { s -> Text("${currentMemberName(s.fromUid, s.fromName)} paid ${currentMemberName(s.toUid, s.toName)} ₹${"%.2f".format(s.amount)}") }                    }
+                    if (groupSection == "Expenses") {
+                        ExtendedFloatingActionButton(
+                            onClick = { showAddExpenseForm = !showAddExpenseForm },
+                            icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                            text = { Text(if (showAddExpenseForm) "Close expense form" else "Add expense") },
+                            containerColor = Color(0xFF087F5B),
+                            contentColor = Color.White
+                        )
+                        if (showAddExpenseForm) {
                     Divider()
                     Text("Add expense", style = MaterialTheme.typography.titleLarge)
                     OutlinedTextField(title, { title = it }, label = { Text("Expense description") }, modifier = Modifier.fillMaxWidth())
@@ -790,31 +810,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                             busy = false
                         }
                     }, modifier = Modifier.fillMaxWidth()) { Text("＋ Add expense") }
-                    if (groupSection == "Settle up") {
-                    }
-                    }
-                    Text("Settle up", style = MaterialTheme.typography.titleLarge)
-                    val suggestions = settleSuggestions(g.members, balances)
-                    if (suggestions.isEmpty()) Text("All balances are settled.")
-                    suggestions.forEach { s ->
-                        Card(Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(12.dp)) {
-                                Text("${s.from.name} pays ${s.to.name} • ₹${"%.2f".format(s.amount)}")
-                                Button(enabled = !busy, onClick = {
-                                    scope.launch {
-                                        busy = true
-                                        try {
-                                            db.collection("groups").document(g.id).collection("settlements").add(mapOf("fromUid" to s.from.uid, "fromName" to s.from.name, "toUid" to s.to.uid, "toName" to s.to.name, "amount" to s.amount, "recordedBy" to uid, "createdAt" to System.currentTimeMillis())).await()
-                                            refreshGroupData(g); message = "Payment recorded"
-                                        } catch (e: Exception) { message = "Payment failed: ${e.localizedMessage}" }
-                                        busy = false
-                                    }
-                                }) { Text("Record payment") }
-                            }
                         }
-                    }
-                    if (groupSection == "Expenses") {
-                    }
                     Text("Expense history (${expenses.size})", style = MaterialTheme.typography.titleLarge)
                     expenses.sortedByDescending { it.createdAt }.forEach { e ->
                         Card(Modifier.fillMaxWidth()) {
@@ -845,9 +841,6 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                             }
                         }
                     }
-                    if (groupSection == "Settle up") {
-                        Text("Settlement history (${settlements.size})", style = MaterialTheme.typography.titleLarge)
-                        settlements.sortedByDescending { it.createdAt }.forEach { s -> Text("${currentMemberName(s.fromUid, s.fromName)} paid ${currentMemberName(s.toUid, s.toName)} ₹${"%.2f".format(s.amount)}") }
                     }
 
                 }
