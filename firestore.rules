@@ -209,6 +209,12 @@ service cloud.firestore {
           && request.resource.data.categories is list
         )
         || (
+          isGroupOwner()
+          && request.resource.data.inviteCode is string
+          && request.resource.data.inviteCode.size() > 0
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['inviteCode'])
+        )
+        || (
           request.auth.uid in resource.data.memberIds
           && request.resource.data.memberIds == resource.data.memberIds
           && request.resource.data.memberNames is map
@@ -310,7 +316,8 @@ service cloud.firestore {
     }
 
     match /invites/{inviteCode} {
-      allow read: if signedIn();
+      allow get: if signedIn();
+      allow list: if false;
 
       // Invite creation must match the group's post-write invite code. This
       // supports both initial creation and atomic owner rotation.
