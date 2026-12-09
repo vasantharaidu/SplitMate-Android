@@ -110,16 +110,12 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
     var formerMembers by remember { mutableStateOf(listOf<Friend>()) }
     var memberEvents by remember { mutableStateOf(listOf<MemberEvent>()) }
     var expenseEvents by remember { mutableStateOf(listOf<ExpenseEvent>()) }
-    var memberToRemove by remember { mutableStateOf<Friend?>(null) }
-    var expenseToEdit by remember { mutableStateOf<Expense?>(null) }
-    var expenseToDelete by remember { mutableStateOf<Expense?>(null) }
-    var showCreateGroup by remember { mutableStateOf(false) }
+    var activeDialog by remember { mutableStateOf<PanguDialogState>(PanguDialogState.None) }
     var isSubmitting by remember { mutableStateOf(false) }
     var editExpenseTitle by remember { mutableStateOf("") }
     var editExpenseAmount by remember { mutableStateOf("") }
     var editExpenseCategory by remember { mutableStateOf("Other") }
     var editExpenseShares by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-    var showLeaveDialog by remember { mutableStateOf(false) }
     var leaveSuccessorUid by remember { mutableStateOf("") }
     var categories by remember { mutableStateOf(baseCategories) }
     var page by remember { mutableStateOf(Page.HOME) }
@@ -143,7 +139,6 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
     var payerMenu by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
-    var exitDialog by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("Connecting to cloud…") }
 
     suspend fun refreshGroups(): List<Group> {
@@ -264,7 +259,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                     balances = balances,
                     currentMemberName = { memberUid, snapshotName -> currentMemberName(memberUid, snapshotName) },
                     onViewGroups = { page = Page.GROUPS },
-                    onCreateGroup = { groupName = ""; showCreateGroup = true },
+                    onCreateGroup = { groupName = ""; activeDialog = PanguDialogState.CreateGroup },
                     onOpenSelectedGroup = { page = Page.DETAILS },
                     onOpenReports = { page = Page.CHARTS },
                     onOpenGroup = { openGroup(it) }
@@ -278,7 +273,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                     busy = busy,
                     joinCode = joinCode,
                     canJoin = joinCode.length == 64 && myName.isNotBlank(),
-                    onCreateGroup = { groupName = ""; showCreateGroup = true },
+                    onCreateGroup = { groupName = ""; activeDialog = PanguDialogState.CreateGroup },
                     onOpenGroup = { openGroup(it) },
                     onJoinCodeChange = { value ->
                         joinCode = value.filter { ch -> ch.isDigit() || ch.lowercaseChar() in 'a'..'f' }.take(64).lowercase()
@@ -304,7 +299,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                 else {
                     Text(g.name, style = MaterialTheme.typography.headlineSmall)
                     OutlinedButton(
-                        onClick = { leaveSuccessorUid = ""; showLeaveDialog = true },
+                        onClick = { leaveSuccessorUid = ""; activeDialog = PanguDialogState.LeaveGroup },
                         enabled = !busy,
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Leave this group", color = MaterialTheme.colorScheme.error) }
@@ -354,7 +349,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                             onShareInvite = {
                                 share("Join my Pangu group '${g.name}'.\nTap this link to open Pangu: https://splitmate-expenses.web.app/join?code=${g.inviteCode}\nIf the link does not open the app, use this invite token: ${g.inviteCode}")
                             },
-                            onRemoveMember = { member -> memberToRemove = member },
+                            onRemoveMember = { member -> activeDialog = PanguDialogState.RemoveMember(member) },
                             onRejoinMember = { former ->
                                 scope.launch {
                                     busy = true
@@ -497,14 +492,14 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                         busy = busy,
                         currentMemberName = ::currentMemberName,
                         onEditExpense = { expense ->
-                            expenseToEdit = expense
+                            activeDialog = PanguDialogState.EditExpense(expense)
                             editExpenseTitle = expense.title
                             editExpenseAmount = expense.amount.toString()
                             editExpenseCategory = expense.category
                             editExpenseShares = expense.shares.mapValues { it.value.toString() }
                         },
                         onDeleteExpense = { expense ->
-                            expenseToDelete = expense
+                            activeDialog = PanguDialogState.DeleteExpense(expense)
                         }
                     )
                     }
@@ -657,7 +652,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
         )
     }
 
-    if (showCreateGroup) {
+    if (activeDialog == PanguDialogState.CreateGroup) {
         CreateGroupDialog(
             groupName = groupName,
             isSubmitting = isSubmitting,
@@ -674,7 +669,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                             val created = repository.createGroup(name, code, uid, memberName, baseCategories)
                             groups = groups + created
                             groupName = ""
-                            showCreateGroup = false
+                            activeDialog = PanguDialogState.None
                             openGroup(created)
                             message = "Group created"
                         } catch (e: Exception) {
@@ -685,10 +680,11 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                     }
                 }
             },
-            onDismiss = { showCreateGroup = false }
+            onDismiss = { activeDialog = PanguDialogState.None }
         )
     }
-    expenseToDelete?.let { expense ->
+    (activeDialog as? PanguDialogState.DeleteExpense)?.let { dialog ->
+        val expense = dialog.expense
         DeleteExpenseDialog(
             expense = expense,
             busy = busy,
@@ -707,7 +703,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                             actorUid = uid,
                             actorName = actorName
                         )
-                        expenseToDelete = null
+                        activeDialog = PanguDialogState.None
                         refreshGroupData(group)
                         message = "Expense deleted and activity logged for all group members"
                     } catch (e: Exception) {
@@ -717,14 +713,14 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                     }
                 }
             },
-            onDismiss = { expenseToDelete = null }
+            onDismiss = { activeDialog = PanguDialogState.None }
         )
     }
-    if (exitDialog) ExitPanguDialog(
-        onExit = { exitDialog = false; (context as? Activity)?.finishAffinity() },
-        onDismiss = { exitDialog = false }
+    if (activeDialog == PanguDialogState.Exit) ExitPanguDialog(
+        onExit = { activeDialog = PanguDialogState.None; (context as? Activity)?.finishAffinity() },
+        onDismiss = { activeDialog = PanguDialogState.None }
     )
-    if (showLeaveDialog) {
+    if (activeDialog == PanguDialogState.LeaveGroup) {
         LeaveGroupDialog(
             group = g,
             currentUid = uid,
@@ -742,7 +738,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                             fallbackMemberName = myName,
                             successorUid = leaveSuccessorUid
                         )
-                        showLeaveDialog = false
+                        activeDialog = PanguDialogState.None
                         val remaining = refreshGroups()
                         selected = remaining.firstOrNull { it.id == group.id }
                         if (selected == null) {
@@ -762,16 +758,17 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                     busy = false
                 }
             },
-            onDismiss = { showLeaveDialog = false }
+            onDismiss = { activeDialog = PanguDialogState.None }
         )
     }
 
-    memberToRemove?.let { target ->
+    (activeDialog as? PanguDialogState.RemoveMember)?.let { dialog ->
+        val target = dialog.member
         RemoveMemberDialog(
             member = target,
             busy = busy,
             onConfirm = {
-                memberToRemove = null
+                activeDialog = PanguDialogState.None
                 scope.launch {
                     busy = true
                     try {
@@ -789,11 +786,12 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                     busy = false
                 }
             },
-            onDismiss = { memberToRemove = null }
+            onDismiss = { activeDialog = PanguDialogState.None }
         )
     }
 
-    expenseToEdit?.let { expense ->
+    (activeDialog as? PanguDialogState.EditExpense)?.let { dialog ->
+        val expense = dialog.expense
         EditExpenseDialog(
             expense = expense,
             title = editExpenseTitle,
@@ -833,7 +831,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                             category = editExpenseCategory.trim(),
                             shares = newShares
                         )
-                        expenseToEdit = null
+                        activeDialog = PanguDialogState.None
                         refreshGroupData(group)
                         message = "Expense updated"
                     } catch (e: Exception) {
@@ -842,7 +840,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                     busy = false
                 }
             },
-            onDismiss = { expenseToEdit = null }
+            onDismiss = { activeDialog = PanguDialogState.None }
         )
     }
 }
