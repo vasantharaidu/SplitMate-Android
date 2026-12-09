@@ -913,74 +913,55 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
     }
 
     expenseToEdit?.let { expense ->
-        AlertDialog(
-            onDismissRequest = { if (!busy) expenseToEdit = null },
-            title = { Text("Edit expense") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
-                        value = editExpenseTitle,
-                        onValueChange = { editExpenseTitle = it },
-                        label = { Text("Description") },
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = editExpenseAmount,
-                        onValueChange = { editExpenseAmount = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                        label = { Text("Amount (₹)") },
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = editExpenseCategory,
-                        onValueChange = { editExpenseCategory = it },
-                        label = { Text("Category") },
-                        singleLine = true
-                    )
-                    Text("Payer: ${currentMemberName(expense.paidBy, expense.paidByName)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
-                    Text("Split details (₹)", style = MaterialTheme.typography.labelLarge)
-                    expense.shares.forEach { (memberUid, _) ->
-                        OutlinedTextField(
-                            value = editExpenseShares[memberUid] ?: "",
-                            onValueChange = { value -> editExpenseShares = editExpenseShares + (memberUid to value.filter { ch -> ch.isDigit() || ch == '.' }) },
-                            label = { Text(g?.members?.firstOrNull { it.uid == memberUid }?.name ?: "Former member") },
-                            singleLine = true
+        EditExpenseDialog(
+            expense = expense,
+            title = editExpenseTitle,
+            amount = editExpenseAmount,
+            category = editExpenseCategory,
+            shares = editExpenseShares,
+            busy = busy,
+            canSave = editExpenseTitle.isNotBlank() &&
+                (editExpenseAmount.toDoubleOrNull() ?: 0.0) > 0.0 &&
+                editExpenseCategory.isNotBlank(),
+            payerDisplayName = currentMemberName(expense.paidBy, expense.paidByName),
+            memberDisplayName = { memberUid ->
+                g?.members?.firstOrNull { it.uid == memberUid }?.name ?: "Former member"
+            },
+            onTitleChange = { editExpenseTitle = it },
+            onAmountChange = { editExpenseAmount = it.filter { ch -> ch.isDigit() || ch == '.' } },
+            onCategoryChange = { editExpenseCategory = it },
+            onShareChange = { memberUid, value ->
+                editExpenseShares = editExpenseShares + (memberUid to value)
+            },
+            onSave = {
+                scope.launch {
+                    busy = true
+                    try {
+                        val group = g ?: error("Select a group first.")
+                        val newAmount = editExpenseAmount.toDoubleOrNull() ?: error("Enter a valid amount.")
+                        require(newAmount > 0.0) { "Amount must be greater than zero." }
+                        val newShares = editExpenseShares.mapValues { (memberUid, value) ->
+                            value.toDoubleOrNull() ?: error("Enter a valid split for ${g?.members?.firstOrNull { it.uid == memberUid }?.name ?: "member"}.")
+                        }
+                        require(abs(newShares.values.sum() - newAmount) < 0.02) { "Split amounts must add up to the expense total." }
+                        repository.updateExpense(
+                            groupId = group.id,
+                            expenseId = expense.id,
+                            title = editExpenseTitle.trim(),
+                            amount = newAmount,
+                            category = editExpenseCategory.trim(),
+                            shares = newShares
                         )
+                        expenseToEdit = null
+                        refreshGroupData(group)
+                        message = "Expense updated"
+                    } catch (e: Exception) {
+                        message = "Expense update failed: ${e.localizedMessage}"
                     }
+                    busy = false
                 }
             },
-            confirmButton = {
-                TextButton(enabled = !busy && editExpenseTitle.isNotBlank() && (editExpenseAmount.toDoubleOrNull() ?: 0.0) > 0.0 && editExpenseCategory.isNotBlank(), onClick = {
-                    scope.launch {
-                        busy = true
-                        try {
-                            val group = g ?: error("Select a group first.")
-                            val newAmount = editExpenseAmount.toDoubleOrNull() ?: error("Enter a valid amount.")
-                            require(newAmount > 0.0) { "Amount must be greater than zero." }
-                            val newShares = editExpenseShares.mapValues { (memberUid, value) ->
-                                value.toDoubleOrNull() ?: error("Enter a valid split for ${g?.members?.firstOrNull { it.uid == memberUid }?.name ?: "member"}.")
-                            }
-                            require(abs(newShares.values.sum() - newAmount) < 0.02) { "Split amounts must add up to the expense total." }
-                            repository.updateExpense(
-                                groupId = group.id,
-                                expenseId = expense.id,
-                                title = editExpenseTitle.trim(),
-                                amount = newAmount,
-                                category = editExpenseCategory.trim(),
-                                shares = newShares
-                            )
-                            expenseToEdit = null
-                            refreshGroupData(group)
-                            message = "Expense updated"
-                        } catch (e: Exception) {
-                            message = "Expense update failed: ${e.localizedMessage}"
-                        }
-                        busy = false
-                    }
-                }) { Text("Save changes") }
-            },
-            dismissButton = {
-                TextButton(enabled = !busy, onClick = { expenseToEdit = null }) { Text("Cancel") }
-            }
+            onDismiss = { expenseToEdit = null }
         )
     }
 }
