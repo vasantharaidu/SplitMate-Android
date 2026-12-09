@@ -309,7 +309,7 @@ service cloud.firestore {
           && !(request.auth.uid in get(groupPath(request.resource.data.groupId)).data.memberIds)
           && !(request.auth.uid in (get(groupPath(request.resource.data.groupId)).data.formerMemberIds is list
             ? get(groupPath(request.resource.data.groupId)).data.formerMemberIds : []))
-          && request.auth.uid in getAfter(groupPath(request.resource.data.groupId)).data.memberIds
+          && exists(invitePath(inviteCode))
           && get(invitePath(inviteCode)).data.groupId == request.resource.data.groupId
           && get(groupPath(request.resource.data.groupId)).data.inviteCode == inviteCode;
         allow read, update, delete: if false;
