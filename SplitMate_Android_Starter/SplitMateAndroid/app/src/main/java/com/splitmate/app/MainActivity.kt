@@ -52,6 +52,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.PhoneAuthProvider
 import com.google.firebase.auth.PhoneAuthOptions
+import com.google.firebase.auth.UserProfileChangeRequest
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -308,6 +309,8 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
     }
 
     val g = selected
+    fun currentMemberName(memberUid: String, snapshotName: String): String =
+        g?.members?.firstOrNull { it.uid == memberUid }?.name?.takeIf { it.isNotBlank() } ?: snapshotName
     val balances = remember(g, expenses, settlements) {
         val net = (g?.members ?: emptyList()).associate { it.uid to 0.0 }.toMutableMap()
         expenses.forEach { e ->
@@ -431,7 +434,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                                 CategoryIcon(e.category, 42.dp)
                                 Column(Modifier.weight(1f)) {
                                     Text(e.title, style = MaterialTheme.typography.titleSmall, color = Color(0xFF101828))
-                                    Text("${e.category} • Paid by ${e.paidByName}", style = MaterialTheme.typography.bodySmall, color = Color(0xFF667085))
+                                    Text("${e.category} • Paid by ${currentMemberName(e.paidBy, e.paidByName)}", style = MaterialTheme.typography.bodySmall, color = Color(0xFF667085))
                                 }
                                 Text("₹${"%.2f".format(e.amount)}", style = MaterialTheme.typography.titleSmall, color = Color(0xFF101828), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                             }
@@ -783,7 +786,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                                     Column(Modifier.weight(1f)) {
                                         Text(e.title, style = MaterialTheme.typography.titleMedium, color = Color(0xFF101828))
                                         Text("₹${"%.2f".format(e.amount)} • ${e.category}", style = MaterialTheme.typography.bodyMedium, color = Color(0xFF475467))
-                                        Text("Paid by ${e.paidByName}", style = MaterialTheme.typography.bodySmall, color = Color(0xFF667085))
+                                        Text("Paid by ${currentMemberName(e.paidBy, e.paidByName)}", style = MaterialTheme.typography.bodySmall, color = Color(0xFF667085))
                                     }
                                 }
                                 Text(SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(e.createdAt)))
@@ -805,7 +808,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                         }
                     }
                     Text("Settlement history (${settlements.size})", style = MaterialTheme.typography.titleLarge)
-                    settlements.sortedByDescending { it.createdAt }.forEach { s -> Text("${s.fromName} paid ${s.toName} ₹${"%.2f".format(s.amount)}") }
+                    settlements.sortedByDescending { it.createdAt }.forEach { s -> Text("${currentMemberName(s.fromUid, s.fromName)} paid ${currentMemberName(s.toUid, s.toName)} ₹${"%.2f".format(s.amount)}") }
                 }
             }
 
@@ -971,7 +974,37 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
             Page.SETTINGS -> {
                 Text("Settings", style = MaterialTheme.typography.headlineSmall, color = Color(0xFF101828))
                 OutlinedTextField(myName, { myName = it }, label = { Text("Display name") }, modifier = Modifier.fillMaxWidth())
-                Button(onClick = { prefs.edit().putString("display_name", myName.trim()).apply(); message = "Settings saved" }, enabled = myName.isNotBlank()) { Text("Save settings") }
+                Button(
+                    onClick = {
+                        val updatedName = myName.trim()
+                        scope.launch {
+                            busy = true
+                            try {
+                                val memberships = db.collection("groups").whereArrayContains("memberIds", uid).get().await()
+                                val batch = db.batch()
+                                memberships.documents.forEach { groupDoc ->
+                                    batch.update(groupDoc.reference, "memberNames.$uid", updatedName)
+                                }
+                                if (!memberships.isEmpty) batch.commit().await()
+                                auth.currentUser?.updateProfile(
+                                    UserProfileChangeRequest.Builder().setDisplayName(updatedName).build()
+                                )?.await()
+                                prefs.edit().putString("display_name", updatedName).apply()
+                                myName = updatedName
+                                val refreshed = refreshGroups()
+                                val refreshedSelected = refreshed.firstOrNull { it.id == selected?.id }
+                                selected = refreshedSelected
+                                if (refreshedSelected != null) refreshGroupData(refreshedSelected)
+                                message = "Display name updated across your groups and transactions."
+                            } catch (e: Exception) {
+                                message = "Name update failed: ${e.localizedMessage}"
+                            } finally {
+                                busy = false
+                            }
+                        }
+                    },
+                    enabled = myName.isNotBlank() && !busy
+                ) { Text(if (busy) "Updating…" else "Save settings") }
                 Text("Currency: Indian Rupee (₹)")
                 Text("Data is stored in Firebase Cloud Firestore. Exit only closes the app.")
                 if (auth.currentUser?.isAnonymous == true) {
@@ -1336,7 +1369,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                         label = { Text("Category") },
                         singleLine = true
                     )
-                    Text("Payer: ${expense.paidByName}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                    Text("Payer: ${currentMemberName(expense.paidBy, expense.paidByName)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                     Text("Split details (₹)", style = MaterialTheme.typography.labelLarge)
                     expense.shares.forEach { (memberUid, _) ->
                         OutlinedTextField(
