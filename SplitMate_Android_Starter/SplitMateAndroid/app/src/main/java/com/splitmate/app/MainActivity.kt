@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.provider.ContactsContract
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -170,6 +171,25 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
     fun share(text: String) {
         val intent = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, text) }
         context.startActivity(Intent.createChooser(intent, "Share with friends"))
+    }
+
+    val contactPickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val contactUri = result.data?.data
+        if (result.resultCode == Activity.RESULT_OK && contactUri != null) {
+            val projection = arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER)
+            val contact = context.contentResolver.query(contactUri, projection, null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0).orEmpty() to cursor.getString(1).orEmpty() else null
+            }
+            val group = selected
+            if (contact == null || contact.second.isBlank()) message = "Choose a contact with a phone number."
+            else if (group == null) message = "Open a group before inviting a contact."
+            else {
+                val inviteText = "Join my Pangu group '${group.name}'.\\nTap this link to open Pangu: https://splitmate-expenses.web.app/join?code=${group.inviteCode}\\nIf the link does not open the app, use this invite token: ${group.inviteCode}"
+                val smsIntent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${Uri.encode(contact.second)}")).apply { putExtra("sms_body", inviteText) }
+                try { context.startActivity(smsIntent); message = "Invitation prepared for ${contact.first.ifBlank { contact.second }}." }
+                catch (_: Exception) { share(inviteText) }
+            }
+        }
     }
 
     val xlsxLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")) { uri ->
@@ -371,6 +391,9 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                             },
                             onShareInvite = {
                                 share("Join my Pangu group '${g.name}'.\nTap this link to open Pangu: https://splitmate-expenses.web.app/join?code=${g.inviteCode}\nIf the link does not open the app, use this invite token: ${g.inviteCode}")
+                            },
+                            onAddFromContacts = {
+                                contactPickerLauncher.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI))
                             },
                             onRemoveMember = { member -> activeDialog = PanguDialogState.RemoveMember(member) },
                             onRejoinMember = { former ->
