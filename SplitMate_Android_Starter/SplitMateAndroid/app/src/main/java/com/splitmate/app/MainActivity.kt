@@ -88,17 +88,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-enum class Page { HOME, GROUPS, DETAILS, CATEGORIES, CHARTS, EXPORT, SETTINGS }
-
-private fun pageAccent(page: Page): Color = when (page) {
-    Page.HOME -> Color(0xFF0B8F70)
-    Page.GROUPS -> Color(0xFF159A80)
-    Page.DETAILS -> Color(0xFF0EAA91)
-    Page.CATEGORIES -> Color(0xFFF29A35)
-    Page.CHARTS -> Color(0xFF159A80)
-    Page.EXPORT -> Color(0xFFE45F78)
-    Page.SETTINGS -> Color(0xFF287A78)
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
