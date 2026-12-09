@@ -152,12 +152,20 @@ class FirestoreRepository(
             "Invite code not found"
         }
         val groupId = invite.getString("groupId") ?: error("Invalid invite")
-        firestore.collection("groups").document(groupId).update(
-            mapOf(
-                "memberIds" to com.google.firebase.firestore.FieldValue.arrayUnion(uid),
-                "memberNames.$uid" to displayName.trim()
-            )
-        ).await()
+        val groupRef = firestore.collection("groups").document(groupId)
+        val claimRef = firestore.collection("invites").document(inviteCode)
+            .collection("claims").document(uid)
+        val batch = firestore.batch()
+        batch.update(groupRef, mapOf(
+            "memberIds" to com.google.firebase.firestore.FieldValue.arrayUnion(uid),
+            "memberNames.$uid" to displayName.trim()
+        ))
+        batch.set(claimRef, mapOf(
+            "groupId" to groupId,
+            "uid" to uid,
+            "createdAt" to System.currentTimeMillis()
+        ))
+        batch.commit().await()
         return groupId
     }
 
