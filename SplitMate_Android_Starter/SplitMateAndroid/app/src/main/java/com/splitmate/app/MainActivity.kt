@@ -436,43 +436,12 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                         enabled = !busy,
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Leave this group", color = MaterialTheme.colorScheme.error) }
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF1FF)),
-                        shape = MaterialTheme.shapes.extraLarge
-                    ) {
-                        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = Color(0xFF2563EB), modifier = Modifier.size(17.dp))
-                                Text("GROUP OVERVIEW", style = MaterialTheme.typography.labelMedium, color = Color(0xFF087F5B))
-                            }
-                            Text("₹${"%.2f".format(expenses.sumOf { it.amount })}", style = MaterialTheme.typography.headlineLarge, color = Color(0xFF101828))
-                            Text("Total recorded expenses", style = MaterialTheme.typography.bodyMedium, color = Color(0xFF475467))
-                            Surface(Modifier.fillMaxWidth(), color = Color(0xFFDDF7E8), shape = RoundedCornerShape(14.dp)) {
-                                Column(Modifier.padding(12.dp)) {
-                                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                        Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = Color(0xFF087F5B), modifier = Modifier.size(17.dp))
-                                        Text("To be settled by group", style = MaterialTheme.typography.labelMedium, color = Color(0xFF087F5B))
-                                    }
-                                    Text("₹${"%.2f".format(balances.values.filter { it < -0.01 }.sumOf { abs(it) })}", style = MaterialTheme.typography.titleLarge, color = Color(0xFF075E43), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                                }
-                            }
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Column(Modifier.weight(1f)) {
-                                    Text("${g.members.size}", style = MaterialTheme.typography.titleLarge, color = Color(0xFF087F5B))
-                                    Text("Members", style = MaterialTheme.typography.bodySmall)
-                                }
-                                Column(Modifier.weight(1f)) {
-                                    Text("${expenses.size}", style = MaterialTheme.typography.titleLarge, color = Color(0xFF087F5B))
-                                    Text("Expenses", style = MaterialTheme.typography.bodySmall)
-                                }
-                                Column(Modifier.weight(1f)) {
-                                    Text("${settlements.size}", style = MaterialTheme.typography.titleLarge, color = Color(0xFF087F5B))
-                                    Text("Payments", style = MaterialTheme.typography.bodySmall)
-                                }
-                            }
-                        }
-                    }
+                    GroupOverviewCard(
+                        group = g,
+                        expenses = expenses,
+                        settlements = settlements,
+                        balances = balances
+                    )
                     ScrollableTabRow(
                         selectedTabIndex = listOf("Overview", "Activity", "Expenses", "Settle up", "Members").indexOf(groupSection).coerceAtLeast(0),
                         edgePadding = 0.dp,
