@@ -736,23 +736,24 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
             loading = loading,
             onGroupNameChange = { groupName = it },
             onCreate = {
-                if (isSubmitting) return@CreateGroupDialog
-                isSubmitting = true
-                scope.launch {
-                    try {
-                        val name = groupName.trim()
-                        val memberName = creatorDisplayName
-                        val code = newInviteToken()
-                        val created = repository.createGroup(name, code, uid, memberName, baseCategories)
-                        groups = groups + created
-                        groupName = ""
-                        showCreateGroup = false
-                        openGroup(created)
-                        message = "Group created"
-                    } catch (e: Exception) {
-                        message = "Create failed: ${e.localizedMessage}"
-                    } finally {
-                        isSubmitting = false
+                if (!isSubmitting) {
+                    isSubmitting = true
+                    scope.launch {
+                        try {
+                            val name = groupName.trim()
+                            val memberName = creatorDisplayName
+                            val code = newInviteToken()
+                            val created = repository.createGroup(name, code, uid, memberName, baseCategories)
+                            groups = groups + created
+                            groupName = ""
+                            showCreateGroup = false
+                            openGroup(created)
+                            message = "Group created"
+                        } catch (e: Exception) {
+                            message = "Create failed: ${e.localizedMessage}"
+                        } finally {
+                            isSubmitting = false
+                        }
                     }
                 }
             },
