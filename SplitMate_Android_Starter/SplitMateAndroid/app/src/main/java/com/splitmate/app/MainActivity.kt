@@ -462,6 +462,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                             )
                             AddExpenseSection(
                                 group = g,
+                                currentUid = uid,
                                 categories = categories,
                                 title = title,
                                 amountText = amountText,
