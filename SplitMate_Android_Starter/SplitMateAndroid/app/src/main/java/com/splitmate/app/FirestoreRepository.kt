@@ -3,6 +3,7 @@ package com.splitmate.app
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import kotlinx.coroutines.tasks.await
+import kotlin.math.abs
 
 /**
  * Firestore read operations and document-to-domain mapping.
@@ -361,4 +362,75 @@ class FirestoreRepository(
         ).await()
         return Group(groupRef.id, name, inviteCode, listOf(Friend(uid, memberName)), uid)
     }
+
+    suspend fun leaveGroup(
+        groupId: String,
+        uid: String,
+        fallbackMemberName: String,
+        successorUid: String
+    ) {
+        val groupRef = firestore.collection("groups").document(groupId)
+        val freshGroup = groupRef.get().await()
+        require(freshGroup.exists()) { "This group no longer exists." }
+        val activeIds = freshGroup.get("memberIds") as? List<String> ?: emptyList()
+        require(uid in activeIds) { "You are no longer an active member of this group." }
+        val names = freshGroup.get("memberNames") as? Map<String, String> ?: emptyMap()
+        val activeMembers = activeIds.map { Friend(it, names[it] ?: "Member") }
+        val ownerUid = freshGroup.getString("ownerUid") ?: activeIds.firstOrNull().orEmpty()
+
+        val freshExpenses = groupRef.collection("expenses").get().await().documents.map { document ->
+            val shares = document.get("shares") as? Map<String, Double> ?: emptyMap()
+            Triple(
+                document.getString("paidBy") ?: "",
+                document.getDouble("amount") ?: 0.0,
+                shares
+            )
+        }
+        val freshSettlements = groupRef.collection("settlements").get().await().documents.map { document ->
+            Triple(
+                document.getString("fromUid") ?: "",
+                document.getString("toUid") ?: "",
+                document.getDouble("amount") ?: 0.0
+            )
+        }
+
+        var latestBalance = 0.0
+        freshExpenses.forEach { (payer, amount, shares) ->
+            if (payer == uid) latestBalance += amount
+            latestBalance -= shares[uid] ?: 0.0
+        }
+        freshSettlements.forEach { (from, to, amount) ->
+            if (from == uid) latestBalance += amount
+            if (to == uid) latestBalance -= amount
+        }
+        require(abs(latestBalance) < 0.01) {
+            "You cannot leave yet. Your outstanding balance is ₹${"%.2f".format(abs(latestBalance))}. Settle it first."
+        }
+
+        val batch = firestore.batch()
+        val eventRef = groupRef.collection("memberEvents").document()
+        val updates = mutableMapOf<String, Any>(
+            "memberIds" to com.google.firebase.firestore.FieldValue.arrayRemove(uid),
+            "memberNames.$uid" to com.google.firebase.firestore.FieldValue.delete(),
+            "formerMemberIds" to com.google.firebase.firestore.FieldValue.arrayUnion(uid),
+            "lastMembershipEventId" to eventRef.id
+        )
+        if (ownerUid == uid) {
+            require(activeMembers.size > 1) { "Add another member before the owner leaves." }
+            require(successorUid in activeIds && successorUid != uid) { "Choose a valid new owner." }
+            updates["ownerUid"] = successorUid
+        }
+        batch.update(groupRef, updates)
+        val leavingMemberName = activeMembers.firstOrNull { it.uid == uid }?.name ?: fallbackMemberName
+        batch.set(eventRef, mapOf(
+            "action" to "left",
+            "actorUid" to uid,
+            "actorName" to leavingMemberName,
+            "targetUid" to uid,
+            "targetName" to leavingMemberName,
+            "createdAt" to System.currentTimeMillis()
+        ))
+        batch.commit().await()
+    }
+
 }
