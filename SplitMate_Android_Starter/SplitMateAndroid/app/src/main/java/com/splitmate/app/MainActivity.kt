@@ -247,8 +247,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
     val g = selected
     fun currentMemberName(memberUid: String, snapshotName: String): String =
         g?.members?.firstOrNull { it.uid == memberUid }?.name?.takeIf { it.isNotBlank() } ?: snapshotName
-    val balances = remember(g, expenses, settlements) {        val net = (g?.members ?: emptyList()).associate { it.uid to 0.0 }.toMutableMap()
-        expenses.forEach { e ->
+    val balances = remember(g, expenses, settlements) {        val net = (g?.members ?: emptyList()).associate { it.uid to 0.0 }.toMutableMap()        expenses.forEach { e ->
             net[e.paidBy] = (net[e.paidBy] ?: 0.0) + e.amount
             e.shares.forEach { (id, share) -> net[id] = (net[id] ?: 0.0) - share }
         }
@@ -497,8 +496,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                                         message = "${former.name} re-added. Previous transactions remain linked."
                                     } catch (e: Exception) { message = "Re-add failed: ${e.localizedMessage}" }
                                     busy = false                                }
-                            }
-                        )
+                            }                        )
                     }
                     if (groupSection == "Activity") {
                         GroupActivitySection(
@@ -507,33 +505,27 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                         )
                     }
                     if (groupSection == "Settle up") {
-                    Text("Balances", style = MaterialTheme.typography.titleLarge)
-                    g.members.forEach { m ->
-                        val b = balances[m.uid] ?: 0.0
-                        Text("${m.name}: ${if (b >= 0) "gets back" else "owes"} ₹${"%.2f".format(abs(b))}")
-                    }
-                    Text("Settle up", style = MaterialTheme.typography.titleLarge)
-                    val suggestions = DebtSimplifier.suggestions(g.members, balances)
-                    if (suggestions.isEmpty()) Text("All balances are settled.")
-                    suggestions.forEach { s ->
-                        Card(Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(12.dp)) {
-                                Text("${s.from.name} pays ${s.to.name} • ₹${"%.2f".format(s.amount)}")
-                                Button(enabled = !busy, onClick = {
-                                    scope.launch {
-                                        busy = true
-                                        try {
-                                            repository.recordSettlement(g.id, s, uid)
-                                            refreshGroupData(g); message = "Payment recorded"
-                                        } catch (e: Exception) { message = "Payment failed: ${e.localizedMessage}" }
-                                        busy = false
+                        SettleUpSection(
+                            group = g,
+                            balances = balances,
+                            settlements = settlements,
+                            busy = busy,
+                            currentMemberName = ::currentMemberName,
+                            onRecordSettlement = { suggestion ->
+                                scope.launch {
+                                    busy = true
+                                    try {
+                                        repository.recordSettlement(g.id, suggestion, uid)
+                                        refreshGroupData(g)
+                                        message = "Payment recorded"
+                                    } catch (e: Exception) {
+                                        message = "Payment failed: ${e.localizedMessage}"
                                     }
-                                }) { Text("Record payment") }
+                                    busy = false
+                                }
                             }
-                        }
+                        )
                     }
-                    Text("Settlement history (${settlements.size})", style = MaterialTheme.typography.titleLarge)
-                    settlements.sortedByDescending { it.createdAt }.forEach { s -> Text("${currentMemberName(s.fromUid, s.fromName)} paid ${currentMemberName(s.toUid, s.toName)} ₹${"%.2f".format(s.amount)}") }                    }
                     if (groupSection == "Expenses") {
                         ExtendedFloatingActionButton(
                             onClick = { showAddExpenseForm = !showAddExpenseForm },
@@ -747,8 +739,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                                         progress = { if (grandTotal > 0) (value / grandTotal).toFloat() else 0f },
                                         modifier = Modifier.fillMaxWidth().height(8.dp),
                                         color = color,
-                                        trackColor = Color(0xFFF1F5F9)
-                                    )
+                                        trackColor = Color(0xFFF1F5F9)                                    )
                                     Text("${if (grandTotal > 0) "%.1f".format(value * 100 / grandTotal) else "0.0"}% of spending", style = MaterialTheme.typography.labelSmall, color = Color(0xFF667085))
                                 }
                             }
@@ -997,8 +988,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
             dismissButton = { TextButton(enabled = !isSubmitting, onClick = { showCreateGroup = false }) { Text("Cancel") } }
         )
     }
-    expenseToDelete?.let { expense ->
-        AlertDialog(
+    expenseToDelete?.let { expense ->        AlertDialog(
             onDismissRequest = { if (!busy) expenseToDelete = null },
             title = { Text("Delete expense?") },
             text = { Text("Delete '${expense.title}' from this group's expense history? This cannot be undone.") },
@@ -1247,8 +1237,7 @@ private fun AuthScreen(
                 val current = auth.currentUser
                 val result = if (linkExisting && current?.isAnonymous == true) {
                     current.linkWithCredential(credential).await()
-                } else {
-                    auth.signInWithCredential(credential).await()
+                } else {                    auth.signInWithCredential(credential).await()
                 }
                 onAuthenticated(result.user?.uid ?: auth.currentUser?.uid ?: throw IllegalStateException("Authentication returned no user"))
             } catch (e: Exception) {
