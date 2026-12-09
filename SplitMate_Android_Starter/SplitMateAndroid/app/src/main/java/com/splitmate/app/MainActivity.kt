@@ -634,36 +634,22 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                         }
                     }, modifier = Modifier.fillMaxWidth()) { Text("＋ Add expense") }
                         }
-                    Text("Expense history (${expenses.size})", style = MaterialTheme.typography.titleLarge)
-                    expenses.sortedByDescending { it.createdAt }.forEach { e ->
-                        Card(Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    CategoryIcon(e.category, 44.dp)
-                                    Column(Modifier.weight(1f)) {
-                                        Text(e.title, style = MaterialTheme.typography.titleMedium, color = Color(0xFF101828))
-                                        Text("₹${"%.2f".format(e.amount)} • ${e.category}", style = MaterialTheme.typography.bodyMedium, color = Color(0xFF475467))
-                                        Text("Paid by ${currentMemberName(e.paidBy, e.paidByName)}", style = MaterialTheme.typography.bodySmall, color = Color(0xFF667085))
-                                    }
-                                }
-                                Text(SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(e.createdAt)))
-                                e.shares.forEach { (id, value) -> Text("${g.members.firstOrNull { it.uid == id }?.name ?: "Former member"}: ₹${"%.2f".format(value)}", style = MaterialTheme.typography.bodySmall) }
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                    TextButton(enabled = !busy, onClick = {
-                                        expenseToEdit = e
-                                        editExpenseTitle = e.title
-                                        editExpenseAmount = e.amount.toString()
-                                        editExpenseCategory = e.category
-                                        editExpenseShares = e.shares.mapValues { it.value.toString() }
-                                    }) { Icon(Icons.Default.Edit, contentDescription = "Edit expense", tint = Color(0xFF2563EB), modifier = Modifier.size(17.dp)); Spacer(Modifier.width(5.dp)); Text("Edit", color = Color(0xFF2563EB), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
-                                    TextButton(enabled = !busy, onClick = { expenseToDelete = e }) {
-                                        Icon(Icons.Default.Delete, contentDescription = "Delete expense", tint = Color(0xFFDC2626), modifier = Modifier.size(17.dp)); Spacer(Modifier.width(5.dp))
-                                        Text("Delete", color = Color(0xFFDC2626), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                                    }
-                                }
-                            }
+                    ExpenseHistorySection(
+                        group = g,
+                        expenses = expenses,
+                        busy = busy,
+                        currentMemberName = ::currentMemberName,
+                        onEditExpense = { expense ->
+                            expenseToEdit = expense
+                            editExpenseTitle = expense.title
+                            editExpenseAmount = expense.amount.toString()
+                            editExpenseCategory = expense.category
+                            editExpenseShares = expense.shares.mapValues { it.value.toString() }
+                        },
+                        onDeleteExpense = { expense ->
+                            expenseToDelete = expense
                         }
-                    }
+                    )
                     }
 
                 }
