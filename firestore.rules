@@ -22,12 +22,16 @@ service cloud.firestore {
       return signedIn() && resource.data.ownerUid == request.auth.uid;
     }
 
-    function hasCurrentInvite(groupId) {
+    function hasJoinClaim(groupId) {
       let code = get(groupPath(groupId)).data.inviteCode;
+      let claimPath = /databases/$(database)/documents/invites/$(code)/claims/$(request.auth.uid);
       return code is string
         && exists(invitePath(code))
         && get(invitePath(code)).data.groupId == groupId
-        && get(invitePath(code)).data.inviteCode == code;
+        && get(invitePath(code)).data.inviteCode == code
+        && existsAfter(claimPath)
+        && getAfter(claimPath).data.groupId == groupId
+        && getAfter(claimPath).data.uid == request.auth.uid;
     }
 
     function membershipEventMatches(groupId, action) {
@@ -63,7 +67,7 @@ service cloud.firestore {
           !(request.auth.uid in resource.data.memberIds)
           && !(request.auth.uid in (resource.data.formerMemberIds is list
             ? resource.data.formerMemberIds : []))
-          && hasCurrentInvite(groupId)
+          && hasJoinClaim(groupId)
           && request.auth.uid in request.resource.data.memberIds
           && request.resource.data.memberIds.size() == resource.data.memberIds.size() + 1
           && request.resource.data.memberIds.hasAll(resource.data.memberIds)
