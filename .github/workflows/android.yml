@@ -64,7 +64,7 @@ jobs:
         if: github.event_name == 'pull_request'
         run: gradle --no-daemon -p SplitMate_Android_Starter/SplitMateAndroid assembleDebug
 
-      - name: Verify release APK signature and add versioned filename
+      - name: Verify release APK signature and add download filenames
         if: github.event_name != 'pull_request'
         run: |
           APK="SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/release/app-release.apk"
@@ -74,7 +74,9 @@ jobs:
           APKSIGNER="$(find "$SDK_ROOT/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -n "$APKSIGNER" || { echo "apksigner was not found in $SDK_ROOT/build-tools"; exit 1; }
           "$APKSIGNER" verify --verbose --print-certs "$APK"
-          cp "$APK" "SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/release/Pangu-v1.0.${GITHUB_RUN_NUMBER}.apk"
+          RELEASE_DIR="SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/release"
+          cp "$APK" "$RELEASE_DIR/Pangu-v1.0.${GITHUB_RUN_NUMBER}.apk"
+          cp "$APK" "$RELEASE_DIR/Pangu-latest.apk"
 
       - name: Rename debug APK
         if: github.event_name == 'pull_request'
@@ -87,7 +89,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Pangu-v1.0.${{ github.run_number }}-signed-release-APK
-          path: SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/release/Pangu-v1.0.${{ github.run_number }}.apk
+          path: |
+            SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/release/Pangu-v1.0.${{ github.run_number }}.apk
+            SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/release/Pangu-latest.apk
           if-no-files-found: error
 
       - name: Upload debug validation APK
@@ -107,3 +111,4 @@ jobs:
           make_latest: true
           files: |
             SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/release/Pangu-v1.0.${{ github.run_number }}.apk
+            SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/release/Pangu-latest.apk
