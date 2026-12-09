@@ -206,9 +206,11 @@ service cloud.firestore {
 
     function canUpdateGroup(groupId) {
       let changed = request.resource.data.diff(resource.data).affectedKeys();
-      return changed.hasAny(['memberIds'])
+      return changed.hasAny(['formerMemberIds'])
           ? canMembershipUpdate(groupId)
-          : changed.hasOnly(['categories'])
+          : changed.hasAny(['memberIds'])
+            ? canJoinGroup(groupId)
+            : changed.hasOnly(['categories'])
             ? isGroupOwner() && request.resource.data.categories is list
             : changed.hasOnly(['inviteCode'])
               ? isGroupOwner()
