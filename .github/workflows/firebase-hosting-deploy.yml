@@ -2,6 +2,14 @@ name: Deploy Pangu Invitation Page
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feat/pangu-product-redesign
+    paths:
+      - "public/**"
+      - "firebase.json"
+      - ".firebaserc"
+      - ".github/workflows/firebase-hosting-deploy.yml"
 
 permissions:
   contents: read
