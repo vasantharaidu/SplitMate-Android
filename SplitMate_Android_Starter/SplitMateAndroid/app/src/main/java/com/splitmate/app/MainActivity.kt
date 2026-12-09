@@ -65,14 +65,6 @@ import java.security.SecureRandom
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 
-data class Friend(val uid: String = "", val name: String = "")
-data class Expense(val id: String = "", val title: String = "", val amount: Double = 0.0, val paidBy: String = "", val paidByName: String = "", val shares: Map<String, Double> = emptyMap(), val createdAt: Long = System.currentTimeMillis(), val category: String = "Other")
-data class Group(val id: String = "", val name: String = "", val inviteCode: String = "", val members: List<Friend> = emptyList(), val ownerUid: String = "")
-data class Settlement(val id: String = "", val fromUid: String = "", val fromName: String = "", val toUid: String = "", val toName: String = "", val amount: Double = 0.0, val createdAt: Long = System.currentTimeMillis())
-data class SettlementSuggestion(val from: Friend, val to: Friend, val amount: Double)
-data class MemberEvent(val id: String = "", val action: String = "", val actorUid: String = "", val actorName: String = "", val targetUid: String = "", val targetName: String = "", val createdAt: Long = 0L)
-data class ExpenseEvent(val id: String = "", val action: String = "", val actorName: String = "", val expenseTitle: String = "", val amount: Double = 0.0, val category: String = "Other", val createdAt: Long = 0L)
-
 private fun newInviteToken(): String = ByteArray(32).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
 
 private val baseCategories = listOf("Food & Drinks", "Groceries", "Travel", "Transport", "Accommodation", "Shopping", "Entertainment", "Utilities", "Medical", "Rent", "Other")
