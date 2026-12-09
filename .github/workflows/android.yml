@@ -111,4 +111,4 @@ jobs:
           make_latest: true
           files: |
             SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/release/Pangu-v1.0.${{ github.run_number }}.apk
-            SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/release/Pangu-latest.apk
+            SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/release/Pangu.apk
