@@ -800,71 +800,44 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
         dismissButton = { TextButton(onClick = { exitDialog = false }) { Text("Cancel") } }
     )
     if (showLeaveDialog) {
-        val currentGroup = g
-        val isOwner = currentGroup?.ownerUid == uid
-        val successor = currentGroup?.members?.firstOrNull { it.uid == leaveSuccessorUid }
-        AlertDialog(
-            onDismissRequest = { if (!busy) showLeaveDialog = false },
-            title = { Text("Leave group?") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Pangu will check your latest expenses and settlements before allowing you to leave. Your historical records will remain in the group.")
-                    if (isOwner && currentGroup != null) {
-                        Text("As the group creator, choose an active member to become the new owner.")
-                        currentGroup.members.filter { it.uid != uid }.forEach { member ->
-                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                RadioButton(
-                                    selected = leaveSuccessorUid == member.uid,
-                                    onClick = { leaveSuccessorUid = member.uid }
-                                )
-                                Text(member.name)
-                            }
+        LeaveGroupDialog(
+            group = g,
+            currentUid = uid,
+            successorUid = leaveSuccessorUid,
+            busy = busy,
+            onSuccessorChange = { leaveSuccessorUid = it },
+            onConfirm = {
+                scope.launch {
+                    busy = true
+                    try {
+                        val group = g ?: error("No group selected")
+                        repository.leaveGroup(
+                            groupId = group.id,
+                            uid = uid,
+                            fallbackMemberName = myName,
+                            successorUid = leaveSuccessorUid
+                        )
+                        showLeaveDialog = false
+                        val remaining = refreshGroups()
+                        selected = remaining.firstOrNull { it.id == group.id }
+                        if (selected == null) {
+                            expenses = emptyList()
+                            settlements = emptyList()
+                            formerMembers = emptyList()
+                            memberEvents = emptyList()
+                            page = Page.GROUPS
+                        } else {
+                            refreshGroupData(selected!!)
+                            page = Page.GROUPS
                         }
-                        if (currentGroup.members.size <= 1) {
-                            Text("Add another member before leaving this group.", color = MaterialTheme.colorScheme.error)
-                        }
+                        message = "You left ${group.name}. Your historical transactions were retained."
+                    } catch (e: Exception) {
+                        message = e.localizedMessage ?: "Could not leave this group."
                     }
+                    busy = false
                 }
             },
-            confirmButton = {
-                TextButton(
-                    enabled = !busy && currentGroup != null && (!isOwner || successor != null),
-                    onClick = {
-                        scope.launch {
-                            busy = true
-                            try {
-                                val group = currentGroup ?: error("No group selected")
-                                repository.leaveGroup(
-                                    groupId = group.id,
-                                    uid = uid,
-                                    fallbackMemberName = myName,
-                                    successorUid = leaveSuccessorUid
-                                )
-                                showLeaveDialog = false
-                                val remaining = refreshGroups()
-                                selected = remaining.firstOrNull { it.id == group.id }
-                                if (selected == null) {
-                                    expenses = emptyList()
-                                    settlements = emptyList()
-                                    formerMembers = emptyList()
-                                    memberEvents = emptyList()
-                                    page = Page.GROUPS
-                                } else {
-                                    refreshGroupData(selected!!)
-                                    page = Page.GROUPS
-                                }
-                                message = "You left ${group.name}. Your historical transactions were retained."
-                            } catch (e: Exception) {
-                                message = e.localizedMessage ?: "Could not leave this group."
-                            }
-                            busy = false
-                        }
-                    }
-                ) { Text("Confirm leave", color = MaterialTheme.colorScheme.error) }
-            },
-            dismissButton = {
-                TextButton(enabled = !busy, onClick = { showLeaveDialog = false }) { Text("Cancel") }
-            }
+            onDismiss = { showLeaveDialog = false }
         )
     }
 
