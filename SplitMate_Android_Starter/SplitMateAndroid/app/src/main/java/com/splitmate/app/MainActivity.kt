@@ -658,38 +658,29 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
             Page.CATEGORIES -> {
                 if (g == null) Text("Select a group first.")
                 else {
-                    Text("Spending categories", style = MaterialTheme.typography.headlineSmall)
-                    val totals = expenses.groupBy { it.category }.mapValues { it.value.sumOf { e -> e.amount } }.toList().sortedByDescending { it.second }
-                    val max = (totals.maxOfOrNull { it.second } ?: 1.0).coerceAtLeast(1.0)
-                    totals.forEach { (name, value) ->
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            CategoryIcon(name, 38.dp)
-                            Column(Modifier.weight(1f)) {
-                                Text(name, style = MaterialTheme.typography.titleSmall)
-                                Text("₹${"%.2f".format(value)}", style = MaterialTheme.typography.bodySmall, color = Color(0xFF667085))
+                    SpendingCategoriesSection(
+                        group = g,
+                        expenses = expenses,
+                        categories = categories,
+                        categoryToAdd = categoryToAdd,
+                        busy = busy,
+                        onCategoryToAddChange = { categoryToAdd = it },
+                        onAddCategory = {
+                            scope.launch {
+                                busy = true
+                                try {
+                                    val updated = (categories + categoryToAdd.trim()).distinct()
+                                    repository.updateCategories(g.id, updated)
+                                    categories = updated
+                                    categoryToAdd = ""
+                                    message = "Category added"
+                                } catch (e: Exception) {
+                                    message = "Category save failed: ${e.localizedMessage}"
+                                }
+                                busy = false
                             }
                         }
-                        LinearProgressIndicator(progress = { (value / max).toFloat() }, modifier = Modifier.fillMaxWidth(), color = when (name.lowercase()) {
-                            "food & drinks" -> Color(0xFFE45F78)
-                            "groceries" -> Color(0xFF2563EB)
-                            "travel", "transport" -> Color(0xFF0B8F70)
-                            "shopping" -> Color(0xFF7C3AED)
-                            else -> Color(0xFFD97706)
-                        })
-                    }
-                    OutlinedTextField(categoryToAdd, { categoryToAdd = it }, label = { Text("New category") }, modifier = Modifier.fillMaxWidth())
-                    Button(enabled = categoryToAdd.isNotBlank() && categoryToAdd.trim() !in categories && !busy, onClick = {
-                        scope.launch {
-                            busy = true
-                            try {
-                                val updated = (categories + categoryToAdd.trim()).distinct()
-                                repository.updateCategories(g.id, updated)
-                                categories = updated; categoryToAdd = ""; message = "Category added"
-                            } catch (e: Exception) { message = "Category save failed: ${e.localizedMessage}" }
-                            busy = false
-                        }
-                    }) { Text("Add category") }
-                    categories.forEach { Text("• $it") }
+                    )
                 }
             }
 
