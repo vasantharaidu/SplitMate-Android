@@ -792,12 +792,9 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
             onDismiss = { expenseToDelete = null }
         )
     }
-    if (exitDialog) AlertDialog(
-        onDismissRequest = { exitDialog = false },
-        title = { Text("Exit Pangu?") },
-        text = { Text("Your cloud data remains saved. This only closes the app.") },
-        confirmButton = { TextButton(onClick = { exitDialog = false; (context as? Activity)?.finishAffinity() }) { Text("Exit") } },
-        dismissButton = { TextButton(onClick = { exitDialog = false }) { Text("Cancel") } }
+    if (exitDialog) ExitPanguDialog(
+        onExit = { exitDialog = false; (context as? Activity)?.finishAffinity() },
+        onDismiss = { exitDialog = false }
     )
     if (showLeaveDialog) {
         LeaveGroupDialog(
