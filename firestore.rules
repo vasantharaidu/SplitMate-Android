@@ -194,14 +194,16 @@ service cloud.firestore {
     function canMembershipUpdate(groupId) {
       let eventId = request.resource.data.lastMembershipEventId;
       let eventPath = /databases/$(database)/documents/groups/$(groupId)/memberEvents/$(eventId);
-      let event = getAfter(eventPath);
-      return event.data.action == 'rejoined'
-          ? canRejoinMember(groupId)
-          : event.data.action == 'removed'
-            ? canRemoveMember(groupId)
-            : event.data.action == 'left'
-              ? canLeaveGroup(groupId)
-              : false;
+      return existsAfter(eventPath)
+          && (
+            getAfter(eventPath).data.action == 'rejoined'
+              ? canRejoinMember(groupId)
+              : getAfter(eventPath).data.action == 'removed'
+                ? canRemoveMember(groupId)
+                : getAfter(eventPath).data.action == 'left'
+                  ? canLeaveGroup(groupId)
+                  : false
+          );
     }
 
     function canUpdateGroup(groupId) {
