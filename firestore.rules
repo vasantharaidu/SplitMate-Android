@@ -5,13 +5,29 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function groupPath(groupId) {
+      return /databases/$(database)/documents/groups/$(groupId);
+    }
+
+    function invitePath(inviteCode) {
+      return /databases/$(database)/documents/invites/$(inviteCode);
+    }
+
     function isGroupMember(groupId) {
       return signedIn()
-        && request.auth.uid in get(/databases/$(database)/documents/groups/$(groupId)).data.memberIds;
+        && request.auth.uid in get(groupPath(groupId)).data.memberIds;
     }
 
     function isGroupOwner() {
       return signedIn() && resource.data.ownerUid == request.auth.uid;
+    }
+
+    function hasCurrentInvite(groupId) {
+      let code = get(groupPath(groupId)).data.inviteCode;
+      return code is string
+        && exists(invitePath(code))
+        && get(invitePath(code)).data.groupId == groupId
+        && get(invitePath(code)).data.inviteCode == code;
     }
 
     match /groups/{groupId} {
@@ -27,24 +43,30 @@ service cloud.firestore {
       allow read: if signedIn()
         && request.auth.uid in resource.data.memberIds;
 
-      // Members can join themselves, update categories as owner, or leave.
-      // A departing owner must transfer ownership to a remaining active member.
       allow update: if signedIn() && (
+        // Join only with the group's current, live invitation.
         (
           !(request.auth.uid in resource.data.memberIds)
+          && !(request.auth.uid in (resource.data.formerMemberIds is list
+            ? resource.data.formerMemberIds : []))
+          && hasCurrentInvite(groupId)
           && request.auth.uid in request.resource.data.memberIds
           && request.resource.data.memberIds.size() == resource.data.memberIds.size() + 1
+          && request.resource.data.memberIds.hasAll(resource.data.memberIds)
           && request.resource.data.memberNames is map
           && request.resource.data.memberNames[request.auth.uid] is string
+          && request.resource.data.memberNames.diff(resource.data.memberNames).addedKeys().hasOnly([request.auth.uid])
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds', 'memberNames'])
         )
         ||
+        // Only the owner can change group categories.
         (
           isGroupOwner()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['categories'])
           && request.resource.data.categories is list
         )
         ||
+        // A member may update only their own display-name entry.
         (
           request.auth.uid in resource.data.memberIds
           && request.resource.data.memberIds == resource.data.memberIds
@@ -54,6 +76,53 @@ service cloud.firestore {
           && request.resource.data.memberNames.diff(resource.data.memberNames).affectedKeys().hasOnly([request.auth.uid])
         )
         ||
+        // An active member may re-add one former member; history remains intact.
+        (
+          request.auth.uid in resource.data.memberIds
+          && request.resource.data.memberIds is list
+          && request.resource.data.memberIds.size() == resource.data.memberIds.size() + 1
+          && request.resource.data.memberIds.hasAll(resource.data.memberIds)
+          && request.resource.data.memberNames is map
+          && request.resource.data.formerMemberIds is list
+          && resource.data.formerMemberIds is list
+          && request.resource.data.formerMemberIds.size() == resource.data.formerMemberIds.size() - 1
+          && resource.data.formerMemberIds.hasAll(request.resource.data.formerMemberIds)
+          && request.resource.data.memberNames.diff(resource.data.memberNames).addedKeys().size() == 1
+          && request.resource.data.memberNames.diff(resource.data.memberNames).addedKeys().hasOnly(resource.data.formerMemberIds)
+          && request.resource.data.memberNames.diff(resource.data.memberNames).addedKeys().hasOnly(
+            request.resource.data.memberIds
+          )
+          && request.resource.data.lastMembershipEventId is string
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'memberIds', 'memberNames', 'formerMemberIds', 'lastMembershipEventId'
+          ])
+        )
+        ||
+        // Any active member may remove one other member, but not themselves.
+        (
+          request.auth.uid in resource.data.memberIds
+          && request.auth.uid in request.resource.data.memberIds
+          && request.resource.data.memberIds is list
+          && request.resource.data.memberIds.size() == resource.data.memberIds.size() - 1
+          && resource.data.memberIds.hasAll(request.resource.data.memberIds)
+          && request.resource.data.memberNames is map
+          && request.resource.data.memberNames.diff(resource.data.memberNames).removedKeys().size() == 1
+          && !request.resource.data.memberNames.diff(resource.data.memberNames).removedKeys().hasAny([request.auth.uid])
+          && request.resource.data.formerMemberIds is list
+          && resource.data.formerMemberIds is list
+          && request.resource.data.formerMemberIds.size() == resource.data.formerMemberIds.size() + 1
+          && request.resource.data.formerMemberIds.hasAll(resource.data.formerMemberIds)
+          && request.resource.data.memberNames.diff(resource.data.memberNames).removedKeys().hasOnly(
+            request.resource.data.formerMemberIds
+          )
+          && request.resource.data.ownerUid == resource.data.ownerUid
+          && request.resource.data.lastMembershipEventId is string
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'memberIds', 'memberNames', 'formerMemberIds', 'lastMembershipEventId'
+          ])
+        )
+        ||
+        // A member may leave; an owner must transfer ownership to a remaining member.
         (
           request.auth.uid in resource.data.memberIds
           && !(request.auth.uid in request.resource.data.memberIds)
@@ -61,6 +130,8 @@ service cloud.firestore {
           && request.resource.data.memberNames is map
           && request.resource.data.memberIds.size() == resource.data.memberIds.size() - 1
           && resource.data.memberIds.hasAll(request.resource.data.memberIds)
+          && request.resource.data.memberNames.diff(resource.data.memberNames).removedKeys().hasOnly([request.auth.uid])
+          && request.resource.data.memberNames.diff(resource.data.memberNames).removedKeys().size() == 1
           && request.resource.data.formerMemberIds is list
           && request.auth.uid in request.resource.data.formerMemberIds
           && request.resource.data.lastMembershipEventId is string
@@ -88,12 +159,10 @@ service cloud.firestore {
 
       allow delete: if false;
 
-      // Membership activity is visible only to current group members.
-      // Events can only be written by the authenticated actor and use the
-      // two event types currently created by the Android app.
       match /memberEvents/{eventId} {
         allow read: if isGroupMember(groupId);
         allow create: if isGroupMember(groupId)
+          && getAfter(groupPath(groupId)).data.lastMembershipEventId == eventId
           && request.resource.data.keys().hasOnly([
             'action', 'actorUid', 'actorName',
             'targetUid', 'targetName', 'createdAt'
@@ -103,6 +172,9 @@ service cloud.firestore {
           && request.resource.data.actorName is string
           && request.resource.data.targetUid is string
           && request.resource.data.targetName is string
+          && (request.resource.data.action != 'left' || request.resource.data.targetUid == request.auth.uid)
+          && (request.resource.data.action != 'removed' || request.resource.data.targetUid != request.auth.uid)
+          && (request.resource.data.action != 'rejoined' || request.resource.data.targetUid != request.auth.uid)
           && request.resource.data.createdAt is int;
         allow update, delete: if false;
       }
@@ -115,13 +187,11 @@ service cloud.firestore {
           && request.resource.data.amount is number
           && request.resource.data.amount > 0
           && request.resource.data.paidBy is string
-          && request.resource.data.paidBy in get(/databases/$(database)/documents/groups/$(groupId)).data.memberIds
+          && request.resource.data.paidBy in get(groupPath(groupId)).data.memberIds
           && request.resource.data.shares is map
-          && request.resource.data.shares.keys().hasOnly(get(/databases/$(database)/documents/groups/$(groupId)).data.memberIds)
-          && request.resource.data.shares.keys().hasAll(get(/databases/$(database)/documents/groups/$(groupId)).data.memberIds);
+          && request.resource.data.shares.keys().hasOnly(get(groupPath(groupId)).data.memberIds)
+          && request.resource.data.shares.keys().hasAll(get(groupPath(groupId)).data.memberIds);
 
-        // Current group members may edit expense details and split values,
-        // but cannot change the original payer, membership keys, or delete records.
         allow update: if isGroupMember(groupId)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'title', 'amount', 'category', 'shares'
@@ -138,7 +208,6 @@ service cloud.firestore {
         allow delete: if isGroupMember(groupId);
       }
 
-      // Immutable audit trail for expense additions and deletions.
       match /expenseEvents/{eventId} {
         allow read: if isGroupMember(groupId);
         allow create: if isGroupMember(groupId)
@@ -160,33 +229,41 @@ service cloud.firestore {
 
       match /settlements/{settlementId} {
         allow read: if isGroupMember(groupId);
-
         allow create: if isGroupMember(groupId)
           && request.resource.data.fromUid is string
           && request.resource.data.toUid is string
           && request.resource.data.fromUid != request.resource.data.toUid
-          && request.resource.data.fromUid in get(/databases/$(database)/documents/groups/$(groupId)).data.memberIds
-          && request.resource.data.toUid in get(/databases/$(database)/documents/groups/$(groupId)).data.memberIds
+          && request.resource.data.fromUid in get(groupPath(groupId)).data.memberIds
+          && request.resource.data.toUid in get(groupPath(groupId)).data.memberIds
           && request.resource.data.fromName is string
           && request.resource.data.toName is string
           && request.resource.data.amount is number
           && request.resource.data.amount > 0
           && request.resource.data.recordedBy == request.auth.uid
           && request.resource.data.createdAt is int;
-
         allow update, delete: if false;
       }
     }
 
     match /invites/{inviteCode} {
       allow read: if signedIn();
+
+      // Invite creation must match the group's post-write invite code. This
+      // supports both initial creation and atomic owner rotation.
       allow create: if signedIn()
         && request.resource.data.inviteCode == inviteCode
         && request.resource.data.groupId is string
         && request.resource.data.groupName is string
-        && isGroupMember(request.resource.data.groupId)
-        && get(/databases/$(database)/documents/groups/$(request.resource.data.groupId)).data.inviteCode == inviteCode;
-      allow update, delete: if false;
+        && get(groupPath(request.resource.data.groupId)).data.ownerUid == request.auth.uid
+        && getAfter(groupPath(request.resource.data.groupId)).data.inviteCode == inviteCode;
+
+      // Only the owner may remove an obsolete invite during rotation.
+      allow delete: if signedIn()
+        && resource.data.groupId is string
+        && get(groupPath(resource.data.groupId)).data.ownerUid == request.auth.uid
+        && getAfter(groupPath(resource.data.groupId)).data.inviteCode != inviteCode;
+
+      allow update: if false;
     }
   }
 }
