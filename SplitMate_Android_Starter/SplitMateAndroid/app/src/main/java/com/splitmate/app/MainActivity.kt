@@ -108,26 +108,6 @@ private fun pageAccent(page: Page): Color = when (page) {
     Page.SETTINGS -> Color(0xFF287A78)
 }
 
-@Composable
-private fun CategoryIcon(category: String, size: androidx.compose.ui.unit.Dp = 42.dp) {
-    val key = category.lowercase()
-    val (glyph, tint, background) = when {
-        "food" in key || "drink" in key -> Triple(Icons.Default.Restaurant, Color(0xFFE45F78), Color(0xFFFFE8EE))
-        "grocer" in key || "shop" in key -> Triple(Icons.Default.ShoppingCart, Color(0xFF2563EB), Color(0xFFE8F0FF))
-        "travel" in key || "transport" in key -> Triple(Icons.Default.DirectionsCar, Color(0xFF0B8F70), Color(0xFFE1F7ED))
-        "accommodation" in key || "rent" in key -> Triple(Icons.Default.HomeWork, Color(0xFF7C3AED), Color(0xFFF1EAFE))
-        "medical" in key -> Triple(Icons.Default.MedicalServices, Color(0xFFDC2626), Color(0xFFFFE8E8))
-        "entertainment" in key -> Triple(Icons.Default.LocalActivity, Color(0xFFD97706), Color(0xFFFFF2D8))
-        "utilities" in key -> Triple(Icons.Default.AccountBalanceWallet, Color(0xFF0891B2), Color(0xFFE0F7FA))
-        else -> Triple(Icons.Default.MoreHoriz, Color(0xFF64748B), Color(0xFFF1F5F9))
-    }
-    Surface(modifier = Modifier.size(size), color = background, shape = RoundedCornerShape(14.dp)) {
-        androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-            Icon(glyph, contentDescription = category, tint = tint, modifier = Modifier.size(size * 0.48f))
-        }
-    }
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
