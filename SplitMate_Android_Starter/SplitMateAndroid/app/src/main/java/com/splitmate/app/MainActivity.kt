@@ -69,21 +69,7 @@ private fun newInviteToken(): String = ByteArray(32).also { SecureRandom().nextB
 
 private val baseCategories = listOf("Food & Drinks", "Groceries", "Travel", "Transport", "Accommodation", "Shopping", "Entertainment", "Utilities", "Medical", "Rent", "Other")
 
-private fun settleSuggestions(members: List<Friend>, balances: Map<String, Double>): List<SettlementSuggestion> {
-    val debtors = members.mapNotNull { m -> (-(balances[m.uid] ?: 0.0)).takeIf { it > .01 }?.let { m to it } }.toMutableList()
-    val creditors = members.mapNotNull { m -> (balances[m.uid] ?: 0.0).takeIf { it > .01 }?.let { m to it } }.toMutableList()
-    val out = mutableListOf<SettlementSuggestion>()
-    var d = 0; var c = 0
-    while (d < debtors.size && c < creditors.size) {
-        val amount = minOf(debtors[d].second, creditors[c].second)
-        out += SettlementSuggestion(debtors[d].first, creditors[c].first, amount)
-        debtors[d] = debtors[d].first to (debtors[d].second - amount)
-        creditors[c] = creditors[c].first to (creditors[c].second - amount)
-        if (debtors[d].second < .01) d++
-        if (creditors[c].second < .01) c++
-    }
-    return out
-}
+
 
 class MainActivity : ComponentActivity() {
     private val invite = MutableStateFlow<String?>(null)
