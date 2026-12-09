@@ -113,18 +113,26 @@ private fun PanguAuthScreen(onAuthenticated: () -> Unit) {
             }
         }
         if (mode == "Phone") {
-            Text("Phone number sign-in", style = MaterialTheme.typography.titleLarge)
+            Text(if (registering) "Create a phone account" else "Phone number sign-in", style = MaterialTheme.typography.titleLarge)
+            if (registering) {
+                OutlinedTextField(displayName, { displayName = it }, label = { Text("Your display name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(email, { email = it }, label = { Text("Email address") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(password, { password = it }, label = { Text("Password (minimum 6 characters)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            }
             OutlinedTextField(phone, { phone = it }, label = { Text("Phone number with country code") }, placeholder = { Text("+919876543210") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             if (verificationId == null) {
-                Button(onClick = { registering = false; sendPhoneCode() }, enabled = !busy && phone.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text(if (busy) "Please wait…" else "Send SMS verification code") }
+                Button(onClick = { sendPhoneCode() }, enabled = !busy && phone.isNotBlank() && (!registering || (displayName.isNotBlank() && email.contains("@") && password.length >= 6)), modifier = Modifier.fillMaxWidth()) { Text(if (busy) "Please wait…" else if (registering) "Verify mobile number to create account" else "Send SMS verification code") }
             } else {
                 OutlinedTextField(otp, { otp = it.filter(Char::isDigit).take(6) }, label = { Text("6-digit SMS code") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 Button(onClick = {
                     val id = verificationId
                     if (id.isNullOrBlank() || otp.length < 6) error = "Enter the 6-digit code."
                     else completePhone(PhoneAuthProvider.getCredential(id, otp))
-                }, enabled = !busy && otp.length == 6, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "Verifying…" else "Verify and sign in") }
+                }, enabled = !busy && otp.length == 6, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "Verifying…" else if (registering) "Verify and create account" else "Verify and sign in") }
                 TextButton(onClick = { verificationId = null; otp = ""; info = ""; sendPhoneCode() }) { Text("Resend code") }
+            }
+            TextButton(onClick = { registering = !registering; verificationId = null; otp = ""; error = ""; info = "" }) {
+                Text(if (registering) "Already have an account? Sign in" else "New to Pangu? Create account")
             }
             Text("Use the same verified number whenever you sign in on a new device.", style = MaterialTheme.typography.bodySmall)
         } else {
