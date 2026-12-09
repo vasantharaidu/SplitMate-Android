@@ -6,8 +6,10 @@ const {
   assertFails
 } = require("@firebase/rules-unit-testing");
 const {
+  collection,
   doc,
   getDoc,
+  getDocs,
   setDoc,
   writeBatch
 } = require("firebase/firestore");
@@ -232,5 +234,71 @@ describe("Pangu Firestore authorization", () => {
     batch.set(doc(db, "groups", GROUP_ID, "memberEvents", "bad-owner-leave-event"),
       eventData("left", "owner", "owner"));
     await assertFails(batch.commit());
+  });
+ 
+  it("allows a signed-in user to get an invite but denies invite enumeration", async () => {
+    const db = testEnv.authenticatedContext("outsider").firestore();
+    await assertSucceeds(getDoc(doc(db, "invites", INVITE_CODE)));
+    await assertFails(getDocs(collection(db, "invites")));
+  });
+
+  it("allows the owner to rotate an invitation atomically", async () => {
+    const db = testEnv.authenticatedContext("owner").firestore();
+    const batch = writeBatch(db);
+    batch.update(groupRef(db), { inviteCode: "invite-next" });
+    batch.set(doc(db, "invites", "invite-next"), {
+      groupId: GROUP_ID, groupName: "Test group", inviteCode: "invite-next"
+    });
+    batch.delete(doc(db, "invites", INVITE_CODE));
+    await assertSucceeds(batch.commit());
+  });
+
+  it("denies a non-owner from rotating an invitation", async () => {
+    const db = testEnv.authenticatedContext("member").firestore();
+    const batch = writeBatch(db);
+    batch.update(groupRef(db), { inviteCode: "invite-next" });
+    batch.set(doc(db, "invites", "invite-next"), {
+      groupId: GROUP_ID, groupName: "Test group", inviteCode: "invite-next"
+    });
+    batch.delete(doc(db, "invites", INVITE_CODE));
+    await assertFails(batch.commit());
+  });
+
+  it("denies standalone or spoofed membership audit events", async () => {
+    const db = testEnv.authenticatedContext("member").firestore();
+    await assertFails(setDoc(doc(db, "groups", GROUP_ID, "memberEvents", "fake-event"),
+      eventData("removed", "owner", "former")));
+  });
+
+  it("allows a group member to create an expense for current members", async () => {
+    const db = testEnv.authenticatedContext("member").firestore();
+    await assertSucceeds(setDoc(doc(db, "groups", GROUP_ID, "expenses", "expense-1"), {
+      title: "Dinner", amount: 100, paidBy: "member", paidByName: "Member",
+      shares: { owner: 50, member: 50 }, category: "Food", createdAt: Date.now()
+    }));
+  });
+
+  it("denies an expense containing a non-member share", async () => {
+    const db = testEnv.authenticatedContext("member").firestore();
+    await assertFails(setDoc(doc(db, "groups", GROUP_ID, "expenses", "expense-bad"), {
+      title: "Dinner", amount: 100, paidBy: "member", paidByName: "Member",
+      shares: { owner: 50, member: 25, outsider: 25 }, category: "Food", createdAt: Date.now()
+    }));
+  });
+
+  it("allows a member to record a settlement between current members", async () => {
+    const db = testEnv.authenticatedContext("member").firestore();
+    await assertSucceeds(setDoc(doc(db, "groups", GROUP_ID, "settlements", "settlement-1"), {
+      fromUid: "member", fromName: "Member", toUid: "owner", toName: "Owner",
+      amount: 25, recordedBy: "member", createdAt: Date.now()
+    }));
+  });
+
+  it("denies a settlement with a spoofed recorder", async () => {
+    const db = testEnv.authenticatedContext("member").firestore();
+    await assertFails(setDoc(doc(db, "groups", GROUP_ID, "settlements", "settlement-bad"), {
+      fromUid: "member", fromName: "Member", toUid: "owner", toName: "Owner",
+      amount: 25, recordedBy: "owner", createdAt: Date.now()
+    }));
   });
 });
