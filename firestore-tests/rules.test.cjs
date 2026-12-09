@@ -100,9 +100,12 @@ describe("Pangu Firestore authorization", () => {
       uid: "new-user",
       createdAt: Date.now()
     }));
-    const adminDb = testEnv.unauthenticatedContext().firestore();
-    const group = await getDoc(groupRef(adminDb));
-    if (group.data().memberIds.includes("new-user")) {
+    let memberIds = [];
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const group = await getDoc(groupRef(context.firestore()));
+      memberIds = group.data().memberIds;
+    });
+    if (memberIds.includes("new-user")) {
       throw new Error("Creating an invite claim must not itself join the group");
     }
   });
