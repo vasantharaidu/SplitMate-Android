@@ -730,41 +730,33 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
     }
 
     if (showCreateGroup) {
-        AlertDialog(
-            onDismissRequest = { if (!isSubmitting) showCreateGroup = false },
-            title = { Text("Create new group") },
-            text = {
-                OutlinedTextField(value = groupName, onValueChange = { groupName = it }, label = { Text("Group name") }, singleLine = true, enabled = !isSubmitting)
-            },
-            confirmButton = {
-                Button(
-                    enabled = !isSubmitting && !loading && groupName.isNotBlank(),
-                    onClick = {
-                        if (isSubmitting) return@Button
-                        isSubmitting = true
-                        scope.launch {
-                            try {                                val name = groupName.trim()
-                                val memberName = creatorDisplayName
-                                val code = newInviteToken()
-                                val created = repository.createGroup(name, code, uid, memberName, baseCategories)
-                                groups = groups + created
-                                groupName = ""
-                                showCreateGroup = false
-                                openGroup(created)
-                                message = "Group created"
-                            } catch (e: Exception) {
-                                message = "Create failed: ${e.localizedMessage}"
-                            } finally {
-                                isSubmitting = false
-                            }
-                        }
+        CreateGroupDialog(
+            groupName = groupName,
+            isSubmitting = isSubmitting,
+            loading = loading,
+            onGroupNameChange = { groupName = it },
+            onCreate = {
+                if (isSubmitting) return@CreateGroupDialog
+                isSubmitting = true
+                scope.launch {
+                    try {
+                        val name = groupName.trim()
+                        val memberName = creatorDisplayName
+                        val code = newInviteToken()
+                        val created = repository.createGroup(name, code, uid, memberName, baseCategories)
+                        groups = groups + created
+                        groupName = ""
+                        showCreateGroup = false
+                        openGroup(created)
+                        message = "Group created"
+                    } catch (e: Exception) {
+                        message = "Create failed: ${e.localizedMessage}"
+                    } finally {
+                        isSubmitting = false
                     }
-                ) {
-                    if (isSubmitting) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
-                    else Text("Create")
                 }
             },
-            dismissButton = { TextButton(enabled = !isSubmitting, onClick = { showCreateGroup = false }) { Text("Cancel") } }
+            onDismiss = { showCreateGroup = false }
         )
     }
     expenseToDelete?.let { expense ->        AlertDialog(
