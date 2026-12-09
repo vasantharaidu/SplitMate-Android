@@ -143,4 +143,88 @@ class FirestoreRepository(
             settlements = settlements
         )
     }
+
+
+    suspend fun joinGroup(inviteCode: String, uid: String, displayName: String): String {
+        val invite = firestore.collection("invites").document(inviteCode).get().await()
+        require(invite.exists() && invite.getString("inviteCode") == inviteCode) {
+            "Invite code not found"
+        }
+        val groupId = invite.getString("groupId") ?: error("Invalid invite")
+        firestore.collection("groups").document(groupId).update(
+            mapOf(
+                "memberIds" to com.google.firebase.firestore.FieldValue.arrayUnion(uid),
+                "memberNames.$uid" to displayName.trim()
+            )
+        ).await()
+        return groupId
+    }
+
+    suspend fun rotateInvite(groupId: String, oldCode: String, newCode: String, groupName: String) {
+        val groupRef = firestore.collection("groups").document(groupId)
+        val batch = firestore.batch()
+        batch.update(groupRef, "inviteCode", newCode)
+        batch.set(
+            firestore.collection("invites").document(newCode),
+            mapOf("groupId" to groupId, "groupName" to groupName, "inviteCode" to newCode)
+        )
+        batch.delete(firestore.collection("invites").document(oldCode))
+        batch.commit().await()
+    }
+
+    suspend fun rejoinMember(groupId: String, actorUid: String, actorName: String, former: Friend) {
+        val groupRef = firestore.collection("groups").document(groupId)
+        val batch = firestore.batch()
+        val eventRef = groupRef.collection("memberEvents").document()
+        batch.update(groupRef, mapOf(
+            "memberIds" to com.google.firebase.firestore.FieldValue.arrayUnion(former.uid),
+            "memberNames.${former.uid}" to former.name,
+            "formerMemberIds" to com.google.firebase.firestore.FieldValue.arrayRemove(former.uid),
+            "lastMembershipEventId" to eventRef.id
+        ))
+        batch.set(eventRef, mapOf(
+            "action" to "rejoined",
+            "actorUid" to actorUid,
+            "actorName" to actorName,
+            "targetUid" to former.uid,
+            "targetName" to former.name,
+            "createdAt" to System.currentTimeMillis()
+        ))
+        batch.commit().await()
+    }
+
+    suspend fun recordSettlement(groupId: String, suggestion: SettlementSuggestion, recordedBy: String) {
+        firestore.collection("groups").document(groupId).collection("settlements")
+            .add(mapOf(
+                "fromUid" to suggestion.from.uid,
+                "fromName" to suggestion.from.name,
+                "toUid" to suggestion.to.uid,
+                "toName" to suggestion.to.name,
+                "amount" to suggestion.amount,
+                "recordedBy" to recordedBy,
+                "createdAt" to System.currentTimeMillis()
+            )).await()
+    }
+
+    suspend fun removeMember(groupId: String, actorUid: String, actorName: String, target: Friend) {
+        val groupRef = firestore.collection("groups").document(groupId)
+        val batch = firestore.batch()
+        val eventRef = groupRef.collection("memberEvents").document()
+        batch.update(groupRef, mapOf(
+            "memberIds" to com.google.firebase.firestore.FieldValue.arrayRemove(target.uid),
+            "memberNames.${target.uid}" to com.google.firebase.firestore.FieldValue.delete(),
+            "formerMemberIds" to com.google.firebase.firestore.FieldValue.arrayUnion(target.uid),
+            "lastMembershipEventId" to eventRef.id
+        ))
+        batch.set(eventRef, mapOf(
+            "action" to "removed",
+            "actorUid" to actorUid,
+            "actorName" to actorName,
+            "targetUid" to target.uid,
+            "targetName" to target.name,
+            "createdAt" to System.currentTimeMillis()
+        ))
+        batch.commit().await()
+    }
+
 }
