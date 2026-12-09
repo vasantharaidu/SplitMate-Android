@@ -846,9 +846,9 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                         }
                     }
                     if (groupSection == "Settle up") {
+                        Text("Settlement history (${settlements.size})", style = MaterialTheme.typography.titleLarge)
+                        settlements.sortedByDescending { it.createdAt }.forEach { s -> Text("${currentMemberName(s.fromUid, s.fromName)} paid ${currentMemberName(s.toUid, s.toName)} ₹${"%.2f".format(s.amount)}") }
                     }
-                    Text("Settlement history (${settlements.size})", style = MaterialTheme.typography.titleLarge)
-                    settlements.sortedByDescending { it.createdAt }.forEach { s -> Text("${currentMemberName(s.fromUid, s.fromName)} paid ${currentMemberName(s.toUid, s.toName)} ₹${"%.2f".format(s.amount)}") }                    }
 
                 }
             }
