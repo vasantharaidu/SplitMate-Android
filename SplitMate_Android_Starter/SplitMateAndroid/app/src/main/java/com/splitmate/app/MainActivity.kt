@@ -53,8 +53,6 @@ import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.PhoneAuthProvider
 import com.google.firebase.auth.PhoneAuthOptions
 import com.google.firebase.auth.UserProfileChangeRequest
-import com.google.firebase.firestore.FieldValue
-import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
@@ -133,7 +131,6 @@ private fun CategoryIcon(category: String, size: androidx.compose.ui.unit.Dp = 4
 @Composable
 fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
     val auth = remember { FirebaseAuth.getInstance() }
-    val db = remember { FirebaseFirestore.getInstance() }
     val repository = remember { FirestoreRepository(db) }
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("pangu_preferences", android.content.Context.MODE_PRIVATE) }
@@ -1193,56 +1190,12 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                             busy = true
                             try {
                                 val group = currentGroup ?: error("No group selected")
-                                val groupRef = db.collection("groups").document(group.id)
-                                val freshGroup = groupRef.get().await()
-                                require(freshGroup.exists()) { "This group no longer exists." }
-                                val activeIds = freshGroup.get("memberIds") as? List<String> ?: emptyList()
-                                require(uid in activeIds) { "You are no longer an active member of this group." }
-                                val names = freshGroup.get("memberNames") as? Map<String, String> ?: emptyMap()
-                                val activeMembers = activeIds.map { Friend(it, names[it] ?: "Member") }
-                                val ownerUid = freshGroup.getString("ownerUid") ?: activeIds.firstOrNull().orEmpty()
-                                val freshExpenses = groupRef.collection("expenses").get().await().documents.map { d ->
-                                    val shares = d.get("shares") as? Map<String, Double> ?: emptyMap()
-                                    Triple(d.getString("paidBy") ?: "", d.getDouble("amount") ?: 0.0, shares)
-                                }
-                                val freshSettlements = groupRef.collection("settlements").get().await().documents.map { d ->
-                                    Triple(d.getString("fromUid") ?: "", d.getString("toUid") ?: "", d.getDouble("amount") ?: 0.0)
-                                }
-                                var latestBalance = 0.0
-                                freshExpenses.forEach { (payer, amount, shares) ->
-                                    if (payer == uid) latestBalance += amount
-                                    latestBalance -= shares[uid] ?: 0.0
-                                }
-                                freshSettlements.forEach { (from, to, amount) ->
-                                    if (from == uid) latestBalance += amount
-                                    if (to == uid) latestBalance -= amount
-                                }
-                                require(abs(latestBalance) < 0.01) {
-                                    "You cannot leave yet. Your outstanding balance is ₹${"%.2f".format(abs(latestBalance))}. Settle it first."
-                                }
-                                val batch = db.batch()
-                                val eventRef = groupRef.collection("memberEvents").document()
-                                val updates = mutableMapOf<String, Any>(
-                                    "memberIds" to FieldValue.arrayRemove(uid),
-                                    "memberNames.$uid" to FieldValue.delete(),
-                                    "formerMemberIds" to FieldValue.arrayUnion(uid),
-                                    "lastMembershipEventId" to eventRef.id
+                                repository.leaveGroup(
+                                    groupId = group.id,
+                                    uid = uid,
+                                    fallbackMemberName = myName,
+                                    successorUid = leaveSuccessorUid
                                 )
-                                if (ownerUid == uid) {
-                                    require(activeMembers.size > 1) { "Add another member before the owner leaves." }
-                                    require(leaveSuccessorUid in activeIds && leaveSuccessorUid != uid) { "Choose a valid new owner." }
-                                    updates["ownerUid"] = leaveSuccessorUid
-                                }
-                                batch.update(groupRef, updates)
-                                batch.set(eventRef, mapOf(
-                                    "action" to "left",
-                                    "actorUid" to uid,
-                                    "actorName" to (activeMembers.firstOrNull { it.uid == uid }?.name ?: myName),
-                                    "targetUid" to uid,
-                                    "targetName" to (activeMembers.firstOrNull { it.uid == uid }?.name ?: myName),
-                                    "createdAt" to System.currentTimeMillis()
-                                ))
-                                batch.commit().await()
                                 showLeaveDialog = false
                                 val remaining = refreshGroups()
                                 selected = remaining.firstOrNull { it.id == group.id }
