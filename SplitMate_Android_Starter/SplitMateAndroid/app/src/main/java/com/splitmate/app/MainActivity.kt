@@ -954,12 +954,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                         scope.launch {
                             busy = true
                             try {
-                                val memberships = db.collection("groups").whereArrayContains("memberIds", uid).get().await()
-                                val batch = db.batch()
-                                memberships.documents.forEach { groupDoc ->
-                                    batch.update(groupDoc.reference, "memberNames.$uid", updatedName)
-                                }
-                                if (!memberships.isEmpty) batch.commit().await()
+                                repository.updateMemberDisplayName(uid, updatedName)
                                 auth.currentUser?.updateProfile(
                                     UserProfileChangeRequest.Builder().setDisplayName(updatedName).build()
                                 )?.await()
@@ -1096,10 +1091,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                                 val name = groupName.trim()
                                 val memberName = creatorDisplayName
                                 val code = newInviteToken()
-                                val ref = db.collection("groups").document()
-                                ref.set(mapOf("name" to name, "inviteCode" to code, "memberIds" to listOf(uid), "memberNames" to mapOf(uid to memberName), "ownerUid" to uid, "createdAt" to System.currentTimeMillis(), "categories" to baseCategories, "formerMemberIds" to emptyList<String>(), "lastMembershipEventId" to "")).await()
-                                db.collection("invites").document(code).set(mapOf("groupId" to ref.id, "groupName" to name, "inviteCode" to code)).await()
-                                val created = Group(ref.id, name, code, listOf(Friend(uid, memberName)), uid)
+                                val created = repository.createGroup(name, code, uid, memberName, baseCategories)
                                 groups = groups + created
                                 groupName = ""
                                 showCreateGroup = false
