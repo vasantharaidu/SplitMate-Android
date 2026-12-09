@@ -16,10 +16,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.ReceiptLong
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
@@ -92,7 +88,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Page { HOME, GROUPS, DETAILS, CATEGORIES, CHARTS, EXPORT, SETTINGS }
+enum class Page { HOME, GROUPS, DETAILS, CATEGORIES, CHARTS, EXPORT, SETTINGS }
 
 private fun pageAccent(page: Page): Color = when (page) {
     Page.HOME -> Color(0xFF0B8F70)
@@ -683,46 +679,15 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
         }
         }
 
-        NavigationBar(
-            containerColor = Color.White,
-            tonalElevation = 8.dp
-        ) {
-            NavigationBarItem(
-                selected = page == Page.HOME,
-                onClick = { page = Page.HOME },
-                icon = { Icon(Icons.Default.Home, contentDescription = "Home") },
-                label = { Text("Home", fontWeight = if (page == Page.HOME) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal) },
-                colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.White, selectedTextColor = Color.White, indicatorColor = Color(0xFF2563EB))
-            )
-            NavigationBarItem(
-                selected = page == Page.GROUPS,
-                onClick = { page = Page.GROUPS },
-                icon = { Icon(Icons.Default.Groups, contentDescription = "Groups") },
-                label = { Text("Groups", fontWeight = if (page == Page.GROUPS) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal) },
-                colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.White, selectedTextColor = Color.White, indicatorColor = Color(0xFF2563EB))
-            )
-            NavigationBarItem(
-                selected = page == Page.DETAILS,
-                onClick = {
-                    if (g != null) {
-                        page = Page.DETAILS
-                    } else {
-                        page = Page.GROUPS
-                        message = "Open a group to view its activity."
-                    }
-                },
-                icon = { Icon(Icons.Default.ReceiptLong, contentDescription = "Activity") },
-                label = { Text("Activity", fontWeight = if (page == Page.DETAILS) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal) },
-                colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.White, selectedTextColor = Color.White, indicatorColor = Color(0xFF2563EB))
-            )
-            NavigationBarItem(
-                selected = page == Page.SETTINGS,
-                onClick = { page = Page.SETTINGS },
-                icon = { Icon(Icons.Default.Person, contentDescription = "Profile") },
-                label = { Text("Profile", fontWeight = if (page == Page.SETTINGS) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal) },
-                colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.White, selectedTextColor = Color.White, indicatorColor = Color(0xFF2563EB))
-            )
-        }
+        PanguBottomNavigation(
+            currentPage = page,
+            hasSelectedGroup = g != null,
+            onNavigate = { page = it },
+            onActivityWithoutGroup = {
+                page = Page.GROUPS
+                message = "Open a group to view its activity."
+            }
+        )
     }
 
     if (showCreateGroup) {
