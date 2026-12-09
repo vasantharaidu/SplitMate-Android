@@ -17,7 +17,6 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 fun SpendingCategoriesSection(
-    group: Group,
     expenses: List<Expense>,
     categories: List<String>,
     categoryToAdd: String,
