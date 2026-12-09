@@ -668,7 +668,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                         Text("${m.name}: ${if (b >= 0) "gets back" else "owes"} ₹${"%.2f".format(abs(b))}")
                     }
                     Text("Settle up", style = MaterialTheme.typography.titleLarge)
-                    val suggestions = settleSuggestions(g.members, balances)
+                    val suggestions = DebtSimplifier.suggestions(g.members, balances)
                     if (suggestions.isEmpty()) Text("All balances are settled.")
                     suggestions.forEach { s ->
                         Card(Modifier.fillMaxWidth()) {
