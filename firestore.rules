@@ -140,6 +140,7 @@ service cloud.firestore {
           && !(getAfter(/databases/$(database)/documents/groups/$(groupId)/memberEvents/$(request.resource.data.lastMembershipEventId)).data.targetUid in request.resource.data.memberIds)
           && getAfter(/databases/$(database)/documents/groups/$(groupId)/memberEvents/$(request.resource.data.lastMembershipEventId)).data.targetUid in request.resource.data.formerMemberIds
           && getAfter(/databases/$(database)/documents/groups/$(groupId)/memberEvents/$(request.resource.data.lastMembershipEventId)).data.targetUid != request.auth.uid
+          && getAfter(/databases/$(database)/documents/groups/$(groupId)/memberEvents/$(request.resource.data.lastMembershipEventId)).data.targetUid != resource.data.ownerUid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'memberIds', 'memberNames', 'formerMemberIds', 'lastMembershipEventId'
           ])
