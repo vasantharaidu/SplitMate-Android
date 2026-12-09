@@ -157,6 +157,9 @@ service cloud.firestore {
           && request.resource.data.memberNames.diff(resource.data.memberNames).removedKeys().hasOnly([request.auth.uid])
           && request.resource.data.memberNames.diff(resource.data.memberNames).removedKeys().size() == 1
           && request.resource.data.formerMemberIds is list
+          && resource.data.formerMemberIds is list
+          && request.resource.data.formerMemberIds.size() == resource.data.formerMemberIds.size() + 1
+          && request.resource.data.formerMemberIds.hasAll(resource.data.formerMemberIds)
           && request.auth.uid in request.resource.data.formerMemberIds
           && membershipEventMatches(groupId, 'left')
           && getAfter(/databases/$(database)/documents/groups/$(groupId)/memberEvents/$(request.resource.data.lastMembershipEventId)).data.targetUid == request.auth.uid
