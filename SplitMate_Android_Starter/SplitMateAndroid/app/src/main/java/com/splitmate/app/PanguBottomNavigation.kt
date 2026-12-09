@@ -13,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 
 @Composable
 fun PanguBottomNavigation(
@@ -23,7 +24,7 @@ fun PanguBottomNavigation(
 ) {
     NavigationBar(
         containerColor = Color.White,
-        tonalElevation = androidx.compose.ui.unit.8.dp
+        tonalElevation = 8.dp
     ) {
         NavigationBarItem(
             selected = currentPage == Page.HOME,
