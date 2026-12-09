@@ -1,7 +1,6 @@
 package com.splitmate.app
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.spacedBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -9,6 +8,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.dp
 
 @Composable
 fun EditExpenseDialog(
@@ -32,7 +32,7 @@ fun EditExpenseDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         title = { Text("Edit expense") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(androidx.compose.ui.unit.dp(10))) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = title,
                     onValueChange = onTitleChange,
