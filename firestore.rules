@@ -191,6 +191,38 @@ service cloud.firestore {
         );
     }
 
+    function canMembershipUpdate(groupId) {
+      let eventId = request.resource.data.lastMembershipEventId;
+      let eventPath = /databases/$(database)/documents/groups/$(groupId)/memberEvents/$(eventId);
+      let event = getAfter(eventPath);
+      return event.data.action == 'rejoined'
+          ? canRejoinMember(groupId)
+          : event.data.action == 'removed'
+            ? canRemoveMember(groupId)
+            : event.data.action == 'left'
+              ? canLeaveGroup(groupId)
+              : false;
+    }
+
+    function canUpdateGroup(groupId) {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      return changed.hasAny(['memberIds'])
+          ? canMembershipUpdate(groupId)
+          : changed.hasOnly(['categories'])
+            ? isGroupOwner() && request.resource.data.categories is list
+            : changed.hasOnly(['inviteCode'])
+              ? isGroupOwner()
+                && request.resource.data.inviteCode is string
+                && request.resource.data.inviteCode.size() > 0
+              : changed.hasOnly(['memberNames'])
+                ? request.auth.uid in resource.data.memberIds
+                  && request.resource.data.memberIds == resource.data.memberIds
+                  && request.resource.data.memberNames is map
+                  && request.resource.data.memberNames[request.auth.uid] is string
+                  && request.resource.data.memberNames.diff(resource.data.memberNames).affectedKeys().hasOnly([request.auth.uid])
+                : false;
+    }
+
     match /groups/{groupId} {
       allow create: if signedIn()
         && request.resource.data.memberIds is list
@@ -204,33 +236,7 @@ service cloud.firestore {
       allow read: if signedIn()
         && request.auth.uid in resource.data.memberIds;
 
-      allow update: if signedIn() && (
-        // Gate expensive membership checks by the exact set of fields being changed.
-        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds', 'memberNames'])
-          && canJoinGroup(groupId))
-        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['categories'])
-          && isGroupOwner()
-          && request.resource.data.categories is list)
-        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['inviteCode'])
-          && isGroupOwner()
-          && request.resource.data.inviteCode is string
-          && request.resource.data.inviteCode.size() > 0)
-        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberNames'])
-          && request.auth.uid in resource.data.memberIds
-          && request.resource.data.memberIds == resource.data.memberIds
-          && request.resource.data.memberNames is map
-          && request.resource.data.memberNames[request.auth.uid] is string
-          && request.resource.data.memberNames.diff(resource.data.memberNames).affectedKeys().hasOnly([request.auth.uid]))
-        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'memberIds', 'memberNames', 'formerMemberIds', 'lastMembershipEventId'
-          ]) && canRejoinMember(groupId))
-        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'memberIds', 'memberNames', 'formerMemberIds', 'lastMembershipEventId'
-          ]) && canRemoveMember(groupId))
-        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'memberIds', 'memberNames', 'formerMemberIds', 'lastMembershipEventId', 'ownerUid'
-          ]) && canLeaveGroup(groupId))
-      );
+      allow update: if signedIn() && canUpdateGroup(groupId);
 
       allow delete: if false;
 
