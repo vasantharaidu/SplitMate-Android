@@ -93,6 +93,15 @@ describe("Pangu Firestore authorization", () => {
     await assertFails(batch.commit());
   });
 
+  it("denies creating an invitation claim without joining atomically", async () => {
+    const db = testEnv.authenticatedContext("new-user").firestore();
+    await assertFails(setDoc(doc(db, "invites", INVITE_CODE, "claims", "new-user"), {
+      groupId: GROUP_ID,
+      uid: "new-user",
+      createdAt: Date.now()
+    }));
+  });
+
   it("allows joining with a claim for the current invitation in the same batch", async () => {
     const db = testEnv.authenticatedContext("new-user").firestore();
     const batch = writeBatch(db);
