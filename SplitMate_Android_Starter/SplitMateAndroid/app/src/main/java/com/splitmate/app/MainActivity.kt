@@ -131,6 +131,7 @@ private fun CategoryIcon(category: String, size: androidx.compose.ui.unit.Dp = 4
 @Composable
 fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
     val auth = remember { FirebaseAuth.getInstance() }
+    val db = remember { FirebaseFirestore.getInstance() }
     val repository = remember { FirestoreRepository(db) }
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("pangu_preferences", android.content.Context.MODE_PRIVATE) }
