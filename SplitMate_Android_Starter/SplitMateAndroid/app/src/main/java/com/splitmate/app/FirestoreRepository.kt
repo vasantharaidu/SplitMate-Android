@@ -379,31 +379,22 @@ class FirestoreRepository(
         val ownerUid = freshGroup.getString("ownerUid") ?: activeIds.firstOrNull().orEmpty()
 
         val freshExpenses = groupRef.collection("expenses").get().await().documents.map { document ->
-            val shares = document.get("shares") as? Map<String, Double> ?: emptyMap()
-            Triple(
-                document.getString("paidBy") ?: "",
-                document.getDouble("amount") ?: 0.0,
-                shares
+            Expense(
+                amount = document.getDouble("amount") ?: 0.0,
+                paidBy = document.getString("paidBy") ?: "",
+                shares = document.get("shares") as? Map<String, Double> ?: emptyMap()
             )
         }
         val freshSettlements = groupRef.collection("settlements").get().await().documents.map { document ->
-            Triple(
-                document.getString("fromUid") ?: "",
-                document.getString("toUid") ?: "",
-                document.getDouble("amount") ?: 0.0
+            Settlement(
+                fromUid = document.getString("fromUid") ?: "",
+                toUid = document.getString("toUid") ?: "",
+                amount = document.getDouble("amount") ?: 0.0
             )
         }
 
-        var latestBalance = 0.0
-        freshExpenses.forEach { (payer, amount, shares) ->
-            if (payer == uid) latestBalance += amount
-            latestBalance -= shares[uid] ?: 0.0
-        }
-        freshSettlements.forEach { (from, to, amount) ->
-            if (from == uid) latestBalance += amount
-            if (to == uid) latestBalance -= amount
-        }
-        require(abs(latestBalance) < 0.01) {
+        val latestBalance = GroupBalanceCalculator.balanceFor(uid, freshExpenses, freshSettlements)
+        require(GroupBalanceCalculator.canLeave(latestBalance)) {
             "You cannot leave yet. Your outstanding balance is ₹${"%.2f".format(abs(latestBalance))}. Settle it first."
         }
 
