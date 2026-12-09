@@ -296,91 +296,21 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
         }
         when (page) {
             Page.HOME -> {
-                Text("Good ${if (java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) < 12) "morning" else if (java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) < 17) "afternoon" else "evening"}, ${myName.trim().ifBlank { "there" }}",
-                    style = MaterialTheme.typography.titleMedium, color = Color(0xFF667085))
-                Text("Your money, in sync.", style = MaterialTheme.typography.headlineMedium, color = Color(0xFF101828), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(26.dp), colors = CardDefaults.cardColors(containerColor = Color.Transparent)) {
-                    Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF1D4ED8), Color(0xFF087F5B))), RoundedCornerShape(26.dp)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("YOUR GROUPS", style = MaterialTheme.typography.labelMedium, color = Color(0xFFDCEBFF))
-                        Text("${groups.size} active ${if (groups.size == 1) "group" else "groups"}", style = MaterialTheme.typography.headlineSmall, color = Color.White, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                        Text("Keep shared expenses clear, fair and up to date.", style = MaterialTheme.typography.bodyMedium, color = Color.White)
-                        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                            Button(onClick = { page = Page.GROUPS }, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF174A83))) { Text("View groups") }
-                            OutlinedButton(onClick = { groupName = ""; showCreateGroup = true }, colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) { Text("＋ New group") }
-                        }
-                    }
-                }
-                if (g != null) {
-                    Text("At a glance", style = MaterialTheme.typography.titleLarge, color = Color(0xFF101828), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
-                        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                            Text(g.name, style = MaterialTheme.typography.titleMedium, color = Color(0xFF475467))
-                            Text("₹${"%.2f".format(expenses.sumOf { it.amount })}", style = MaterialTheme.typography.headlineLarge, color = Color(0xFF101828), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                            Text("Total group spending", style = MaterialTheme.typography.bodySmall, color = Color(0xFF667085))
-                            HorizontalDivider(color = Color(0xFFEAECF0))
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Column {
-                                    Text("You owe", style = MaterialTheme.typography.labelMedium, color = Color(0xFF667085))
-                                    Text("₹${"%.2f".format(abs((balances[uid] ?: 0.0).coerceAtMost(0.0)))}", style = MaterialTheme.typography.titleLarge, color = Color(0xFFDC5656), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                                }
-                                Column(horizontalAlignment = Alignment.End) {
-                                    Text("You are owed", style = MaterialTheme.typography.labelMedium, color = Color(0xFF667085))
-                                    Text("₹${"%.2f".format((balances[uid] ?: 0.0).coerceAtLeast(0.0))}", style = MaterialTheme.typography.titleLarge, color = Color(0xFF087F5B), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                                }
-                            }
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(onClick = { page = Page.DETAILS }, modifier = Modifier.weight(1f)) { Text("Open group") }
-                                OutlinedButton(onClick = { page = Page.CHARTS }, modifier = Modifier.weight(1f)) { Text("Reports") }
-                            }
-                        }
-                    }
-                } else {
-                    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
-                        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Default.Groups, contentDescription = null, tint = Color(0xFF2563EB), modifier = Modifier.size(32.dp))
-                            Text("Start with a group", style = MaterialTheme.typography.titleLarge, color = Color(0xFF101828))
-                            Text("Create a group for a trip, home, event or shared plan—or join one with an invite.", color = Color(0xFF667085))
-                            Button(onClick = { page = Page.GROUPS }, modifier = Modifier.fillMaxWidth()) { Text("Create or join a group") }
-                        }
-                    }
-                }
-                if (groups.isNotEmpty()) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Recent groups", style = MaterialTheme.typography.titleLarge, color = Color(0xFF101828), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                        TextButton(onClick = { page = Page.GROUPS }) { Text("See all") }
-                    }
-                    groups.take(3).forEach { item ->
-                        Card(onClick = { openGroup(item) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
-                            Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Box(Modifier.size(46.dp).background(Color(0xFFEAF1FF), RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Default.Groups, contentDescription = null, tint = Color(0xFF2563EB))
-                                }
-                                Column(Modifier.weight(1f)) {
-                                    Text(item.name, style = MaterialTheme.typography.titleMedium, color = Color(0xFF101828))
-                                    Text("${item.members.size} members", style = MaterialTheme.typography.bodySmall, color = Color(0xFF667085))
-                                }
-                                Icon(Icons.Default.ArrowForward, contentDescription = "Open group", tint = Color(0xFF98A2B3))
-                            }
-                        }
-                    }
-                }
-                if (expenses.isNotEmpty()) {
-                    Text("Latest activity", style = MaterialTheme.typography.titleLarge, color = Color(0xFF101828), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                    expenses.sortedByDescending { it.createdAt }.take(3).forEach { e ->
-                        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
-                            Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-                                CategoryIcon(e.category, 42.dp)
-                                Column(Modifier.weight(1f)) {
-                                    Text(e.title, style = MaterialTheme.typography.titleSmall, color = Color(0xFF101828))
-                                    Text("${e.category} • Paid by ${currentMemberName(e.paidBy, e.paidByName)}", style = MaterialTheme.typography.bodySmall, color = Color(0xFF667085))
-                                }
-                                Text("₹${"%.2f".format(e.amount)}", style = MaterialTheme.typography.titleSmall, color = Color(0xFF101828), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                            }
-                        }
-                    }
-                }
+                HomeDashboardSection(
+                    displayName = myName,
+                    groups = groups,
+                    selectedGroup = g,
+                    currentUid = uid,
+                    expenses = expenses,
+                    balances = balances,
+                    currentMemberName = { memberUid, snapshotName -> currentMemberName(memberUid, snapshotName) },
+                    onViewGroups = { page = Page.GROUPS },
+                    onCreateGroup = { groupName = ""; showCreateGroup = true },
+                    onOpenSelectedGroup = { page = Page.DETAILS },
+                    onOpenReports = { page = Page.CHARTS },
+                    onOpenGroup = { openGroup(it) }
+                )
             }
-
             Page.GROUPS -> {
                 Text("Your groups", style = MaterialTheme.typography.headlineMedium, color = Color(0xFF101828), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                 Text("All your shared spaces in one place.", style = MaterialTheme.typography.bodyMedium, color = Color(0xFF667085))
