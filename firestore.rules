@@ -306,8 +306,12 @@ service cloud.firestore {
           && request.resource.data.groupId is string
           && request.resource.data.uid == uid
           && request.resource.data.createdAt is int
+          && !(request.auth.uid in get(groupPath(request.resource.data.groupId)).data.memberIds)
+          && !(request.auth.uid in (get(groupPath(request.resource.data.groupId)).data.formerMemberIds is list
+            ? get(groupPath(request.resource.data.groupId)).data.formerMemberIds : []))
+          && request.auth.uid in getAfter(groupPath(request.resource.data.groupId)).data.memberIds
           && get(invitePath(inviteCode)).data.groupId == request.resource.data.groupId
-          && get(/databases/$(database)/documents/groups/$(request.resource.data.groupId)).data.inviteCode == inviteCode;
+          && get(groupPath(request.resource.data.groupId)).data.inviteCode == inviteCode;
         allow read, update, delete: if false;
       }
     }
