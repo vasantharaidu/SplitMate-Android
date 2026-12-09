@@ -1,0 +1,130 @@
+package com.splitmate.app
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+@Composable
+fun ChartsReportsSection(
+    group: Group,
+    expenses: List<Expense>,
+    onExportReports: () -> Unit
+) {
+    val categoryTotals = expenses.groupBy { it.category }
+        .mapValues { entry -> entry.value.sumOf { it.amount } }
+        .toList()
+        .sortedByDescending { it.second }
+    val grandTotal = expenses.sumOf { it.amount }
+    val chartColors = listOf(
+        Color(0xFFF97316), Color(0xFF2563EB), Color(0xFF7C3AED),
+        Color(0xFF0B8F70), Color(0xFFD97706), Color(0xFFDB2777)
+    )
+
+    Text("Charts & reports", style = MaterialTheme.typography.headlineSmall, color = Color(0xFF101828))
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF1D4ED8)),
+        shape = RoundedCornerShape(26.dp)
+    ) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("TOTAL GROUP SPENDING", style = MaterialTheme.typography.labelMedium, color = Color(0xFFDBEAFE))
+            Text("₹${"%.2f".format(grandTotal)}", style = MaterialTheme.typography.headlineLarge, color = Color.White)
+            Text("${expenses.size} expenses • ${group.members.size} active members", color = Color(0xFFE0F2FE), style = MaterialTheme.typography.bodySmall)
+        }
+    }
+
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Category breakdown", style = MaterialTheme.typography.titleLarge, color = Color(0xFF101828))
+            if (categoryTotals.isEmpty()) Text("Add an expense to see category insights.", color = Color(0xFF667085))
+            categoryTotals.forEachIndexed { index, (name, value) ->
+                val color = chartColors[index % chartColors.size]
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Surface(Modifier.size(10.dp), color = color, shape = RoundedCornerShape(50)) {}
+                            Text(name, style = MaterialTheme.typography.bodyMedium)
+                        }
+                        Text("₹${"%.2f".format(value)}", style = MaterialTheme.typography.labelLarge)
+                    }
+                    LinearProgressIndicator(
+                        progress = { if (grandTotal > 0) (value / grandTotal).toFloat() else 0f },
+                        modifier = Modifier.fillMaxWidth().height(8.dp),
+                        color = color,
+                        trackColor = Color(0xFFF1F5F9)
+                    )
+                    Text(
+                        "${if (grandTotal > 0) "%.1f".format(value * 100 / grandTotal) else "0.0"}% of spending",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(0xFF667085)
+                    )
+                }
+            }
+        }
+    }
+
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Member spending", style = MaterialTheme.typography.titleLarge, color = Color(0xFF101828))
+            val memberValues = group.members.map { member ->
+                member to expenses.sumOf { it.shares[member.uid] ?: 0.0 }
+            }
+            val memberMax = (memberValues.maxOfOrNull { it.second } ?: 0.0).coerceAtLeast(1.0)
+            memberValues.forEachIndexed { index, (member, value) ->
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(member.name, style = MaterialTheme.typography.bodyMedium)
+                        Text("₹${"%.2f".format(value)}", style = MaterialTheme.typography.labelLarge)
+                    }
+                    LinearProgressIndicator(
+                        progress = { (value / memberMax).toFloat().coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth().height(7.dp),
+                        color = chartColors[(index + 1) % chartColors.size],
+                        trackColor = Color(0xFFF1F5F9)
+                    )
+                }
+            }
+        }
+    }
+
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Monthly totals", style = MaterialTheme.typography.titleLarge, color = Color(0xFF101828))
+            val monthly: List<Pair<String, List<Expense>>> = expenses.groupBy {
+                SimpleDateFormat("MMM yyyy", Locale.getDefault()).format(Date(it.createdAt))
+            }.toList().sortedBy { pair: Pair<String, List<Expense>> ->
+                pair.second.firstOrNull()?.createdAt ?: 0L
+            }
+            if (monthly.isEmpty()) Text("No monthly spending recorded yet.", color = Color(0xFF667085))
+            monthly.forEachIndexed { index, (month, items) ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(month)
+                    Text("₹${"%.2f".format(items.sumOf { it.amount })}", style = MaterialTheme.typography.labelLarge)
+                }
+                if (index != monthly.lastIndex) HorizontalDivider(color = Color(0xFFF1F5F9))
+            }
+        }
+    }
+
+    OutlinedButton(onClick = onExportReports, modifier = Modifier.fillMaxWidth()) {
+        Text("Export Excel / PDF reports")
+    }
+}
