@@ -8,13 +8,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -37,44 +41,103 @@ fun ExpenseHistorySection(
     onEditExpense: (Expense) -> Unit,
     onDeleteExpense: (Expense) -> Unit
 ) {
+    val dayFormat = SimpleDateFormat("EEEE, dd MMM yyyy", Locale.getDefault())
+    val timeFormat = SimpleDateFormat("hh:mm a", Locale.getDefault())
+    val grouped = expenses.sortedByDescending { it.createdAt }.groupBy { dayFormat.format(Date(it.createdAt)) }
+
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
-    Text("Expense history (${expenses.size})", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
-    expenses.sortedByDescending { it.createdAt }.forEach { expense ->
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    CategoryIcon(expense.category, 44.dp)
-                    Column(Modifier.weight(1f)) {
-                        Text(expense.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                        Text("₹${"%.2f".format(expense.amount)} • ${expense.category}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("Paid by ${currentMemberName(expense.paidBy, expense.paidByName)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("Expense history", style = MaterialTheme.typography.titleLarge)
+                    Text("${expenses.size} recorded transactions", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Text(SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(expense.createdAt)), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                expense.shares.forEach { (memberId, value) ->
+                Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primaryContainer) {
                     Text(
-                        "${group.members.firstOrNull { it.uid == memberId }?.name ?: "Former member"}: ₹${"%.2f".format(value)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        "₹${"%.2f".format(expenses.sumOf { it.amount })}",
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(enabled = !busy, onClick = { onEditExpense(expense) }) {
-                        Icon(Icons.Default.Edit, contentDescription = "Edit expense", tint = Color(0xFF2563EB), modifier = Modifier.size(17.dp))
-                        Spacer(Modifier.width(5.dp))
-                        Text("Edit", color = Color(0xFF2563EB), fontWeight = FontWeight.Bold)
+            }
+            if (expenses.isEmpty()) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("No expenses yet", style = MaterialTheme.typography.titleMedium)
+                        Text("New group expenses will appear here, grouped by date.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    TextButton(enabled = !busy, onClick = { onDeleteExpense(expense) }) {
-                        Icon(Icons.Default.Delete, contentDescription = "Delete expense", tint = Color(0xFFDC2626), modifier = Modifier.size(17.dp))
-                        Spacer(Modifier.width(5.dp))
-                        Text("Delete", color = Color(0xFFDC2626), fontWeight = FontWeight.Bold)
+                }
+            }
+            grouped.forEach { (day, dayExpenses) ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(day, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                    Text("₹${"%.2f".format(dayExpenses.sumOf { it.amount })}", style = MaterialTheme.typography.labelLarge)
+                }
+                dayExpenses.forEach { expense ->
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                    ) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+                                CategoryIcon(expense.category, 44.dp)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(expense.title.ifBlank { "Untitled expense" }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        "${expense.category}  •  ${timeFormat.format(Date(expense.createdAt))}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        "Paid by ${currentMemberName(expense.paidBy, expense.paidByName)}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Text("₹${"%.2f".format(expense.amount)}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                            }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+                            Text("SPLIT BREAKDOWN", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            expense.shares.entries.sortedByDescending { it.value }.forEach { (memberId, value) ->
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text(
+                                        group.members.firstOrNull { it.uid == memberId }?.name ?: "Former member",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text("₹${"%.2f".format(value)}", style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                                TextButton(enabled = !busy, onClick = { onEditExpense(expense) }) {
+                                    Icon(Icons.Default.Edit, contentDescription = "Edit expense", modifier = Modifier.size(17.dp))
+                                    Spacer(Modifier.width(5.dp))
+                                    Text("Edit")
+                                }
+                                TextButton(enabled = !busy, onClick = { onDeleteExpense(expense) }) {
+                                    Icon(Icons.Default.Delete, contentDescription = "Delete expense", tint = Color(0xFFDC2626), modifier = Modifier.size(17.dp))
+                                    Spacer(Modifier.width(5.dp))
+                                    Text("Delete", color = Color(0xFFDC2626))
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
-    }
     }
 }
