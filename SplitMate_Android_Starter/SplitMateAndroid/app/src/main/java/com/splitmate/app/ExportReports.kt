@@ -70,7 +70,7 @@ internal fun buildPanguCsv(
     expenses.sortedBy { it.createdAt }.forEach { expense ->
         expense.shares.toSortedMap().forEach { (memberId, share) ->
             rows.add(listOf(
-                SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(expense.createdAt)),
+                SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(expense.createdAt)),
                 expense.title, expense.category, money(expense.amount), expense.paidByName,
                 members.firstOrNull { it.uid == memberId }?.name ?: "Former member", money(share)
             ))
@@ -239,7 +239,7 @@ internal fun buildPanguPdf(
     val boldPaint = Paint(bodyPaint).apply { isFakeBoldText = true; color = android.graphics.Color.rgb(16, 40, 32) }
     val green = android.graphics.Color.rgb(11, 110, 79)
     val pale = android.graphics.Color.rgb(242, 247, 244)
-    val dateFormat = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
+    val dateFormat = SimpleDateFormat("dd MMM yyyy, h:mm a", Locale.getDefault())
     var pageNumber = 0
     lateinit var page: PdfDocument.Page
     lateinit var canvas: android.graphics.Canvas
