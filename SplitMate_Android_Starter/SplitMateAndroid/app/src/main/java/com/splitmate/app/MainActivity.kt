@@ -58,6 +58,11 @@ import com.google.firebase.auth.UserProfileChangeRequest
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 import kotlinx.coroutines.tasks.await
 import java.util.Date
 import java.text.SimpleDateFormat
@@ -178,6 +183,10 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
     var syncing by remember { mutableStateOf(false) }
     var lastSyncedAt by remember { mutableStateOf(0L) }
     var message by remember { mutableStateOf("Connecting to cloud…") }
+    var updateChecking by remember { mutableStateOf(false) }
+    var updateStatus by remember { mutableStateOf("You are using the installed version.") }
+    var latestVersion by remember { mutableStateOf("") }
+    var updateDownloadUrl by remember { mutableStateOf("") }
 
     suspend fun refreshGroups(): List<Group> {
         val list = repository.getGroupsForMember(uid)
@@ -839,6 +848,50 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                         } else {
                             message = "No email app is available on this device."
                         }
+                    },
+                    installedVersion = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "Unknown" }.getOrDefault("Unknown"),
+                    updateChecking = updateChecking,
+                    updateStatus = updateStatus,
+                    latestVersion = latestVersion,
+                    updateAvailable = updateDownloadUrl.isNotBlank(),
+                    onCheckUpdates = {
+                        if (!updateChecking) scope.launch {
+                            updateChecking = true
+                            updateStatus = "Checking for updates…"
+                            try {
+                                val release = withContext(Dispatchers.IO) {
+                                    val connection = (URL("https://api.github.com/repos/vasantharaidu/SplitMate-Android/releases/latest").openConnection() as HttpURLConnection).apply {
+                                        connectTimeout = 15000
+                                        readTimeout = 15000
+                                        setRequestProperty("Accept", "application/vnd.github+json")
+                                        setRequestProperty("User-Agent", "Pangu-Android")
+                                    }
+                                    try {
+                                        if (connection.responseCode != 200) error("Update check unavailable (HTTP ${connection.responseCode}).")
+                                        JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+                                    } finally { connection.disconnect() }
+                                }
+                                val tag = release.optString("tag_name")
+                                val assets = release.optJSONArray("assets")
+                                var apkUrl = ""
+                                if (assets != null) for (i in 0 until assets.length()) {
+                                    val item = assets.getJSONObject(i)
+                                    if (item.optString("name") == "Pangu.apk") { apkUrl = item.optString("browser_download_url"); break }
+                                }
+                                require(tag.isNotBlank() && apkUrl.startsWith("https://")) { "No published Pangu APK was found. Please try again later." }
+                                val installed = context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.0"
+                                latestVersion = tag.removePrefix("v")
+                                updateDownloadUrl = if (latestVersion != installed) apkUrl else ""
+                                updateStatus = if (updateDownloadUrl.isNotBlank()) "Update available: $latestVersion" else "You already have the latest version ($installed)."
+                            } catch (e: Exception) {
+                                updateStatus = e.localizedMessage ?: "Could not check for updates. Please try again."
+                                updateDownloadUrl = ""
+                            } finally { updateChecking = false }
+                        }
+                    },
+                    onDownloadUpdate = {
+                        try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(updateDownloadUrl))) }
+                        catch (_: Exception) { message = "Unable to open the APK download link." }
                     }
                 )
             }
