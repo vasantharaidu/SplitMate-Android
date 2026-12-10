@@ -56,13 +56,17 @@ fun SettingsSection(
         }
         Text("Appearance", style = MaterialTheme.typography.titleMedium)
         Text("Choose how Pangu follows your phone display.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        androidx.compose.material3.SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            listOf("System", "Light", "Dark").forEachIndexed { index, mode ->
-                androidx.compose.material3.SegmentedButton(
+        androidx.compose.foundation.layout.Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            listOf("System", "Light", "Dark").forEach { mode ->
+                androidx.compose.material3.FilterChip(
                     selected = themeMode == mode,
                     onClick = { onThemeModeChange(mode) },
-                    shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(index = index, count = 3)
-                ) { Text(mode) }
+                    label = { Text(mode) },
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
         Text("Font size and display scaling follow your phone's accessibility settings.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
