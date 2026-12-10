@@ -90,7 +90,9 @@ class FirestoreRepository(
                 expenseTitle = document.getString("expenseTitle") ?: "Expense",
                 amount = document.getDouble("amount") ?: 0.0,
                 category = document.getString("category") ?: "Other",
-                createdAt = document.getLong("createdAt") ?: 0L
+                createdAt = document.getLong("createdAt") ?: 0L,
+                before = document.get("before") as? Map<String, Any> ?: emptyMap(),
+                after = document.get("after") as? Map<String, Any> ?: emptyMap()
             )
         }
 
