@@ -85,6 +85,7 @@ class MainActivity : ComponentActivity() {
     private val invite = MutableStateFlow<String?>(null)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CrashDiagnostics.install(this)
         // Keep system status/navigation bars in their own inset areas while Compose draws edge-to-edge.
         WindowCompat.setDecorFitsSystemWindows(window, false)
         invite.value = intent?.data?.getQueryParameter("code")
@@ -139,6 +140,8 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
     val db = remember { FirebaseFirestore.getInstance() }
     val repository = remember { FirestoreRepository(db) }
     val context = LocalContext.current
+    var crashReport by remember { mutableStateOf(CrashDiagnostics.readReport(context)) }
+    var showCrashNotice by remember { mutableStateOf(!crashReport.isNullOrBlank()) }
     val prefs = remember { context.getSharedPreferences("pangu_preferences", android.content.Context.MODE_PRIVATE) }
     val scope = rememberCoroutineScope()
     val inviteCode by inviteFlow.collectAsState()
@@ -516,7 +519,16 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                                     Icon(Icons.Default.Add, contentDescription = "Add activity", modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Add activity")
                                 }
                                 DropdownMenu(expanded = showAddActions, onDismissRequest = { showAddActions = false }) {
-                                    DropdownMenuItem(text = { Text("Add expense") }, leadingIcon = { Icon(Icons.Default.Payments, null) }, onClick = { showAddActions = false; activitySection = "Expenses"; showAddExpenseForm = true })
+                                    DropdownMenuItem(
+                                        text = { Text("Add expense") },
+                                        leadingIcon = { Icon(Icons.Default.Payments, null) },
+                                        onClick = {
+                                            CrashDiagnostics.recordContext(context, "Group activity", "Add Expense selected; opening expense form")
+                                            showAddActions = false
+                                            activitySection = "Expenses"
+                                            showAddExpenseForm = true
+                                        }
+                                    )
                                     DropdownMenuItem(text = { Text("Add custom activity") }, leadingIcon = { Icon(Icons.Default.Edit, null) }, onClick = { showAddActions = false; customActivityNote = ""; showAddActivityDialog = true })
                                 }
                             }
@@ -817,6 +829,13 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
 
             Page.SETTINGS -> {
                 SettingsSection(
+                    crashReport = crashReport,
+                    onShareCrashReport = { crashReport?.let { share(it) } },
+                    onClearCrashReport = {
+                        CrashDiagnostics.clearReport(context)
+                        crashReport = null
+                        message = "Crash report cleared from this device."
+                    },
                     displayName = myName,
                     themeMode = themeMode,
                     onThemeModeChange = onThemeModeChange,
@@ -1017,6 +1036,25 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
             }
         )
     }
+    }
+
+    if (showCrashNotice && !crashReport.isNullOrBlank()) {
+        AlertDialog(
+            onDismissRequest = { showCrashNotice = false },
+            title = { Text("Pangu recovered from a crash") },
+            text = {
+                Text("Pangu saved a crash report on this device. Open Profile → Crash diagnostics to copy or share it so we can investigate the problem.")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showCrashNotice = false
+                    page = Page.SETTINGS
+                }) { Text("View diagnostics") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCrashNotice = false }) { Text("Later") }
+            }
+        )
     }
 
     if (showNameSetup) {
