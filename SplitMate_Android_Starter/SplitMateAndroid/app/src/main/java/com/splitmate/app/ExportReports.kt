@@ -56,36 +56,36 @@ internal fun buildPanguCsv(
     settlements: List<Settlement> = emptyList()
 ): String {
     val rows = mutableListOf<List<String>>()
-    rows += listOf("Pangu Expense Report", groupName)
-    rows += listOf("Generated", SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date()))
-    rows.add(emptyList<String>())
-    rows += listOf("Date", "Expense", "Category", "Total", "Paid by", "Member", "Share")
+    rows.add(listOf("Pangu Expense Report", groupName))
+    rows.add(listOf("Generated", SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date())))
+    rows.add(emptyList())
+    rows.add(listOf("Date", "Expense", "Category", "Total", "Paid by", "Member", "Share"))
     expenses.sortedBy { it.createdAt }.forEach { expense ->
         expense.shares.toSortedMap().forEach { (memberId, share) ->
-            rows += listOf(
+            rows.add(listOf(
                 SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(expense.createdAt)),
                 expense.title, expense.category, money(expense.amount), expense.paidByName,
                 members.firstOrNull { it.uid == memberId }?.name ?: "Former member", money(share)
-            )
+            ))
         }
     }
     val reports = reportMembers(expenses, members, settlements)
     val totalExpenses = expenses.sumOf { it.amount }
     val pending = reports.sumOf { (-it.net).coerceAtLeast(0.0) }
-    rows.add(emptyList<String>())
-    rows += listOf("FINAL SUMMARY")
-    rows += listOf("Total group expenses", money(totalExpenses))
-    rows += listOf("Recorded settlements", money(settlements.sumOf { it.amount }))
-    rows += listOf("Outstanding to settle", money(pending))
-    rows.add(emptyList<String>())
-    rows += listOf("Member", "Total paid", "Expense share", "Net balance", "Status")
+    rows.add(emptyList())
+    rows.add(listOf("FINAL SUMMARY"))
+    rows.add(listOf("Total group expenses", money(totalExpenses)))
+    rows.add(listOf("Recorded settlements", money(settlements.sumOf { it.amount })))
+    rows.add(listOf("Outstanding to settle", money(pending)))
+    rows.add(emptyList())
+    rows.add(listOf("Member", "Total paid", "Expense share", "Net balance", "Status"))
     reports.forEach { report ->
         val status = when {
             report.net > 0.009 -> "Gets back"
             report.net < -0.009 -> "Owes"
             else -> "Settled"
         }
-        rows += listOf(report.member.name, money(report.paid), money(report.share), money(report.net), status)
+        rows.add(listOf(report.member.name, money(report.paid), money(report.share), money(report.net), status))
     }
     return "\uFEFF" + rows.joinToString("\r\n") { row -> row.joinToString(",") { csvCell(it) } }
 }
