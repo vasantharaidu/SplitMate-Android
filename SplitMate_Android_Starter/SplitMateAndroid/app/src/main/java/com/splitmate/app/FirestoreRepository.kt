@@ -17,6 +17,7 @@ data class GroupData(
     val memberEvents: List<MemberEvent>,
     val expenseEvents: List<ExpenseEvent>,
     val customActivityEvents: List<CustomActivityEvent>,
+    val notificationReadAt: Long,
     val expenses: List<Expense>,
     val settlements: List<Settlement>
 )
@@ -98,6 +99,12 @@ class FirestoreRepository(
             .limit(100)
             .get()
             .await()
+        val notificationReadAt = groupRef.collection("notificationReads")
+            .document(com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid ?: "")
+            .get()
+            .await()
+            .getLong("lastSeenAt") ?: 0L
+
         val customActivityEvents = customActivitySnapshot.documents.map { document ->
             CustomActivityEvent(
                 id = document.id,
@@ -156,6 +163,7 @@ class FirestoreRepository(
             memberEvents = memberEvents,
             expenseEvents = expenseEvents,
             customActivityEvents = customActivityEvents,
+            notificationReadAt = notificationReadAt,
             expenses = expenses,
             settlements = settlements
         )
@@ -216,6 +224,12 @@ class FirestoreRepository(
             "createdAt" to System.currentTimeMillis()
         ))
         batch.commit().await()
+    }
+
+    suspend fun markGroupNotificationsRead(groupId: String, uid: String, readAt: Long = System.currentTimeMillis()) {
+        firestore.collection("groups").document(groupId)
+            .collection("notificationReads").document(uid)
+            .set(mapOf("uid" to uid, "lastSeenAt" to readAt)).await()
     }
 
     suspend fun addCustomActivity(groupId: String, actorUid: String, actorName: String, note: String) {
