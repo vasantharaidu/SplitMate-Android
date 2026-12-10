@@ -49,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.unit.dp
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
@@ -76,18 +77,34 @@ class MainActivity : ComponentActivity() {
         invite.value = intent?.data?.getQueryParameter("code")
         FirebaseApp.initializeApp(this)
         setContent {
+            val preferences = getSharedPreferences("pangu_preferences", android.content.Context.MODE_PRIVATE)
+            var themeMode by remember { mutableStateOf(preferences.getString("theme_mode", "System") ?: "System") }
+            val darkTheme = when (themeMode) {
+                "Dark" -> true
+                "Light" -> false
+                else -> isSystemInDarkTheme()
+            }
+            val colors = if (darkTheme) darkColorScheme(
+                primary = Color(0xFF69D5A8), onPrimary = Color(0xFF003824),
+                secondary = Color(0xFF9BBEFF), tertiary = Color(0xFFFFB86B),
+                background = Color(0xFF101714), surface = Color(0xFF18221D),
+                onBackground = Color(0xFFE5F1EA), onSurface = Color(0xFFE5F1EA),
+                error = Color(0xFFFF6B6B)
+            ) else lightColorScheme(
+                primary = Color(0xFF0B6E4F), onPrimary = Color.White,
+                secondary = Color(0xFF2563EB), tertiary = Color(0xFFF79009),
+                background = Color(0xFFF8FAFC), surface = Color.White,
+                error = Color(0xFFDC2626)
+            )
             MaterialTheme(
-                colorScheme = lightColorScheme(
-                    primary = Color(0xFF0B6E4F),
-                    onPrimary = Color.White,
-                    secondary = Color(0xFF2563EB),
-                    tertiary = Color(0xFFF79009),
-                    background = Color(0xFFF8FAFC),
-                    surface = Color.White,
-                    error = Color(0xFFDC2626)
-                ),
+                colorScheme = colors,
                 shapes = Shapes(small = RoundedCornerShape(12.dp), medium = RoundedCornerShape(18.dp), large = RoundedCornerShape(24.dp), extraLarge = RoundedCornerShape(30.dp))
-            ) { PanguEntry(invite) }
+            ) {
+                PanguEntry(invite, themeMode) { mode ->
+                    themeMode = mode
+                    preferences.edit().putString("theme_mode", mode).apply()
+                }
+            }
         }
     }
     override fun onNewIntent(intent: Intent) {
@@ -98,7 +115,7 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterialApi::class)
 @Composable
-fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
+fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeModeChange: (String) -> Unit) {
     val auth = remember { FirebaseAuth.getInstance() }
     val db = remember { FirebaseFirestore.getInstance() }
     val repository = remember { FirestoreRepository(db) }
@@ -298,7 +315,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
     Column(
         Modifier.fillMaxSize().statusBarsPadding().background(
             Brush.verticalGradient(
-                listOf(Color(0xFFF0F7F3), Color(0xFFF7FAFC), Color(0xFFEAF3F0))
+                if (MaterialTheme.colorScheme.background.red < 0.2f) listOf(Color(0xFF101714), Color(0xFF141D18), Color(0xFF101714)) else listOf(Color(0xFFF0F7F3), Color(0xFFF7FAFC), Color(0xFFEAF3F0))
             )
         )
     ) {
@@ -318,11 +335,12 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
         OutlinedButton(
             onClick = { scope.launch { syncNow() } },
             enabled = !syncing && !loading && !busy,
-            modifier = Modifier.fillMaxWidth().border(
+            modifier = Modifier.align(Alignment.End).widthIn(min = 104.dp, max = 128.dp).height(38.dp).border(
                 1.dp, Brush.horizontalGradient(listOf(Color.White, Color(0xFFB8D9CB))),
                 RoundedCornerShape(50)
             ),
-            colors = ButtonDefaults.outlinedButtonColors(containerColor = Color(0xBFFFFFFF))
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+            colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f))
         ) {
             if (syncing) {
                 CircularProgressIndicator(
@@ -333,7 +351,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                 Icon(Icons.Default.Refresh, contentDescription = null)
             }
             Spacer(Modifier.width(8.dp))
-            Text(if (syncing) "Syncing…" else "Sync now")
+            Text(if (syncing) "Syncing…" else "Sync", style = MaterialTheme.typography.labelLarge)
         }
         if (lastSyncedAt > 0L) {
             Text(
@@ -349,6 +367,8 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
             Page.HOME -> {
                 HomeDashboardSection(
                     displayName = myName,
+                    themeMode = themeMode,
+                    onThemeModeChange = onThemeModeChange,
                     groups = groups,
                     selectedGroup = g,
                     currentUid = uid,
