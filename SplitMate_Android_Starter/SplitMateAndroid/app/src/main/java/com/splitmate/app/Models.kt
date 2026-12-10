@@ -60,3 +60,11 @@ data class ExpenseEvent(
     val category: String = "Other",
     val createdAt: Long = 0L
 )
+
+
+data class CustomActivityEvent(
+    val id: String = "",
+    val actorName: String = "Member",
+    val note: String = "",
+    val createdAt: Long = 0L
+)
