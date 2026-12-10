@@ -53,6 +53,9 @@ import com.splitmate.app.ui.components.GlassCard
 
 @Composable
 fun SettingsSection(
+    crashReport: String?,
+    onShareCrashReport: () -> Unit,
+    onClearCrashReport: () -> Unit,
     displayName: String,
     themeMode: String,
     onThemeModeChange: (String) -> Unit,
@@ -200,6 +203,43 @@ fun SettingsSection(
                             }
                             Text(if (updateDownloading) "Downloading update…" else "Download update · $latestVersion")
                         }
+                    }
+                }
+            }
+
+            ProfileSectionHeading("Crash diagnostics")
+            GlassCard(modifier = Modifier.fillMaxWidth(), darkTheme = darkTheme) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ProfileInfoRow(
+                        Icons.Outlined.HelpOutline,
+                        "On-device crash report",
+                        if (crashReport.isNullOrBlank()) "No crash report saved" else "A recent crash report is ready to share"
+                    )
+                    Text(
+                        "Pangu records fatal app errors locally, including the last screen and action. Reports are not uploaded automatically.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (!crashReport.isNullOrBlank()) {
+                        Text(
+                            crashReport.take(1400),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 9,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                        )
+                        val clipboard = LocalClipboardManager.current
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(crashReport)) },
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Copy report") }
+                            Button(
+                                onClick = onShareCrashReport,
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Share report") }
+                        }
+                        TextButton(onClick = onClearCrashReport) { Text("Clear report") }
                     }
                 }
             }
