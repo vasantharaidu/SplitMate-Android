@@ -221,20 +221,25 @@ internal fun buildPanguPdf(
     members: List<Friend>,
     settlements: List<Settlement> = emptyList()
 ): ByteArray {
+    require(members.size <= 25) { "Pangu reports support a maximum of 25 group members." }
     val document = PdfDocument()
-    val pageWidth = 842
-    val pageHeight = 595
-    val left = 32f
-    val columns = floatArrayOf(88f, 145f, 82f, 70f, 105f, 115f, 65f)
-    val headers = listOf("DATE", "EXPENSE", "CATEGORY", "TOTAL", "PAID BY", "MEMBER", "SHARE")
-    val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 19f; isFakeBoldText = true; color = android.graphics.Color.rgb(16, 40, 32) }
-    val subtitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 9f; color = android.graphics.Color.rgb(102, 112, 133) }
-    val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 8f; isFakeBoldText = true; color = android.graphics.Color.WHITE }
-    val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 8.5f; color = android.graphics.Color.rgb(52, 64, 84) }
+    val pageWidth = 1684
+    val pageHeight = 1191
+    val left = 36f
+    val baseWidths = floatArrayOf(82f, 170f, 90f, 78f, 112f)
+    val splitMethodWidth = 105f
+    val splitDetailsWidth = 330f
+    val memberWidth = if (members.isEmpty()) 0f else ((pageWidth - 2f * left - baseWidths.sum() - splitMethodWidth - splitDetailsWidth) / members.size).coerceIn(28f, 58f)
+    val columns = baseWidths + FloatArray(members.size) { memberWidth } + floatArrayOf(splitMethodWidth, splitDetailsWidth)
+    val headers = listOf("DATE", "EXPENSE", "CATEGORY", "TOTAL", "PAID BY") + members.map { it.name.uppercase(Locale.getDefault()) } + listOf("SPLIT METHOD", "SPLIT DETAILS")
+    val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 25f; isFakeBoldText = true; color = android.graphics.Color.rgb(16, 40, 32) }
+    val subtitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 13f; color = android.graphics.Color.rgb(102, 112, 133) }
+    val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 10f; isFakeBoldText = true; color = android.graphics.Color.WHITE }
+    val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 11f; color = android.graphics.Color.rgb(52, 64, 84) }
     val boldPaint = Paint(bodyPaint).apply { isFakeBoldText = true; color = android.graphics.Color.rgb(16, 40, 32) }
     val green = android.graphics.Color.rgb(11, 110, 79)
     val pale = android.graphics.Color.rgb(242, 247, 244)
-    val dateFormat = SimpleDateFormat("dd MMM yy", Locale.getDefault())
+    val dateFormat = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
     var pageNumber = 0
     lateinit var page: PdfDocument.Page
     lateinit var canvas: android.graphics.Canvas
@@ -245,17 +250,17 @@ internal fun buildPanguPdf(
         pageNumber++
         page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
         canvas = page.canvas
-        canvas.drawText("Pangu Expense Report", left, 35f, titlePaint)
-        canvas.drawText("Group: $groupName", left, 53f, subtitlePaint)
-        canvas.drawText("Generated: ${SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date())}", left, 67f, subtitlePaint)
-        y = 86f
-        canvas.drawRect(left, y - 12f, pageWidth - left, y + 5f, Paint().apply { color = green })
+        canvas.drawText("Pangu Expense Report", left, 42f, titlePaint)
+        canvas.drawText("Group: $groupName", left, 66f, subtitlePaint)
+        canvas.drawText("Generated: ${SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date())}", left, 86f, subtitlePaint)
+        y = 112f
+        canvas.drawRect(left, y - 15f, pageWidth - left, y + 7f, Paint().apply { color = green })
         var x = left + 5f
         headers.forEachIndexed { index, header ->
             canvas.drawText(header, x, y, headerPaint)
             x += columns[index]
         }
-        y += 22f
+        y += 25f
     }
     fun nextIfNeeded(height: Float = 19f) {
         if (y + height > pageHeight - 34f) startPage()
@@ -280,17 +285,19 @@ internal fun buildPanguPdf(
         canvas.drawText("No expenses recorded.", left + 5f, y + 8f, bodyPaint)
         y += 25f
     } else {
-        var rowIndex = 0
-        expenses.sortedBy { it.createdAt }.forEach { expense ->
-            expense.shares.toSortedMap().forEach { (memberId, share) ->
-                drawRow(
-                    listOf(
-                        dateFormat.format(Date(expense.createdAt)), expense.title, expense.category,
-                        money(expense.amount), expense.paidByName,
-                        members.firstOrNull { it.uid == memberId }?.name ?: "Former member", money(share)
-                    ), rowIndex++
-                )
+        expenses.sortedBy { it.createdAt }.forEachIndexed { rowIndex, expense ->
+            val activeShares = members.mapNotNull { member -> expense.shares[member.uid]?.takeIf { it > 0.009 }?.let { member to it } }
+            val amounts = activeShares.map { it.second }
+            val equal = amounts.size > 1 && amounts.maxOrNull()!! - amounts.minOrNull()!! < 0.01
+            val splitMethod = when { activeShares.isEmpty() -> "Not specified"; amounts.size == 1 -> "Single member"; equal -> "Equal split"; else -> "Custom split" }
+            val splitDetails = when {
+                activeShares.isEmpty() -> "No member shares recorded"
+                equal -> "₹${money(amounts.first())} each across ${activeShares.size} members"
+                else -> activeShares.joinToString("; ") { (member, share) -> "${member.name}: ₹${money(share)}" }
             }
+            val values = listOf(dateFormat.format(Date(expense.createdAt)), expense.title, expense.category, money(expense.amount), expense.paidByName) +
+                members.map { money(expense.shares[it.uid] ?: 0.0) } + listOf(splitMethod, splitDetails)
+            drawRow(values, rowIndex)
         }
     }
     nextIfNeeded(120f)
