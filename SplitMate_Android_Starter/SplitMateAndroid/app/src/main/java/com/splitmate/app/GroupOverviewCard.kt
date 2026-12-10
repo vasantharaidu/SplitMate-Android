@@ -1,5 +1,6 @@
 package com.splitmate.app
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -30,41 +32,94 @@ fun GroupOverviewCard(
     settlements: List<Settlement>,
     balances: Map<String, Double>
 ) {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.88f)),
-                        shape = MaterialTheme.shapes.extraLarge
-                    ) {
-                        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = Color(0xFF2563EB), modifier = Modifier.size(17.dp))
-                                Text("GROUP OVERVIEW", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                            }
-                            Text("₹${"%.2f".format(expenses.sumOf { it.amount })}", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onSurface)
-                            Text("Total recorded expenses", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f), shape = RoundedCornerShape(14.dp)) {
-                                Column(Modifier.padding(12.dp)) {
-                                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                        Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(17.dp))
-                                        Text("To be settled by group", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                                    }
-                                    Text("₹${"%.2f".format(balances.values.filter { it < -0.01 }.sumOf { abs(it) })}", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                                }
-                            }
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Column(Modifier.weight(1f)) {
-                                    Text("${group.members.size}", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
-                                    Text("Members", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                                Column(Modifier.weight(1f)) {
-                                    Text("${expenses.size}", style = MaterialTheme.typography.titleLarge, color = Color(0xFF087F5B))
-                                    Text("Expenses", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                                Column(Modifier.weight(1f)) {
-                                    Text("${settlements.size}", style = MaterialTheme.typography.titleLarge, color = Color(0xFF087F5B))
-                                    Text("Payments", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
-                        }
+    val colors = MaterialTheme.colorScheme
+    val shape = MaterialTheme.shapes.extraLarge
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = shape,
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
+    ) {
+        Column(
+            Modifier
+                .background(
+                    Brush.linearGradient(
+                        listOf(
+                            colors.primaryContainer.copy(alpha = 0.72f),
+                            colors.secondaryContainer.copy(alpha = 0.54f),
+                            colors.tertiaryContainer.copy(alpha = 0.42f)
+                        )
+                    )
+                )
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = colors.primary, modifier = Modifier.size(18.dp))
+                Text("GROUP OVERVIEW", style = MaterialTheme.typography.labelMedium, color = colors.primary, fontWeight = FontWeight.Bold)
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("₹${"%.2f".format(expenses.sumOf { it.amount })}", style = MaterialTheme.typography.headlineLarge, color = colors.onSurface, fontWeight = FontWeight.Bold)
+                Text("Total recorded expenses", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+            }
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = colors.surface.copy(alpha = 0.78f),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = colors.tertiary, modifier = Modifier.size(20.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("To be settled by group", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                        Text("₹${"%.2f".format(balances.values.filter { it < -0.01 }.sumOf { abs(it) })}", style = MaterialTheme.typography.titleLarge, color = colors.onSurface, fontWeight = FontWeight.Bold)
                     }
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OverviewMetric(
+                    modifier = Modifier.weight(1f),
+                    value = group.members.size.toString(),
+                    label = "Members",
+                    background = colors.primaryContainer,
+                    foreground = colors.onPrimaryContainer
+                )
+                OverviewMetric(
+                    modifier = Modifier.weight(1f),
+                    value = expenses.size.toString(),
+                    label = "Expenses",
+                    background = colors.secondaryContainer,
+                    foreground = colors.onSecondaryContainer
+                )
+                OverviewMetric(
+                    modifier = Modifier.weight(1f),
+                    value = settlements.size.toString(),
+                    label = "Payments",
+                    background = colors.tertiaryContainer,
+                    foreground = colors.onTertiaryContainer
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun OverviewMetric(
+    modifier: Modifier,
+    value: String,
+    label: String,
+    background: Color,
+    foreground: Color
+) {
+    Surface(modifier = modifier, color = background, shape = RoundedCornerShape(14.dp)) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(value, style = MaterialTheme.typography.titleLarge, color = foreground, fontWeight = FontWeight.Bold)
+            Text(label, style = MaterialTheme.typography.labelSmall, color = foreground)
+        }
+    }
 }
