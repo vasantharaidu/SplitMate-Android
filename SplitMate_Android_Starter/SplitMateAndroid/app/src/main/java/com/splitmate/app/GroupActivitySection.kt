@@ -24,7 +24,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 fun GroupActivitySection(
     memberEvents: List<MemberEvent>,
     expenseEvents: List<ExpenseEvent>,
-    customActivityEvents: List<CustomActivityEvent>
+    customActivityEvents: List<CustomActivityEvent>,
+    settlements: List<Settlement>
 ) {
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
     Text("Membership activity", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
@@ -74,6 +75,19 @@ fun GroupActivitySection(
         }
     }
 
+    Text("Settlement activity", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+    if (settlements.isEmpty()) {
+        Text("No settlements recorded yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    settlements.sortedByDescending { it.createdAt }.forEach { settlement ->
+        Card(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.22f), RoundedCornerShape(18.dp)), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.20f))) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("${settlement.fromName} paid ${settlement.toName}", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                Text("₹${"%.2f".format(settlement.amount)}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.secondary)
+                Text(SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(settlement.createdAt)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
     Text("Group notes & updates", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
     if (customActivityEvents.isEmpty()) {
         Text("No custom activity yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
