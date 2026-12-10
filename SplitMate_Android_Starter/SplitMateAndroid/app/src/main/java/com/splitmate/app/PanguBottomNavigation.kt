@@ -1,5 +1,14 @@
 package com.splitmate.app
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Home
@@ -22,9 +31,19 @@ fun PanguBottomNavigation(
     onNavigate: (Page) -> Unit,
     onActivityWithoutGroup: () -> Unit
 ) {
+    val glassShape = RoundedCornerShape(28.dp)
     NavigationBar(
-        containerColor = Color.White,
-        tonalElevation = 8.dp
+        modifier = Modifier.fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 7.dp)
+            .shadow(16.dp, glassShape, ambientColor = Color(0x220B6E4F), spotColor = Color(0x220B6E4F))
+            .clip(glassShape)
+            .background(
+                Brush.verticalGradient(listOf(Color(0xF5FFFFFF), Color(0xDDF0F7F3))),
+                glassShape
+            )
+            .border(1.dp, Brush.verticalGradient(listOf(Color.White, Color(0x99B8D9CB))), glassShape),
+        containerColor = Color.Transparent,
+        tonalElevation = 0.dp
     ) {
         NavigationBarItem(
             selected = currentPage == Page.HOME,
