@@ -1,9 +1,12 @@
 package com.splitmate.app
 
 import android.app.Activity
+import android.app.DownloadManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Environment
+import android.provider.Settings
 import android.provider.ContactsContract
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -58,6 +61,7 @@ import com.google.firebase.auth.UserProfileChangeRequest
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -184,6 +188,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
     var lastSyncedAt by remember { mutableStateOf(0L) }
     var message by remember { mutableStateOf("Connecting to cloud…") }
     var updateChecking by remember { mutableStateOf(false) }
+    var updateDownloading by remember { mutableStateOf(false) }
     var updateStatus by remember { mutableStateOf("You are using the installed version.") }
     var latestVersion by remember { mutableStateOf("") }
     var updateDownloadUrl by remember { mutableStateOf("") }
@@ -365,12 +370,12 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
         OutlinedButton(
             onClick = { scope.launch { syncNow() } },
             enabled = !syncing && !loading && !busy,
-            modifier = Modifier.align(Alignment.End).widthIn(min = 112.dp, max = 128.dp).height(40.dp).border(
-                1.dp,
-                Brush.horizontalGradient(listOf(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f), MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))),
-                RoundedCornerShape(50)
-            ),
+            modifier = Modifier.align(Alignment.End).widthIn(min = 112.dp, max = 128.dp).height(40.dp),
             shape = RoundedCornerShape(50),
+            border = androidx.compose.foundation.BorderStroke(
+                1.dp,
+                MaterialTheme.colorScheme.outline.copy(alpha = 0.85f)
+            ),
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
             colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f))
         ) {
@@ -858,6 +863,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                     },
                     installedVersion = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "Unknown" }.getOrDefault("Unknown"),
                     updateChecking = updateChecking,
+                    updateDownloading = updateDownloading,
                     updateStatus = updateStatus,
                     latestVersion = latestVersion,
                     updateAvailable = updateDownloadUrl.isNotBlank(),
@@ -897,8 +903,55 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                         }
                     },
                     onDownloadUpdate = {
-                        try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(updateDownloadUrl))) }
-                        catch (_: Exception) { message = "Unable to open the APK download link." }
+                        if (!updateDownloading && updateDownloadUrl.isNotBlank()) scope.launch {
+                            try {
+                                if (!context.packageManager.canRequestPackageInstalls()) {
+                                    updateStatus = "Allow Pangu to install updates, then tap Download and install again."
+                                    context.startActivity(
+                                        Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
+                                    )
+                                } else {
+                                    updateDownloading = true
+                                    updateStatus = "Downloading update $latestVersion…"
+                                    val downloadManager = context.getSystemService(android.content.Context.DOWNLOAD_SERVICE) as DownloadManager
+                                    val request = DownloadManager.Request(Uri.parse(updateDownloadUrl))
+                                        .setTitle("Pangu update $latestVersion")
+                                        .setDescription("Downloading Pangu update")
+                                        .setMimeType("application/vnd.android.package-archive")
+                                        .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                                        .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, "Pangu-update.apk")
+                                    val downloadId = downloadManager.enqueue(request)
+                                    val apkUri = withContext(Dispatchers.IO) {
+                                        while (true) {
+                                            val cursor = downloadManager.query(DownloadManager.Query().setFilterById(downloadId))
+                                            val result = cursor.use {
+                                                if (!it.moveToFirst()) error("Update download could not be found.")
+                                                when (it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))) {
+                                                    DownloadManager.STATUS_SUCCESSFUL -> downloadManager.getUriForDownloadedFile(downloadId)
+                                                        ?: error("Downloaded update could not be opened.")
+                                                    DownloadManager.STATUS_FAILED -> error("Update download failed. Please try again.")
+                                                    else -> null
+                                                }
+                                            }
+                                            if (result != null) return@withContext result
+                                            delay(500)
+                                        }
+                                        @Suppress("UNREACHABLE_CODE")
+                                        error("Update download stopped.")
+                                    }
+                                    updateStatus = "Download complete. Opening Android installer…"
+                                    val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                                        setDataAndType(apkUri, "application/vnd.android.package-archive")
+                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    }
+                                    context.startActivity(installIntent)
+                                }
+                            } catch (e: Exception) {
+                                updateStatus = e.localizedMessage ?: "Could not download or open the update."
+                            } finally {
+                                updateDownloading = false
+                            }
+                        }
                     }
                 )
             }
