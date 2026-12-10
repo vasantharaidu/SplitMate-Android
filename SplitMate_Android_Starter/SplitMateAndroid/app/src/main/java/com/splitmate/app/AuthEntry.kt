@@ -115,7 +115,7 @@ private fun PanguAuthScreen(onAuthenticated: () -> Unit) {
         if (mode == "Phone") {
             Text(if (registering) "Create a phone account" else "Phone number sign-in", style = MaterialTheme.typography.titleLarge)
             if (registering) {
-                OutlinedTextField(displayName, { displayName = it }, label = { Text("Your display name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(displayName, { displayName = it }, label = { Text("Username / display name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(email, { email = it }, label = { Text("Email address") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(password, { password = it }, label = { Text("Password (minimum 6 characters)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             }
@@ -138,7 +138,7 @@ private fun PanguAuthScreen(onAuthenticated: () -> Unit) {
         } else {
             Text(if (registering) "Create an email account" else "Email sign-in", style = MaterialTheme.typography.titleLarge)
             if (registering) {
-                OutlinedTextField(displayName, { displayName = it }, label = { Text("Your name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(displayName, { displayName = it }, label = { Text("Username / display name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(phone, { phone = it }, label = { Text("Mobile number with country code") }, placeholder = { Text("+919876543210") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(email, { email = it }, label = { Text("Email address") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(password, { password = it }, label = { Text("Password (minimum 6 characters)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
