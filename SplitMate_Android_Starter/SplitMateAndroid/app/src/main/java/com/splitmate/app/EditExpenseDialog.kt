@@ -1,81 +1,124 @@
 package com.splitmate.app
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun EditExpenseDialog(
     expense: Expense,
+    members: List<Friend>,
     title: String,
     amount: String,
     category: String,
     shares: Map<String, String>,
+    paidByUid: String,
+    expenseDateMillis: Long,
     busy: Boolean,
     canSave: Boolean,
-    payerDisplayName: String,
     memberDisplayName: (String) -> String,
     onTitleChange: (String) -> Unit,
     onAmountChange: (String) -> Unit,
     onCategoryChange: (String) -> Unit,
     onShareChange: (String, String) -> Unit,
+    onPayerChange: (String) -> Unit,
+    onDateChange: (Long) -> Unit,
     onSave: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    var payerMenu by remember { mutableStateOf(false) }
+    var showDatePicker by remember { mutableStateOf(false) }
+    val dateState = rememberDatePickerState(initialSelectedDateMillis = expenseDateMillis)
+    val totalShares = shares.values.sumOf { it.toDoubleOrNull() ?: 0.0 }
+    val total = amount.toDoubleOrNull() ?: 0.0
+    val difference = total - totalShares
+    val dateFormat = remember { SimpleDateFormat("dd MMM yyyy", Locale.getDefault()) }
+
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         title = { Text("Edit expense") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = onTitleChange,
-                    label = { Text("Description") },
-                    singleLine = true
-                )
-                OutlinedTextField(
-                    value = amount,
-                    onValueChange = onAmountChange,
-                    label = { Text("Amount (₹)") },
-                    singleLine = true
-                )
-                OutlinedTextField(
-                    value = category,
-                    onValueChange = onCategoryChange,
-                    label = { Text("Category") },
-                    singleLine = true
-                )
-                Text(
-                    "Payer: $payerDisplayName",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.secondary
-                )
-                Text("Split details (₹)", style = MaterialTheme.typography.labelLarge)
-                expense.shares.forEach { (memberUid, _) ->
+            Column(
+                modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text("EXPENSE DETAILS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                OutlinedTextField(value = title, onValueChange = onTitleChange, label = { Text("Description") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = amount, onValueChange = onAmountChange, label = { Text("Total amount (₹)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = category, onValueChange = onCategoryChange, label = { Text("Category") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Text("Expense date", style = MaterialTheme.typography.labelMedium)
+                Button(onClick = { showDatePicker = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                    Text(dateFormat.format(Date(expenseDateMillis)))
+                }
+                Text("Paid by", style = MaterialTheme.typography.labelMedium)
+                Column {
+                    Button(onClick = { payerMenu = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                        Text(memberDisplayName(paidByUid))
+                    }
+                    DropdownMenu(expanded = payerMenu, onDismissRequest = { payerMenu = false }) {
+                        members.forEach { member ->
+                            DropdownMenuItem(text = { Text(member.name) }, onClick = { onPayerChange(member.uid); payerMenu = false })
+                        }
+                    }
+                }
+                Text("MEMBER SHARES", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                expense.shares.keys.forEach { memberUid ->
                     OutlinedTextField(
                         value = shares[memberUid] ?: "",
-                        onValueChange = { value ->
-                            onShareChange(memberUid, value.filter { ch -> ch.isDigit() || ch == '.' })
-                        },
+                        onValueChange = { onShareChange(memberUid, it) },
                         label = { Text(memberDisplayName(memberUid)) },
-                        singleLine = true
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Allocated", style = MaterialTheme.typography.bodyMedium)
+                    Text("₹${"%.2f".format(totalShares)} / ₹${"%.2f".format(total)}", style = MaterialTheme.typography.titleSmall)
+                }
+                Text(
+                    if (kotlin.math.abs(difference) < 0.01) "Split total matches the expense."
+                    else if (difference > 0) "₹${"%.2f".format(difference)} remaining to allocate."
+                    else "₹${"%.2f".format(-difference)} over the expense total.",
+                    color = if (kotlin.math.abs(difference) < 0.01) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall
+                )
             }
         },
-        confirmButton = {
-            TextButton(enabled = !busy && canSave, onClick = onSave) {
-                Text("Save changes")
-            }
-        },
-        dismissButton = {
-            TextButton(enabled = !busy, onClick = onDismiss) { Text("Cancel") }
-        }
+        confirmButton = { TextButton(enabled = !busy && canSave, onClick = onSave) { Text("Save changes") } },
+        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text("Cancel") } }
     )
+    if (showDatePicker) {
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = { dateState.selectedDateMillis?.let(onDateChange); showDatePicker = false }) { Text("OK") }
+            },
+            dismissButton = { TextButton(onClick = { showDatePicker = false }) { Text("Cancel") } }
+        ) { DatePicker(state = dateState) }
+    }
 }
