@@ -83,6 +83,7 @@ service cloud.firestore {
       return request.auth.uid in oldMembers
         && newMembers is list
         && newMembers.size() == oldMembers.size() + 1
+        && newMembers.size() <= 25
         && newMembers.hasAll(oldMembers)
         && request.resource.data.memberNames is map
         && oldFormer is list
