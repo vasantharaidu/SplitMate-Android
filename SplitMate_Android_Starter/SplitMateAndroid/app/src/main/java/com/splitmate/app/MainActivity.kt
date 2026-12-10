@@ -754,7 +754,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                             editExpenseTitle = expense.title
                             editExpenseAmount = expense.amount.toString()
                             editExpenseCategory = expense.category
-                            editExpenseShares = expense.shares.mapValues { it.value.toString() }
+                            editExpenseShares = (g?.members.orEmpty().map { it.uid } + expense.shares.keys).distinct().associateWith { expense.shares[it]?.toString() ?: "0.00" }
                             editExpensePayer = expense.paidBy
                             editExpenseDate = expense.createdAt
                         },
