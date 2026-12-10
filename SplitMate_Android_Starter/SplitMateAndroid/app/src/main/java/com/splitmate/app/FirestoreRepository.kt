@@ -177,6 +177,11 @@ class FirestoreRepository(
         }
         val groupId = invite.getString("groupId") ?: error("Invalid invite")
         val groupRef = firestore.collection("groups").document(groupId)
+        val currentGroup = groupRef.get().await()
+        val currentMemberIds = currentGroup.get("memberIds") as? List<String> ?: emptyList()
+        require(uid in currentMemberIds || currentMemberIds.size < 25) {
+            "This group has reached the maximum of 25 members."
+        }
         val claimRef = firestore.collection("invites").document(inviteCode)
             .collection("claims").document(uid)
         val batch = firestore.batch()
@@ -207,6 +212,11 @@ class FirestoreRepository(
 
     suspend fun rejoinMember(groupId: String, actorUid: String, actorName: String, former: Friend) {
         val groupRef = firestore.collection("groups").document(groupId)
+        val currentGroup = groupRef.get().await()
+        val currentMemberIds = currentGroup.get("memberIds") as? List<String> ?: emptyList()
+        require(former.uid in currentMemberIds || currentMemberIds.size < 25) {
+            "This group has reached the maximum of 25 members."
+        }
         val batch = firestore.batch()
         val eventRef = groupRef.collection("memberEvents").document()
         batch.update(groupRef, mapOf(
