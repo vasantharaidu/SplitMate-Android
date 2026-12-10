@@ -66,7 +66,7 @@ internal fun buildPanguCsv(
     rows.add(listOf("Pangu Expense Report", groupName))
     rows.add(listOf("Generated", SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date())))
     rows.add(emptyList())
-    rows.add(listOf("Date", "Expense", "Category", "Total", "Paid by", "Member", "Share"))
+    rows.add(listOf("Date & time", "Expense", "Category", "Total", "Paid by", "Member", "Share"))
     expenses.sortedBy { it.createdAt }.forEach { expense ->
         expense.shares.toSortedMap().forEach { (memberId, share) ->
             rows.add(listOf(
@@ -118,7 +118,7 @@ internal fun buildPanguXlsx(
     row("Generated", SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date()))
     require(members.size <= 25) { "Pangu reports support a maximum of 25 group members." }
     val orderedMembers = members
-    row(*((listOf("Date", "Expense", "Category", "Total", "Paid by") + orderedMembers.map { it.name } + listOf("Split method", "Split details")).toTypedArray()), style = 2)
+    row(*((listOf("Date & time", "Expense", "Category", "Total", "Paid by") + orderedMembers.map { it.name } + listOf("Split method", "Split details")).toTypedArray()), style = 2)
     expenses.sortedBy { it.createdAt }.forEach { expense ->
         val activeShares = orderedMembers.mapNotNull { member -> expense.shares[member.uid]?.let { member to it } }.filter { it.second > 0.009 }
         val amounts = activeShares.map { it.second }
@@ -231,7 +231,7 @@ internal fun buildPanguPdf(
     val splitDetailsWidth = 330f
     val memberWidth = if (members.isEmpty()) 0f else ((pageWidth - 2f * left - baseWidths.sum() - splitMethodWidth - splitDetailsWidth) / members.size).coerceIn(28f, 58f)
     val columns = baseWidths + FloatArray(members.size) { memberWidth } + floatArrayOf(splitMethodWidth, splitDetailsWidth)
-    val headers = listOf("DATE", "EXPENSE", "CATEGORY", "TOTAL", "PAID BY") + members.map { it.name.uppercase(Locale.getDefault()) } + listOf("SPLIT METHOD", "SPLIT DETAILS")
+    val headers = listOf("DATE & TIME", "EXPENSE", "CATEGORY", "TOTAL", "PAID BY") + members.map { it.name.uppercase(Locale.getDefault()) } + listOf("SPLIT METHOD", "SPLIT DETAILS")
     val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 25f; isFakeBoldText = true; color = android.graphics.Color.rgb(16, 40, 32) }
     val subtitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 13f; color = android.graphics.Color.rgb(102, 112, 133) }
     val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 10f; isFakeBoldText = true; color = android.graphics.Color.WHITE }
