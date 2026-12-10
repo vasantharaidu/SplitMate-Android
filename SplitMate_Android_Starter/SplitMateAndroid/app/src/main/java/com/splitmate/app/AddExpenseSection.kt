@@ -15,6 +15,13 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+private fun isValidDecimalInput(value: String): Boolean {
+    if (value.isEmpty()) return true
+    if (value.count { it == '.' } > 1) return false
+    if (!value.all { it.isDigit() || it == '.' }) return false
+    return !value.contains('.') || value.substringAfter('.').length <= 2
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddExpenseSection(
@@ -74,7 +81,7 @@ fun AddExpenseSection(
                 OutlinedTextField(
                     value = amountText,
                     onValueChange = { value ->
-                        if (value.matches(Regex("^\\\\d*(\\\\.\\\\d{0,2})?$"))) onAmountChange(value)
+                        if (isValidDecimalInput(value)) onAmountChange(value)
                     },
                     modifier = Modifier.fillMaxWidth(),
                     prefix = { Text("₹", style = MaterialTheme.typography.headlineMedium) },
@@ -160,7 +167,7 @@ fun AddExpenseSection(
                         OutlinedTextField(
                             value = customShares[member.uid].orEmpty(),
                             onValueChange = { value ->
-                                if (value.isEmpty() || value.matches(Regex("^\\\\d*(\\\\.\\\\d{0,2})?$"))) onCustomShareChange(member.uid, value)
+                                if (isValidDecimalInput(value)) onCustomShareChange(member.uid, value)
                             },
                             label = { Text("${member.name} • ${when (customMode) { "Percentage" -> "%"; "Shares" -> "shares"; else -> "₹" }}") },
                             modifier = Modifier.fillMaxWidth(), singleLine = true
