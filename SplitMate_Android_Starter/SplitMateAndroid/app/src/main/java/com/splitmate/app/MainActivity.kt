@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.core.view.WindowCompat
 import androidx.compose.ui.unit.dp
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
@@ -83,6 +84,12 @@ class MainActivity : ComponentActivity() {
                 "Dark" -> true
                 "Light" -> false
                 else -> isSystemInDarkTheme()
+            }
+            SideEffect {
+                window.statusBarColor = if (darkTheme) android.graphics.Color.rgb(16, 23, 20) else android.graphics.Color.rgb(240, 247, 243)
+                window.navigationBarColor = if (darkTheme) android.graphics.Color.rgb(16, 23, 20) else android.graphics.Color.rgb(240, 247, 243)
+                WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = !darkTheme
+                WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightNavigationBars = !darkTheme
             }
             val colors = if (darkTheme) darkColorScheme(
                 primary = Color(0xFF69D5A8), onPrimary = Color(0xFF003824),
@@ -348,11 +355,12 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
             onClick = { scope.launch { syncNow() } },
             enabled = !syncing && !loading && !busy,
             modifier = Modifier.align(Alignment.End).widthIn(min = 104.dp, max = 128.dp).height(38.dp).border(
-                1.dp, Brush.horizontalGradient(listOf(Color.White, Color(0xFFB8D9CB))),
+                1.dp, Brush.horizontalGradient(listOf(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f), MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))),
                 RoundedCornerShape(50)
             ),
+            shape = RoundedCornerShape(50),
             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-            colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f))
+            colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f))
         ) {
             if (syncing) {
                 CircularProgressIndicator(
