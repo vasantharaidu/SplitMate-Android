@@ -434,7 +434,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
             Page.DETAILS -> {
                 if (g == null) { Text("Select a group."); Button(onClick = { page = Page.GROUPS }) { Text("Groups") } }
                 else {
-                    Text(g.name, style = MaterialTheme.typography.headlineSmall)
+                    Text(g.name, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
                     OutlinedButton(
                         onClick = { leaveSuccessorUid = ""; activeDialog = PanguDialogState.LeaveGroup },
                         enabled = !busy,
@@ -450,7 +450,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                         selectedTabIndex = listOf("Overview", "Activity", "Members").indexOf(groupSection).coerceAtLeast(0),
                         edgePadding = 0.dp,
                         containerColor = Color.Transparent,
-                        contentColor = Color(0xFF087F5B)
+                        contentColor = MaterialTheme.colorScheme.primary
                     ) {
                         listOf("Overview", "Activity", "Members").forEach { section ->
                             Tab(
@@ -459,7 +459,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                                     groupSection = section
                                     if (section != "Activity") showAddExpenseForm = false
                                 },
-                                text = { Text(section) }
+                                text = { Text(section, color = if (groupSection == section) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant) }
                             )
                         }
                     }
