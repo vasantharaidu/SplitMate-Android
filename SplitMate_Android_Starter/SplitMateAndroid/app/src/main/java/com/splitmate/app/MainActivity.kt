@@ -322,11 +322,11 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
     }
 
     Column(
-        Modifier.fillMaxSize().statusBarsPadding().background(
+        Modifier.fillMaxSize().background(
             Brush.verticalGradient(
                 if (MaterialTheme.colorScheme.background.red < 0.2f) listOf(Color(0xFF101714), Color(0xFF141D18), Color(0xFF101714)) else listOf(Color(0xFFF0F7F3), Color(0xFFF7FAFC), Color(0xFFEAF3F0))
             )
-        )
+        ).statusBarsPadding()
     ) {
         val pullRefreshState = rememberPullRefreshState(
             refreshing = syncing,
