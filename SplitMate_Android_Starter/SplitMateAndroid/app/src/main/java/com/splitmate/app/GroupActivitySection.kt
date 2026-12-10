@@ -72,6 +72,7 @@ fun GroupActivitySection(
                 )
             }
         }
+    }
 
     Text("Group notes & updates", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
     if (customActivityEvents.isEmpty()) {
