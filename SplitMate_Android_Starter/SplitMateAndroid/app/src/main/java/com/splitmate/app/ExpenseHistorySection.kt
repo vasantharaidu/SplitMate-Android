@@ -45,9 +45,9 @@ fun ExpenseHistorySection(
                 ) {
                     CategoryIcon(expense.category, 44.dp)
                     Column(Modifier.weight(1f)) {
-                        Text(expense.title, style = MaterialTheme.typography.titleMedium, color = Color(0xFF101828))
-                        Text("₹${"%.2f".format(expense.amount)} • ${expense.category}", style = MaterialTheme.typography.bodyMedium, color = Color(0xFF475467))
-                        Text("Paid by ${currentMemberName(expense.paidBy, expense.paidByName)}", style = MaterialTheme.typography.bodySmall, color = Color(0xFF667085))
+                        Text(expense.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                        Text("₹${"%.2f".format(expense.amount)} • ${expense.category}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Paid by ${currentMemberName(expense.paidBy, expense.paidByName)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 Text(SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(expense.createdAt)))
