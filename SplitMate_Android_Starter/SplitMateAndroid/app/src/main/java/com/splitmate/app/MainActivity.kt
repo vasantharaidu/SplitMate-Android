@@ -16,6 +16,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.compose.material.pullrefresh.PullRefreshIndicator
+import androidx.compose.material.pullrefresh.pullRefresh
+import androidx.compose.material.pullrefresh.rememberPullRefreshState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.Refresh
@@ -289,10 +292,12 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
     }
 
     Column(Modifier.fillMaxSize().statusBarsPadding().background(Color(0xFFF8FAFC))) {
-        PullToRefreshBox(
-            isRefreshing = syncing,
-            onRefresh = { scope.launch { syncNow() } },
-            modifier = Modifier.weight(1f).fillMaxWidth()
+        val pullRefreshState = rememberPullRefreshState(
+            refreshing = syncing,
+            onRefresh = { scope.launch { syncNow() } }
+        )
+        Box(
+            modifier = Modifier.weight(1f).fillMaxWidth().pullRefresh(pullRefreshState)
         ) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState())
@@ -791,6 +796,11 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
             }
         }
         }
+            PullRefreshIndicator(
+                refreshing = syncing,
+                state = pullRefreshState,
+                modifier = Modifier.align(Alignment.TopCenter)
+            )
         }
 
         PanguBottomNavigation(
