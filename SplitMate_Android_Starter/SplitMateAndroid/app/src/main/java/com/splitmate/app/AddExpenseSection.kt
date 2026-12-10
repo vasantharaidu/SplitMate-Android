@@ -61,9 +61,6 @@ fun AddExpenseSection(
     val dateFormatter = remember { SimpleDateFormat("EEE, dd MMM yyyy", Locale.getDefault()) }
     val timeFormatter = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
     val darkTheme = MaterialTheme.colorScheme.background.red < 0.2f
-    val expenseLocalDate = remember(expenseDateMillis) {
-        ExpenseTimestamp.localDate(expenseDateMillis)
-    }
     val expenseLocalTime = remember(expenseDateMillis) {
         ExpenseTimestamp.localTime(expenseDateMillis)
     }
