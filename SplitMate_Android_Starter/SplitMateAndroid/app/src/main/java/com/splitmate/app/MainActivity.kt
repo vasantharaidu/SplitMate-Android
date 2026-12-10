@@ -259,7 +259,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
         net
     }
 
-    Column(Modifier.fillMaxSize().background(Color(0xFFF8FAFC))) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().background(Color(0xFFF8FAFC))) {
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
                 .padding(horizontal = 18.dp, vertical = 16.dp),
