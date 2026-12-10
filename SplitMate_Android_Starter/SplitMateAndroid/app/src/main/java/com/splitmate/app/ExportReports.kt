@@ -9,12 +9,31 @@ import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
+private data class MemberReport(
+    val member: Friend,
+    val paid: Double,
+    val share: Double,
+    val net: Double
+)
+
+private fun reportMembers(
+    expenses: List<Expense>,
+    members: List<Friend>,
+    settlements: List<Settlement>
+): List<MemberReport> = members.map { member ->
+    val paid = expenses.filter { it.paidBy == member.uid }.sumOf { it.amount }
+    val share = expenses.sumOf { it.shares[member.uid] ?: 0.0 }
+    val settlementAdjustment = settlements.sumOf { settlement ->
+        (if (settlement.fromUid == member.uid) settlement.amount else 0.0) -
+            (if (settlement.toUid == member.uid) settlement.amount else 0.0)
+    }
+    MemberReport(member, paid, share, paid - share + settlementAdjustment)
+}
+
+private fun money(value: Double): String = "%.2f".format(Locale.US, value)
 private fun xmlEscape(value: String): String = value
-    .replace("&", "&amp;")
-    .replace("<", "&lt;")
-    .replace(">", "&gt;")
-    .replace("\"", "&quot;")
-    .replace("'", "&apos;")
+    .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    .replace("\"", "&quot;").replace("'", "&apos;")
 
 private fun excelColumn(index: Int): String {
     var value = index + 1
@@ -27,120 +46,249 @@ private fun excelColumn(index: Int): String {
     return result.toString()
 }
 
-/**
- * Creates a small, standards-compliant XLSX workbook without an external spreadsheet dependency.
- * Every exported cell is text so expense titles and member names are preserved exactly.
- */
-internal fun buildPanguXlsx(
+private fun csvCell(value: String): String = "\"" + value.replace("\"", "\"\"") + "\""
+
+/** CSV includes line-item details followed by a member-wise final summary. */
+internal fun buildPanguCsv(
     groupName: String,
     expenses: List<Expense>,
-    members: List<Friend>
-): ByteArray {
-    val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
+    members: List<Friend>,
+    settlements: List<Settlement> = emptyList()
+): String {
     val rows = mutableListOf<List<String>>()
-    rows += listOf("Group", groupName)
+    rows += listOf("Pangu Expense Report", groupName)
+    rows += listOf("Generated", SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date()))
+    rows += emptyList()
     rows += listOf("Date", "Expense", "Category", "Total", "Paid by", "Member", "Share")
     expenses.sortedBy { it.createdAt }.forEach { expense ->
-        expense.shares.forEach { (memberId, share) ->
-            val memberName = members.firstOrNull { it.uid == memberId }?.name ?: "Former member"
+        expense.shares.toSortedMap().forEach { (memberId, share) ->
             rows += listOf(
-                dateFormat.format(Date(expense.createdAt)),
-                expense.title,
-                expense.category,
-                "%.2f".format(Locale.US, expense.amount),
-                expense.paidByName,
-                memberName,
-                "%.2f".format(Locale.US, share)
+                SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(expense.createdAt)),
+                expense.title, expense.category, money(expense.amount), expense.paidByName,
+                members.firstOrNull { it.uid == memberId }?.name ?: "Former member", money(share)
             )
         }
     }
+    val reports = reportMembers(expenses, members, settlements)
+    val totalExpenses = expenses.sumOf { it.amount }
+    val pending = reports.sumOf { (-it.net).coerceAtLeast(0.0) }
+    rows += emptyList()
+    rows += listOf("FINAL SUMMARY")
+    rows += listOf("Total group expenses", money(totalExpenses))
+    rows += listOf("Recorded settlements", money(settlements.sumOf { it.amount }))
+    rows += listOf("Outstanding to settle", money(pending))
+    rows += emptyList()
+    rows += listOf("Member", "Total paid", "Expense share", "Net balance", "Status")
+    reports.forEach { report ->
+        val status = when {
+            report.net > 0.009 -> "Gets back"
+            report.net < -0.009 -> "Owes"
+            else -> "Settled"
+        }
+        rows += listOf(report.member.name, money(report.paid), money(report.share), money(report.net), status)
+    }
+    return "\uFEFF" + rows.joinToString("\r\n") { row -> row.joinToString(",") { csvCell(it) } }
+}
+
+/** Creates a formatted XLSX expense report with the final summary beneath the details. */
+internal fun buildPanguXlsx(
+    groupName: String,
+    expenses: List<Expense>,
+    members: List<Friend>,
+    settlements: List<Settlement> = emptyList()
+): ByteArray {
+    val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
+    val rows = mutableListOf<List<Pair<String, Int>>>()
+    fun row(vararg cells: String, style: Int = 0) { rows += cells.map { it to style } }
+    row("PANGU • EXPENSE REPORT", style = 1)
+    row("Group", groupName)
+    row("Generated", SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date()))
+    row("Date", "Expense", "Category", "Total", "Paid by", "Member", "Share", style = 2)
+    expenses.sortedBy { it.createdAt }.forEach { expense ->
+        expense.shares.toSortedMap().forEach { (memberId, share) ->
+            row(
+                dateFormat.format(Date(expense.createdAt)), expense.title, expense.category,
+                money(expense.amount), expense.paidByName,
+                members.firstOrNull { it.uid == memberId }?.name ?: "Former member", money(share)
+            )
+        }
+    }
+    val reports = reportMembers(expenses, members, settlements)
+    val totalExpenses = expenses.sumOf { it.amount }
+    val pending = reports.sumOf { (-it.net).coerceAtLeast(0.0) }
+    row("")
+    row("FINAL SUMMARY", style = 3)
+    row("Total group expenses", money(totalExpenses), style = 4)
+    row("Recorded settlements", money(settlements.sumOf { it.amount }))
+    row("Outstanding to settle", money(pending), style = 4)
+    row("")
+    row("Member", "Total paid", "Expense share", "Net balance", "Status", style = 2)
+    reports.forEach { report ->
+        val status = when {
+            report.net > 0.009 -> "Gets back"
+            report.net < -0.009 -> "Owes"
+            else -> "Settled"
+        }
+        row(report.member.name, money(report.paid), money(report.share), money(report.net), status)
+    }
 
     val sheetRows = rows.mapIndexed { rowIndex, cells ->
-        val cellXml = cells.mapIndexed { columnIndex, value ->
-            val reference = "${excelColumn(columnIndex)}${rowIndex + 1}"
-            """<c r="$reference" t="inlineStr"><is><t xml:space="preserve">${xmlEscape(value)}</t></is></c>"""
+        val cellXml = cells.mapIndexedNotNull { columnIndex, cell ->
+            if (cell.first.isEmpty()) null else {
+                val reference = "${excelColumn(columnIndex)}${rowIndex + 1}"
+                """<c r="$reference" t="inlineStr" s="${cell.second}"><is><t xml:space="preserve">${xmlEscape(cell.first)}</t></is></c>"""
+            }
         }.joinToString("")
         """<row r="${rowIndex + 1}">$cellXml</row>"""
     }.joinToString("")
-
     val worksheet = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>$sheetRows</sheetData></worksheet>"""
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<cols><col min="1" max="1" width="20" customWidth="1"/><col min="2" max="2" width="30" customWidth="1"/><col min="3" max="3" width="18" customWidth="1"/><col min="4" max="4" width="15" customWidth="1"/><col min="5" max="6" width="22" customWidth="1"/><col min="7" max="7" width="15" customWidth="1"/></cols>
+<sheetViews><sheetView workbookViewId="0"><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
+<sheetData>$sheetRows</sheetData></worksheet>"""
+    val styles = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="16"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts>
+<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0B6E4F"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE8F3EE"/><bgColor indexed="64"/></patternFill></fill></fills>
+<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="2" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="2" fillId="3" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="2" fillId="3" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs>
+</styleSheet>"""
     val files = linkedMapOf(
         "[Content_Types].xml" to """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>""",
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>""",
         "_rels/.rels" to """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>""",
         "xl/workbook.xml" to """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Pangu Expenses" sheetId="1" r:id="rId1"/></sheets></workbook>""",
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Pangu Report" sheetId="1" r:id="rId1"/></sheets></workbook>""",
         "xl/_rels/workbook.xml.rels" to """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>""",
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>""",
+        "xl/styles.xml" to styles,
         "xl/worksheets/sheet1.xml" to worksheet
     )
-
     return ByteArrayOutputStream().use { output ->
         ZipOutputStream(output).use { zip ->
-            files.forEach { (path, contents) ->
-                zip.putNextEntry(ZipEntry(path))
-                zip.write(contents.toByteArray(Charsets.UTF_8))
-                zip.closeEntry()
+            files.forEach { (name, value) ->
+                zip.putNextEntry(ZipEntry(name)); zip.write(value.toByteArray(Charsets.UTF_8)); zip.closeEntry()
             }
         }
         output.toByteArray()
     }
 }
 
-/** Creates a paginated PDF expense report using Android's built-in PDF renderer. */
+/** Landscape, paginated PDF with readable expense rows and a member-wise final summary. */
 internal fun buildPanguPdf(
     groupName: String,
     expenses: List<Expense>,
-    members: List<Friend>
+    members: List<Friend>,
+    settlements: List<Settlement> = emptyList()
 ): ByteArray {
     val document = PdfDocument()
-    val pageWidth = 595
-    val pageHeight = 842
-    val left = 40f
-    val lineHeight = 18f
-    val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        textSize = 18f
-        isFakeBoldText = true
-    }
-    val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 10f }
-    val dateFormat = SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault())
-    val lines = mutableListOf<String>()
-    lines += "Group: $groupName"
-    lines += "Generated: ${dateFormat.format(Date())}"
-    lines += ""
-    lines += "DATE | EXPENSE | CATEGORY | TOTAL | PAID BY | MEMBER SHARE"
-    expenses.sortedBy { it.createdAt }.forEach { expense ->
-        val date = dateFormat.format(Date(expense.createdAt))
-        expense.shares.forEach { (memberId, share) ->
-            val memberName = members.firstOrNull { it.uid == memberId }?.name ?: "Former member"
-            lines += "$date | ${expense.title} | ${expense.category} | ${"%.2f".format(Locale.US, expense.amount)} | ${expense.paidByName} | $memberName: ${"%.2f".format(Locale.US, share)}"
-        }
-    }
-    if (lines.size <= 4) lines += "No expenses recorded."
+    val pageWidth = 842
+    val pageHeight = 595
+    val left = 32f
+    val columns = floatArrayOf(88f, 145f, 82f, 70f, 105f, 115f, 65f)
+    val headers = listOf("DATE", "EXPENSE", "CATEGORY", "TOTAL", "PAID BY", "MEMBER", "SHARE")
+    val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 19f; isFakeBoldText = true; color = android.graphics.Color.rgb(16, 40, 32) }
+    val subtitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 9f; color = android.graphics.Color.rgb(102, 112, 133) }
+    val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 8f; isFakeBoldText = true; color = android.graphics.Color.WHITE }
+    val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 8.5f; color = android.graphics.Color.rgb(52, 64, 84) }
+    val boldPaint = Paint(bodyPaint).apply { isFakeBoldText = true; color = android.graphics.Color.rgb(16, 40, 32) }
+    val green = android.graphics.Color.rgb(11, 110, 79)
+    val pale = android.graphics.Color.rgb(242, 247, 244)
+    val dateFormat = SimpleDateFormat("dd MMM yy", Locale.getDefault())
+    var pageNumber = 0
+    var page: PdfDocument.Page
+    var canvas: android.graphics.Canvas
+    var y = 0f
 
-    var pageNumber = 1
-    var page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
-    var canvas = page.canvas
-    var y = 50f
-    canvas.drawText("Pangu Expense Report", left, y, titlePaint)
-    y += 28f
-    lines.forEachIndexed { index, line ->
-        if (y > pageHeight - 45f) {
-            document.finishPage(page)
-            pageNumber += 1
-            page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
-            canvas = page.canvas
-            y = 50f
+    fun startPage() {
+        if (pageNumber > 0) document.finishPage(page)
+        pageNumber++
+        page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
+        canvas = page.canvas
+        canvas.drawText("Pangu Expense Report", left, 35f, titlePaint)
+        canvas.drawText("Group: $groupName", left, 53f, subtitlePaint)
+        canvas.drawText("Generated: ${SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date())}", left, 67f, subtitlePaint)
+        y = 86f
+        canvas.drawRect(left, y - 12f, pageWidth - left, y + 5f, Paint().apply { color = green })
+        var x = left + 5f
+        headers.forEachIndexed { index, header ->
+            canvas.drawText(header, x, y, headerPaint)
+            x += columns[index]
         }
-        canvas.drawText(line.take(105), left, y, if (index == 0) titlePaint else bodyPaint)
-        y += if (index == 0) lineHeight + 4f else lineHeight
+        y += 22f
     }
+    fun nextIfNeeded(height: Float = 19f) {
+        if (y + height > pageHeight - 34f) startPage()
+    }
+    fun drawRow(values: List<String>, index: Int) {
+        nextIfNeeded()
+        if (index % 2 == 1) canvas.drawRect(left, y - 12f, pageWidth - left, y + 6f, Paint().apply { color = pale })
+        var x = left + 5f
+        values.forEachIndexed { column, value ->
+            val maxWidth = columns[column] - 9f
+            var shown = value
+            while (shown.isNotEmpty() && bodyPaint.measureText(shown) > maxWidth) shown = shown.dropLast(1)
+            if (shown != value && shown.length > 2) shown = shown.dropLast(1) + "…"
+            canvas.drawText(shown, x, y, bodyPaint)
+            x += columns[column]
+        }
+        y += 19f
+    }
+
+    startPage()
+    if (expenses.isEmpty()) {
+        canvas.drawText("No expenses recorded.", left + 5f, y + 8f, bodyPaint)
+        y += 25f
+    } else {
+        var rowIndex = 0
+        expenses.sortedBy { it.createdAt }.forEach { expense ->
+            expense.shares.toSortedMap().forEach { (memberId, share) ->
+                drawRow(
+                    listOf(
+                        dateFormat.format(Date(expense.createdAt)), expense.title, expense.category,
+                        money(expense.amount), expense.paidByName,
+                        members.firstOrNull { it.uid == memberId }?.name ?: "Former member", money(share)
+                    ), rowIndex++
+                )
+            }
+        }
+    }
+    nextIfNeeded(120f)
+    y += 12f
+    canvas.drawRect(left, y - 13f, pageWidth - left, y + 7f, Paint().apply { color = pale })
+    canvas.drawText("FINAL SUMMARY", left + 7f, y + 1f, boldPaint)
+    y += 25f
+    val reports = reportMembers(expenses, members, settlements)
+    val totalExpenses = expenses.sumOf { it.amount }
+    val pending = reports.sumOf { (-it.net).coerceAtLeast(0.0) }
+    canvas.drawText("Total group expenses: ₹${money(totalExpenses)}", left + 5f, y, boldPaint); y += 17f
+    canvas.drawText("Recorded settlements: ₹${money(settlements.sumOf { it.amount })}", left + 5f, y, bodyPaint); y += 17f
+    canvas.drawText("Outstanding to settle: ₹${money(pending)}", left + 5f, y, boldPaint); y += 22f
+    canvas.drawText("MEMBER", left + 5f, y, boldPaint)
+    canvas.drawText("TOTAL PAID", left + 205f, y, boldPaint)
+    canvas.drawText("EXPENSE SHARE", left + 325f, y, boldPaint)
+    canvas.drawText("NET BALANCE", left + 485f, y, boldPaint)
+    canvas.drawText("STATUS", left + 625f, y, boldPaint)
+    y += 17f
+    reports.forEach { report ->
+        nextIfNeeded(18f)
+        val status = when {
+            report.net > 0.009 -> "Gets back"
+            report.net < -0.009 -> "Owes"
+            else -> "Settled"
+        }
+        canvas.drawText(report.member.name.take(28), left + 5f, y, bodyPaint)
+        canvas.drawText("₹${money(report.paid)}", left + 205f, y, bodyPaint)
+        canvas.drawText("₹${money(report.share)}", left + 325f, y, bodyPaint)
+        canvas.drawText("₹${money(report.net)}", left + 485f, y, bodyPaint)
+        canvas.drawText(status, left + 625f, y, bodyPaint)
+        y += 18f
+    }
+    canvas.drawText("Page $pageNumber", pageWidth - 75f, pageHeight - 18f, subtitlePaint)
     document.finishPage(page)
     return ByteArrayOutputStream().use { output ->
-        document.writeTo(output)
-        document.close()
-        output.toByteArray()
+        document.writeTo(output); document.close(); output.toByteArray()
     }
 }
