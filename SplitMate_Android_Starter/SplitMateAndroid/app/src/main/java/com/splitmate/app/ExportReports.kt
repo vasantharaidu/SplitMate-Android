@@ -165,10 +165,24 @@ internal fun buildPanguXlsx(
         }.joinToString("")
         """<row r="${rowIndex + 1}">$cellXml</row>"""
     }.joinToString("")
+    val columnsXml = buildString {
+        val baseWidths = listOf(20, 30, 18, 15, 22)
+        baseWidths.forEachIndexed { index, width ->
+            append("""<col min="${index + 1}" max="${index + 1}" width="$width" customWidth="1"/>""")
+        }
+        orderedMembers.forEachIndexed { index, _ ->
+            val column = index + 6
+            append("""<col min="$column" max="$column" width="16" customWidth="1"/>""")
+        }
+        val splitMethodColumn = orderedMembers.size + 6
+        val splitDetailsColumn = orderedMembers.size + 7
+        append("""<col min="$splitMethodColumn" max="$splitMethodColumn" width="18" customWidth="1"/>""")
+        append("""<col min="$splitDetailsColumn" max="$splitDetailsColumn" width="48" customWidth="1"/>""")
+    }
     val worksheet = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <sheetViews><sheetView workbookViewId="0"><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
-<cols>${Array.from({ length: 5 }, (_, i) => `<col min="${i+1}" max="${i+1}" width="${[20,30,18,15,22][i]}" customWidth="1"/>`).join("")}${orderedMembers.map((_, i) => `<col min="${i+6}" max="${i+6}" width="16" customWidth="1"/>`).join("")}<col min="${orderedMembers.length+6}" max="${orderedMembers.length+6}" width="18" customWidth="1"/><col min="${orderedMembers.length+7}" max="${orderedMembers.length+7}" width="48" customWidth="1"/></cols>
+<cols>$columnsXml</cols>
 <sheetData>$sheetRows</sheetData></worksheet>"""
     val styles = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
