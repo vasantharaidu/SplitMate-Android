@@ -60,8 +60,9 @@ fun AddExpenseSection(
         }
     }
 
+    // Parent activity screen owns vertical scrolling; a second verticalScroll causes infinite-height measurement crashes.
     Column(
-        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+        modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Text("New expense", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
