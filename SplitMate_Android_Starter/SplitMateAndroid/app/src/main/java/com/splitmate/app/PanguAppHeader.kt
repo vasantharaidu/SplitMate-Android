@@ -42,8 +42,8 @@ fun PanguAppHeader(
             .background(
                 Brush.verticalGradient(
                     listOf(
-                        MaterialTheme.colorScheme.surface.copy(alpha = 0.86f),
-                        MaterialTheme.colorScheme.surface.copy(alpha = 0.68f)
+                        MaterialTheme.colorScheme.surface.copy(alpha = 0.68f),
+                        MaterialTheme.colorScheme.surface.copy(alpha = 0.48f)
                     )
                 ),
                 shape
