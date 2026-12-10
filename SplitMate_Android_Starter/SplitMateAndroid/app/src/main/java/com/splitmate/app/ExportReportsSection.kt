@@ -25,7 +25,7 @@ fun ExportReportsSection(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Export reports", style = MaterialTheme.typography.headlineSmall, color = Color(0xFF101828))
+        Text("Export reports", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
         Text("${group.name} • ${expenseCount} expenses")
         Button(onClick = onExportExcel, modifier = Modifier.fillMaxWidth()) {
             Text("Export Excel (.xlsx)")
