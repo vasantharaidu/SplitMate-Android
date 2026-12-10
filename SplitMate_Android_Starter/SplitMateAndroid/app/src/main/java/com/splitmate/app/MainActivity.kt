@@ -169,6 +169,8 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
     var editExpenseAmount by remember { mutableStateOf("") }
     var editExpenseCategory by remember { mutableStateOf("Other") }
     var editExpenseShares by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var editExpensePayer by remember { mutableStateOf("") }
+    var editExpenseDate by remember { mutableStateOf(System.currentTimeMillis()) }
     var leaveSuccessorUid by remember { mutableStateOf("") }
     var categories by remember { mutableStateOf(baseCategories) }
     var page by remember { mutableStateOf(Page.HOME) }
@@ -753,6 +755,8 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                             editExpenseAmount = expense.amount.toString()
                             editExpenseCategory = expense.category
                             editExpenseShares = expense.shares.mapValues { it.value.toString() }
+                            editExpensePayer = expense.paidBy
+                            editExpenseDate = expense.createdAt
                         },
                         onDeleteExpense = { expense ->
                             activeDialog = PanguDialogState.DeleteExpense(expense)
@@ -1280,24 +1284,30 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
         val expense = dialog.expense
         EditExpenseDialog(
             expense = expense,
+            members = (g?.members.orEmpty() + listOfNotNull(
+                if (g?.members?.none { it.uid == expense.paidBy } == true) Friend(expense.paidBy, expense.paidByName.ifBlank { "Former member" }) else null
+            )).distinctBy { it.uid },
             title = editExpenseTitle,
             amount = editExpenseAmount,
             category = editExpenseCategory,
             shares = editExpenseShares,
+            paidByUid = editExpensePayer,
+            expenseDateMillis = editExpenseDate,
             busy = busy,
             canSave = editExpenseTitle.isNotBlank() &&
                 (editExpenseAmount.toDoubleOrNull() ?: 0.0) > 0.0 &&
                 editExpenseCategory.isNotBlank(),
-            payerDisplayName = currentMemberName(expense.paidBy, expense.paidByName),
             memberDisplayName = { memberUid ->
-                g?.members?.firstOrNull { it.uid == memberUid }?.name ?: "Former member"
+                g?.members?.firstOrNull { it.uid == memberUid }?.name ?: if (memberUid == expense.paidBy) expense.paidByName.ifBlank { "Former member" } else "Former member"
             },
             onTitleChange = { editExpenseTitle = it },
             onAmountChange = { editExpenseAmount = it.filter { ch -> ch.isDigit() || ch == '.' } },
             onCategoryChange = { editExpenseCategory = it },
             onShareChange = { memberUid, value ->
-                editExpenseShares = editExpenseShares + (memberUid to value)
+                editExpenseShares = editExpenseShares + (memberUid to value.filter { ch -> ch.isDigit() || ch == '.' })
             },
+            onPayerChange = { editExpensePayer = it },
+            onDateChange = { editExpenseDate = it },
             onSave = {
                 scope.launch {
                     busy = true
@@ -1309,13 +1319,21 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                             value.toDoubleOrNull() ?: error("Enter a valid split for ${g?.members?.firstOrNull { it.uid == memberUid }?.name ?: "member"}.")
                         }
                         require(abs(newShares.values.sum() - newAmount) < 0.02) { "Split amounts must add up to the expense total." }
+                        require(editExpensePayer.isNotBlank()) { "Choose who paid this expense." }
+                        val payerName = group.members.firstOrNull { it.uid == editExpensePayer }?.name
+                            ?: if (editExpensePayer == expense.paidBy) expense.paidByName else error("Choose an active group member as payer.")
                         repository.updateExpense(
                             groupId = group.id,
-                            expenseId = expense.id,
+                            expense = expense,
                             title = editExpenseTitle.trim(),
                             amount = newAmount,
+                            paidBy = editExpensePayer,
+                            paidByName = payerName,
                             category = editExpenseCategory.trim(),
-                            shares = newShares
+                            shares = newShares,
+                            expenseDateMillis = editExpenseDate,
+                            actorUid = uid,
+                            actorName = group.members.firstOrNull { it.uid == uid }?.name ?: myName
                         )
                         activeDialog = PanguDialogState.None
                         refreshGroupData(group)
