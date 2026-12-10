@@ -330,22 +330,60 @@ class FirestoreRepository(
 
     suspend fun updateExpense(
         groupId: String,
-        expenseId: String,
+        expense: Expense,
         title: String,
         amount: Double,
+        paidBy: String,
+        paidByName: String,
         category: String,
-        shares: Map<String, Double>
+        shares: Map<String, Double>,
+        expenseDateMillis: Long,
+        actorUid: String,
+        actorName: String
     ) {
-        firestore.collection("groups").document(groupId)
-            .collection("expenses").document(expenseId)
-            .update(
-                mapOf(
-                    "title" to title,
-                    "amount" to amount,
-                    "category" to category,
-                    "shares" to shares
-                )
-            ).await()
+        require(expense.id.isNotBlank()) { "Expense reference is missing." }
+        require(title.isNotBlank() && amount > 0.0) { "Enter a valid description and amount." }
+        require(shares.values.all { it >= 0.0 } && abs(shares.values.sum() - amount) < 0.01) {
+            "Member shares must equal the expense total."
+        }
+        val groupRef = firestore.collection("groups").document(groupId)
+        val expenseRef = groupRef.collection("expenses").document(expense.id)
+        val eventRef = groupRef.collection("expenseEvents").document()
+        val editedAt = System.currentTimeMillis()
+        val before = mapOf(
+            "title" to expense.title,
+            "amount" to expense.amount,
+            "paidBy" to expense.paidBy,
+            "paidByName" to expense.paidByName,
+            "category" to expense.category,
+            "shares" to expense.shares,
+            "createdAt" to expense.createdAt
+        )
+        val after = mapOf(
+            "title" to title.trim(),
+            "amount" to amount,
+            "paidBy" to paidBy,
+            "paidByName" to paidByName,
+            "category" to category.trim(),
+            "shares" to shares,
+            "createdAt" to expenseDateMillis
+        )
+        val event = mapOf(
+            "action" to "edited",
+            "actorUid" to actorUid,
+            "actorName" to actorName,
+            "expenseId" to expense.id,
+            "expenseTitle" to title.trim(),
+            "amount" to amount,
+            "category" to category.trim(),
+            "before" to before,
+            "after" to after,
+            "createdAt" to editedAt
+        )
+        firestore.batch().apply {
+            update(expenseRef, after)
+            set(eventRef, event)
+        }.commit().await()
     }
 
     suspend fun deleteExpense(
