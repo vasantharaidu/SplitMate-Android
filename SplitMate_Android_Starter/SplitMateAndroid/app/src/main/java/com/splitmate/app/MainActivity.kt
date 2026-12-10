@@ -589,20 +589,21 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            SmallFloatingActionButton(
+                            Button(
                                 onClick = { showAddExpenseForm = !showAddExpenseForm },
-                                containerColor = Color(0xFF087F5B),
-                                contentColor = Color.White
+                                enabled = !busy,
+                                shape = RoundedCornerShape(16.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                                contentPadding = PaddingValues(vertical = 14.dp)
                             ) {
                                 Icon(
                                     Icons.Default.Add,
-                                    contentDescription = if (showAddExpenseForm) "Close add expense form" else "Add expense"
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp)
                                 )
+                                Spacer(Modifier.width(8.dp))
+                                Text(if (showAddExpenseForm) "Close expense form" else "Add expense", style = MaterialTheme.typography.titleMedium)
                             }
-                            Text(
-                                if (showAddExpenseForm) "Close expense form" else "Add expense",
-                                style = MaterialTheme.typography.titleMedium
-                            )
                         }
                         if (showAddExpenseForm) {
                             val total = amountText.toDoubleOrNull() ?: 0.0
