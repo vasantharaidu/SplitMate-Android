@@ -19,10 +19,10 @@ import kotlinx.coroutines.tasks.await
 import java.util.concurrent.TimeUnit
 
 @Composable
-fun PanguEntry(inviteFlow: kotlinx.coroutines.flow.MutableStateFlow<String?>) {
+fun PanguEntry(inviteFlow: kotlinx.coroutines.flow.MutableStateFlow<String?>, themeMode: String, onThemeModeChange: (String) -> Unit) {
     val auth = remember { FirebaseAuth.getInstance() }
     var signedIn by remember { mutableStateOf(auth.currentUser != null) }
-    if (signedIn) PanguApp(inviteFlow) else PanguAuthScreen(onAuthenticated = { signedIn = true })
+    if (signedIn) PanguApp(inviteFlow, themeMode, onThemeModeChange) else PanguAuthScreen(onAuthenticated = { signedIn = true })
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
