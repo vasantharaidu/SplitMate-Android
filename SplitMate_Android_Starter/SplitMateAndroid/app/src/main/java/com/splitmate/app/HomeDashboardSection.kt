@@ -58,12 +58,12 @@ fun HomeDashboardSection(
         Text(
             "Good $greeting, ${displayName.trim().ifBlank { "there" }}",
             style = MaterialTheme.typography.titleMedium,
-            color = Color(0xFF667085)
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Text(
             "Your money, in sync.",
             style = MaterialTheme.typography.headlineMedium,
-            color = Color(0xFF101828),
+            color = MaterialTheme.colorScheme.onSurface,
             fontWeight = FontWeight.Bold
         )
         Card(
@@ -98,25 +98,25 @@ fun HomeDashboardSection(
             }
         }
         if (selectedGroup != null) {
-            Text("At a glance", style = MaterialTheme.typography.titleLarge, color = Color(0xFF101828), fontWeight = FontWeight.Bold)
+            Text("At a glance", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(22.dp),
                 colors = CardDefaults.cardColors(containerColor = Color(0xDFFFFFFF))
             ) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text(selectedGroup.name, style = MaterialTheme.typography.titleMedium, color = Color(0xFF475467))
+                    Text(selectedGroup.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
                         "₹${"%.2f".format(expenses.sumOf { it.amount })}",
                         style = MaterialTheme.typography.headlineLarge,
-                        color = Color(0xFF101828),
+                        color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.Bold
                     )
-                    Text("Total group spending", style = MaterialTheme.typography.bodySmall, color = Color(0xFF667085))
+                    Text("Total group spending", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     HorizontalDivider(color = Color(0xFFEAECF0))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Column {
-                            Text("You owe", style = MaterialTheme.typography.labelMedium, color = Color(0xFF667085))
+                            Text("You owe", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(
                                 "₹${"%.2f".format(abs((balances[currentUid] ?: 0.0).coerceAtMost(0.0)))}",
                                 style = MaterialTheme.typography.titleLarge,
@@ -125,7 +125,7 @@ fun HomeDashboardSection(
                             )
                         }
                         Column(horizontalAlignment = Alignment.End) {
-                            Text("You are owed", style = MaterialTheme.typography.labelMedium, color = Color(0xFF667085))
+                            Text("You are owed", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(
                                 "₹${"%.2f".format((balances[currentUid] ?: 0.0).coerceAtLeast(0.0))}",
                                 style = MaterialTheme.typography.titleLarge,
@@ -148,15 +148,15 @@ fun HomeDashboardSection(
             ) {
                 Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Default.Groups, contentDescription = null, tint = Color(0xFF2563EB), modifier = Modifier.size(32.dp))
-                    Text("Start with a group", style = MaterialTheme.typography.titleLarge, color = Color(0xFF101828))
-                    Text("Create a group for a trip, home, event or shared plan—or join one with an invite.", color = Color(0xFF667085))
+                    Text("Start with a group", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+                    Text("Create a group for a trip, home, event or shared plan—or join one with an invite.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Button(onClick = onViewGroups, modifier = Modifier.fillMaxWidth()) { Text("Create or join a group") }
                 }
             }
         }
         if (groups.isNotEmpty()) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Recent groups", style = MaterialTheme.typography.titleLarge, color = Color(0xFF101828), fontWeight = FontWeight.Bold)
+                Text("Recent groups", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
                 TextButton(onClick = onViewGroups) { Text("See all") }
             }
             groups.take(3).forEach { group ->
@@ -175,16 +175,16 @@ fun HomeDashboardSection(
                             Icon(Icons.Default.Groups, contentDescription = null, tint = Color(0xFF2563EB))
                         }
                         Column(Modifier.weight(1f)) {
-                            Text(group.name, style = MaterialTheme.typography.titleMedium, color = Color(0xFF101828))
-                            Text("${group.members.size} members", style = MaterialTheme.typography.bodySmall, color = Color(0xFF667085))
+                            Text(group.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                            Text("${group.members.size} members", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Icon(Icons.Default.ArrowForward, contentDescription = "Open group", tint = Color(0xFF98A2B3))
+                        Icon(Icons.Default.ArrowForward, contentDescription = "Open group", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
         }
         if (expenses.isNotEmpty()) {
-            Text("Latest activity", style = MaterialTheme.typography.titleLarge, color = Color(0xFF101828), fontWeight = FontWeight.Bold)
+            Text("Latest activity", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
             expenses.sortedByDescending { it.createdAt }.take(3).forEach { expense ->
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -198,17 +198,17 @@ fun HomeDashboardSection(
                     ) {
                         CategoryIcon(expense.category, 42.dp)
                         Column(Modifier.weight(1f)) {
-                            Text(expense.title, style = MaterialTheme.typography.titleSmall, color = Color(0xFF101828))
+                            Text(expense.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
                             Text(
                                 "${expense.category} • Paid by ${currentMemberName(expense.paidBy, expense.paidByName)}",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFF667085)
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         Text(
                             "₹${"%.2f".format(expense.amount)}",
                             style = MaterialTheme.typography.titleSmall,
-                            color = Color(0xFF101828),
+                            color = MaterialTheme.colorScheme.onSurface,
                             fontWeight = FontWeight.Bold
                         )
                     }
