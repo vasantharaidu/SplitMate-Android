@@ -49,7 +49,6 @@ fun PanguBottomNavigation(
             }
         },
         darkTheme = darkTheme,
-        modifier = androidx.compose.ui.Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 12.dp).wrapContentWidth(),
         horizontalMargin = 14.dp
     )
     }
