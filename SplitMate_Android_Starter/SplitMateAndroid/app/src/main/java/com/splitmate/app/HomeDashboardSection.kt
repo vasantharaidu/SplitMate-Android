@@ -1,6 +1,7 @@
 package com.splitmate.app
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.shadow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.Groups
@@ -86,7 +88,7 @@ fun HomeDashboardSection(
                 Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     Button(
                         onClick = onViewGroups,
-                        colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF174A83))
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xDFFFFFFF), contentColor = Color(0xFF174A83))
                     ) { Text("View groups") }
                     OutlinedButton(
                         onClick = onCreateGroup,
