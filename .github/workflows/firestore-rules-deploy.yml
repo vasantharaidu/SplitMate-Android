@@ -2,6 +2,12 @@ name: Deploy Pangu Firestore Rules
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feat/pangu-product-redesign
+    paths:
+      - firestore.rules
+      - firestore-tests/**
 
 permissions:
   contents: read
