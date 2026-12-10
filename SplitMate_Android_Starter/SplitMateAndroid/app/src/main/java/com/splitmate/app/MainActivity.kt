@@ -1296,7 +1296,10 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
             busy = busy,
             canSave = editExpenseTitle.isNotBlank() &&
                 (editExpenseAmount.toDoubleOrNull() ?: 0.0) > 0.0 &&
-                editExpenseCategory.isNotBlank(),
+                editExpenseCategory.isNotBlank() &&
+                editExpensePayer.isNotBlank() &&
+                editExpenseShares.values.all { it.toDoubleOrNull()?.let { value -> value >= 0.0 } == true } &&
+                abs(editExpenseShares.values.sumOf { it.toDoubleOrNull() ?: 0.0 } - (editExpenseAmount.toDoubleOrNull() ?: 0.0)) < 0.01,
             memberDisplayName = { memberUid ->
                 g?.members?.firstOrNull { it.uid == memberUid }?.name ?: if (memberUid == expense.paidBy) expense.paidByName.ifBlank { "Former member" } else "Former member"
             },
