@@ -42,7 +42,7 @@ fun SpendingCategoriesSection(
                 Text(
                     "₹${"%.2f".format(value)}",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF667085)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
