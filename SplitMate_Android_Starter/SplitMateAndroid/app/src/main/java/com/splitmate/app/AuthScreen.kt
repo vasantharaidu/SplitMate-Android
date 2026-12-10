@@ -69,11 +69,11 @@ fun AuthScreen(
                 Surface(color = Color(0xFF087F5B), shape = RoundedCornerShape(16.dp)) {
                     Text("P", Modifier.padding(horizontal = 16.dp, vertical = 9.dp), color = Color.White, style = MaterialTheme.typography.headlineMedium)
                 }
-                Text(if (linkExisting) "Secure your Pangu account" else "Welcome to Pangu", style = MaterialTheme.typography.headlineSmall, color = Color(0xFF101828))
+                Text(if (linkExisting) "Secure your Pangu account" else "Welcome to Pangu", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
                 Text(
                     if (linkExisting) "Link a permanent sign-in method to this device account. Your current group access will be preserved."
                     else "Sign in or create an account to keep your groups available when you change or reinstall your phone.",
-                    color = Color(0xFF667085)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (!linkExisting) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
