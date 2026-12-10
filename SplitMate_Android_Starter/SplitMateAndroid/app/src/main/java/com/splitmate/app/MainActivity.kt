@@ -184,6 +184,8 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
     var splitMode by remember { mutableStateOf("Equal") }
     var customMode by remember { mutableStateOf("Amount") }
     var customShares by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var selectedMemberIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var expenseDateMillis by remember { mutableStateOf(System.currentTimeMillis()) }
     var categoryToAdd by remember { mutableStateOf("") }
     var menu by remember { mutableStateOf(false) }
     var categoryMenu by remember { mutableStateOf(false) }
@@ -602,7 +604,16 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Button(
-                                onClick = { showAddExpenseForm = !showAddExpenseForm },
+                                onClick = {
+                                    showAddExpenseForm = !showAddExpenseForm
+                                    if (showAddExpenseForm) {
+                                        selectedMemberIds = g.members.map { it.uid }.toSet()
+                                        expenseDateMillis = System.currentTimeMillis()
+                                        if (payerId !in selectedMemberIds) {
+                                            g.members.firstOrNull { it.uid == uid }?.let { payerId = it.uid; payerName = it.name }
+                                        }
+                                    }
+                                },
                                 enabled = !busy,
                                 shape = RoundedCornerShape(16.dp),
                                 modifier = Modifier.fillMaxWidth(),
@@ -619,16 +630,17 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                         }
                         if (showAddExpenseForm) {
                             val total = amountText.toDoubleOrNull() ?: 0.0
-                            val entered = g.members.sumOf { customShares[it.uid]?.toDoubleOrNull() ?: 0.0 }
+                            val selectedMembers = g.members.filter { it.uid in selectedMemberIds }
+                            val entered = selectedMembers.sumOf { customShares[it.uid]?.toDoubleOrNull() ?: 0.0 }
                             val expected = if (customMode == "Percentage") 100.0 else total
-                            val valid = splitMode != "Custom" || (
-                                g.members.all { m -> customShares[m.uid]?.toDoubleOrNull()?.let { it >= 0 && (customMode != "Percentage" || it <= 100) } == true } &&
+                            val valid = selectedMembers.isNotEmpty() && payerId in selectedMemberIds && (splitMode != "Custom" || (
+                                selectedMembers.all { m -> customShares[m.uid]?.toDoubleOrNull()?.let { it >= 0 && (customMode != "Percentage" || it <= 100) } == true } &&
                                     when (customMode) {
                                         "Percentage" -> abs(entered - 100.0) < .01
                                         "Shares" -> entered > 0.0
                                         else -> abs(entered - total) < .01
                                     }
-                            )
+                            ))
                             AddExpenseSection(
                                 group = g,
                                 currentUid = uid,
@@ -641,6 +653,8 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                                 splitMode = splitMode,
                                 customMode = customMode,
                                 customShares = customShares,
+                                selectedMemberIds = selectedMemberIds,
+                                expenseDateMillis = expenseDateMillis,
                                 entered = entered,
                                 expected = expected,
                                 busy = busy,
@@ -653,6 +667,14 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                                 onSplitModeChange = { splitMode = it },
                                 onCustomModeChange = { customMode = it },
                                 onCustomShareChange = { memberId, value -> customShares = customShares + (memberId to value) },
+                                onMemberToggle = { memberId, checked ->
+                                    selectedMemberIds = if (checked) selectedMemberIds + memberId else selectedMemberIds - memberId
+                                    if (payerId !in selectedMemberIds) {
+                                        val nextPayer = g.members.firstOrNull { it.uid in selectedMemberIds }
+                                        payerId = nextPayer?.uid.orEmpty(); payerName = nextPayer?.name.orEmpty()
+                                    }
+                                },
+                                onExpenseDateChange = { expenseDateMillis = it },
                                 onSubmit = {
                                     scope.launch {
                                         busy = true
@@ -664,11 +686,12 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                                             require(debugAuthUid.isNotBlank()) { "No Firebase user is signed in." }
                                             require(debugAuthUid == uid) { "Account mismatch: app UID and Firebase UID differ. Sign out and sign in again." }
                                             require(g.members.any { it.uid == debugAuthUid }) { "Signed-in UID is not a member of this group." }
-                                            require(g.members.any { it.uid == payerId }) { "Selected payer is not a member of this group." }
+                                            require(selectedMembers.isNotEmpty()) { "Select at least one member to split this expense." }
+                                            require(selectedMemberIds.contains(payerId)) { "The payer must be included in the selected participants." }
                                             val shares = if (splitMode == "Equal") {
-                                                val each = total / g.members.size
-                                                g.members.mapIndexed { i, m -> m.uid to if (i == g.members.lastIndex) total - each * i else each }.toMap()
-                                            } else g.members.map { m ->
+                                                val each = total / selectedMembers.size
+                                                selectedMembers.mapIndexed { i, m -> m.uid to if (i == selectedMembers.lastIndex) total - each * i else each }.toMap()
+                                            } else selectedMembers.map { m ->
                                                 val v = customShares[m.uid]?.toDoubleOrNull() ?: error("Enter ${m.name}'s share")
                                                 m.uid to when (customMode) {
                                                     "Percentage" -> total * v / 100
@@ -677,7 +700,6 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                                                 }
                                             }.toMap()
                                             debugShareKeys = shares.keys
-                                            require(shares.keys == g.members.map { it.uid }.toSet()) { "Split members do not match group members." }
                                             require(abs(shares.values.sum() - total) < .02) { "Shares must equal the expense total." }
                                             val actorName = g.members.firstOrNull { it.uid == uid }?.name ?: myName.trim().ifBlank { "Member" }
                                             repository.addExpense(
@@ -689,9 +711,10 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                                                 shares = shares,
                                                 category = category,
                                                 actorUid = uid,
-                                                actorName = actorName
+                                                actorName = actorName,
+                                                expenseDateMillis = expenseDateMillis
                                             )
-                                            title = ""; amountText = ""; customShares = emptyMap(); refreshGroupData(g); message = "Expense saved and group activity recorded"
+                                            title = ""; amountText = ""; customShares = emptyMap(); selectedMemberIds = g.members.map { it.uid }.toSet(); expenseDateMillis = System.currentTimeMillis(); refreshGroupData(g); message = "Expense saved and group activity recorded"
                                         } catch (e: Exception) {
                                             val code = (e as? com.google.firebase.firestore.FirebaseFirestoreException)?.code?.name ?: e.javaClass.simpleName
                                             message = "Save failed [$code]. Group=${g.id}; signed-in UID=${debugAuthUid}; app UID=${uid}; payer=${debugPayerId}; members=${debugMemberIds}; split keys=${debugShareKeys}. ${e.localizedMessage}"
