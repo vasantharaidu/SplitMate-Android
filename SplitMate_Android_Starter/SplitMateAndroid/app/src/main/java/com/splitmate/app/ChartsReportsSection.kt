@@ -40,7 +40,7 @@ fun ChartsReportsSection(
         Color(0xFF0B8F70), Color(0xFFD97706), Color(0xFFDB2777)
     )
 
-    Text("Charts & reports", style = MaterialTheme.typography.headlineSmall, color = Color(0xFF101828))
+    Text("Charts & reports", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
     Card(
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = Color(0xFF1D4ED8)),
@@ -55,8 +55,8 @@ fun ChartsReportsSection(
 
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Category breakdown", style = MaterialTheme.typography.titleLarge, color = Color(0xFF101828))
-            if (categoryTotals.isEmpty()) Text("Add an expense to see category insights.", color = Color(0xFF667085))
+            Text("Category breakdown", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+            if (categoryTotals.isEmpty()) Text("Add an expense to see category insights.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             categoryTotals.forEachIndexed { index, (name, value) ->
                 val color = chartColors[index % chartColors.size]
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -76,7 +76,7 @@ fun ChartsReportsSection(
                     Text(
                         "${if (grandTotal > 0) "%.1f".format(value * 100 / grandTotal) else "0.0"}% of spending",
                         style = MaterialTheme.typography.labelSmall,
-                        color = Color(0xFF667085)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -85,7 +85,7 @@ fun ChartsReportsSection(
 
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Member spending", style = MaterialTheme.typography.titleLarge, color = Color(0xFF101828))
+            Text("Member spending", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
             val memberValues = group.members.map { member ->
                 member to expenses.sumOf { it.shares[member.uid] ?: 0.0 }
             }
@@ -109,13 +109,13 @@ fun ChartsReportsSection(
 
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Monthly totals", style = MaterialTheme.typography.titleLarge, color = Color(0xFF101828))
+            Text("Monthly totals", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
             val monthly: List<Pair<String, List<Expense>>> = expenses.groupBy {
                 SimpleDateFormat("MMM yyyy", Locale.getDefault()).format(Date(it.createdAt))
             }.toList().sortedBy { pair: Pair<String, List<Expense>> ->
                 pair.second.firstOrNull()?.createdAt ?: 0L
             }
-            if (monthly.isEmpty()) Text("No monthly spending recorded yet.", color = Color(0xFF667085))
+            if (monthly.isEmpty()) Text("No monthly spending recorded yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             monthly.forEachIndexed { index, (month, items) ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(month)
