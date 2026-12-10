@@ -57,7 +57,11 @@ fun GroupActivitySection(
         Card(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f), RoundedCornerShape(18.dp)), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.68f))) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
-                    if (event.action == "added") "${event.actorName} added an expense" else "${event.actorName} deleted an expense",
+                    when (event.action) {
+                        "added" -> "${event.actorName} added an expense"
+                        "edited" -> "${event.actorName} updated an expense"
+                        else -> "${event.actorName} deleted an expense"
+                    },
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -66,6 +70,25 @@ fun GroupActivitySection(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                if (event.action == "edited" && event.before.isNotEmpty()) {
+                    val changedFields = listOf(
+                        Triple("Description", event.before["title"], event.after["title"]),
+                        Triple("Amount", event.before["amount"], event.after["amount"]),
+                        Triple("Payer", event.before["paidByName"], event.after["paidByName"]),
+                        Triple("Category", event.before["category"], event.after["category"]),
+                        Triple("Date", event.before["createdAt"], event.after["createdAt"]),
+                        Triple("Member shares", event.before["shares"], event.after["shares"])
+                    ).filter { (_, before, after) -> before.toString() != after.toString() }
+                    changedFields.forEach { (label, before, after) ->
+                        val oldValue = if (label == "Amount") "₹${"%.2f".format((before as? Number)?.toDouble() ?: 0.0)}"
+                            else if (label == "Date") SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date((before as? Number)?.toLong() ?: 0L))
+                            else before?.toString() ?: "—"
+                        val newValue = if (label == "Amount") "₹${"%.2f".format((after as? Number)?.toDouble() ?: 0.0)}"
+                            else if (label == "Date") SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date((after as? Number)?.toLong() ?: 0L))
+                            else after?.toString() ?: "—"
+                        Text("$label: $oldValue → $newValue", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
                 Text(
                     SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(event.createdAt)),
                     style = MaterialTheme.typography.labelSmall,
