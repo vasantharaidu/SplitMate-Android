@@ -8,6 +8,7 @@ on:
     paths:
       - firestore.rules
       - firestore-tests/**
+      - .github/workflows/firestore-rules-deploy.yml
 
 permissions:
   contents: read
