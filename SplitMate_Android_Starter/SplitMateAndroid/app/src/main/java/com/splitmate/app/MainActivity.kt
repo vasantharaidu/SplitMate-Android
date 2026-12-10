@@ -155,6 +155,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
     var memberEvents by remember { mutableStateOf(listOf<MemberEvent>()) }
     var expenseEvents by remember { mutableStateOf(listOf<ExpenseEvent>()) }
     var customActivityEvents by remember { mutableStateOf(listOf<CustomActivityEvent>()) }
+    var notificationReadAt by remember { mutableStateOf(0L) }
     var showAddActivityDialog by remember { mutableStateOf(false) }
     var showAddActions by remember { mutableStateOf(false) }
     var customActivityNote by remember { mutableStateOf("") }
@@ -210,6 +211,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
         memberEvents = data.memberEvents
         expenseEvents = data.expenseEvents
         customActivityEvents = data.customActivityEvents
+        notificationReadAt = data.notificationReadAt
         expenses = data.expenses
         settlements = data.settlements
     }
@@ -361,12 +363,22 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
         ) {
         PanguAppHeader(
             isLoading = loading,
-            notificationCount = memberEvents.size + expenseEvents.size,
+            notificationCount = (memberEvents.map { it.createdAt } + expenseEvents.map { it.createdAt } + customActivityEvents.map { it.createdAt } + settlements.map { it.createdAt }).count { it > notificationReadAt },
             onNotificationsClick = {
-                if (selected != null) {
+                val activeGroup = selected
+                if (activeGroup != null) {
                     page = Page.DETAILS
                     groupSection = "Activity"
                     activitySection = "All activity"
+                    scope.launch {
+                        try {
+                            val readAt = System.currentTimeMillis()
+                            repository.markGroupNotificationsRead(activeGroup.id, uid, readAt)
+                            notificationReadAt = readAt
+                        } catch (e: Exception) {
+                            message = "Could not clear notifications. ${e.localizedMessage.orEmpty()}"
+                        }
+                    }
                 } else {
                     page = Page.GROUPS
                 }
