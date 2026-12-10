@@ -230,14 +230,14 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
     val xlsxLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")) { uri ->
         if (uri != null) scope.launch { try {
             val g = selected ?: return@launch
-            context.contentResolver.openOutputStream(uri)?.use { it.write(buildPanguXlsx(g.name, expenses, g.members)) }
+            context.contentResolver.openOutputStream(uri)?.use { it.write(buildPanguXlsx(g.name, expenses, g.members, settlements)) }
             message = "Excel report exported"
         } catch (e: Exception) { message = "Excel export failed: ${e.localizedMessage}" } }
     }
     val pdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         if (uri != null) scope.launch { try {
             val g = selected ?: return@launch
-            context.contentResolver.openOutputStream(uri)?.use { it.write(buildPanguPdf(g.name, expenses, g.members)) }
+            context.contentResolver.openOutputStream(uri)?.use { it.write(buildPanguPdf(g.name, expenses, g.members, settlements)) }
             message = "PDF report exported"
         } catch (e: Exception) { message = "PDF export failed: ${e.localizedMessage}" } }
     }
@@ -679,15 +679,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                         pdfLauncher.launch("Pangu-${g.name.replace(Regex("[^A-Za-z0-9_-]"), "_")}.pdf")
                     },
                     onShareCsv = {
-                        val csv = buildString {
-                            append("Date,Expense,Category,Amount,Paid by,Member,Share\n")
-                            expenses.forEach { e -> e.shares.forEach { (id, share) ->
-                                val member = g.members.firstOrNull { it.uid == id }?.name ?: "Former member"
-                                val cols = listOf(SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(e.createdAt)), e.title, e.category, e.amount.toString(), e.paidByName, member, share.toString())
-                                append(cols.joinToString(",") { "\"${it.replace("\"", "\"\"")}\"" }).append("\n")
-                            } }
-                        }
-                        share(csv)
+                        share(buildPanguCsv(g.name, expenses, g.members, settlements))
                     },
                     onShareBalanceSummary = {
                         val report = buildString {
