@@ -21,6 +21,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 
 @Composable
 fun SettingsSection(
@@ -35,7 +37,14 @@ fun SettingsSection(
     onSecureAccount: () -> Unit,
     onSignOut: () -> Unit,
     onDeleteAccount: () -> Unit,
-    onContactSupport: () -> Unit
+    onContactSupport: () -> Unit,
+    installedVersion: String,
+    updateChecking: Boolean,
+    updateStatus: String,
+    latestVersion: String,
+    updateAvailable: Boolean,
+    onCheckUpdates: () -> Unit,
+    onDownloadUpdate: () -> Unit
 ) {
     var showDeleteConfirmation by remember { mutableStateOf(false) }
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
@@ -74,6 +83,22 @@ fun SettingsSection(
         }
         Text("Font size and display scaling follow your phone's accessibility settings.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text("Currency: Indian Rupee (₹)")
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Text("Application updates", style = MaterialTheme.typography.titleMedium)
+        Text("Installed version: $installedVersion", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(updateStatus, style = MaterialTheme.typography.bodySmall, color = if (updateAvailable) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+        OutlinedButton(onClick = onCheckUpdates, enabled = !updateChecking, modifier = Modifier.fillMaxWidth()) {
+            if (updateChecking) {
+                androidx.compose.material3.CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
+            }
+            Text(if (updateChecking) "Checking…" else "Check for application updates")
+        }
+        if (updateAvailable) {
+            Button(onClick = onDownloadUpdate, modifier = Modifier.fillMaxWidth()) {
+                Text("Download latest version ($latestVersion)")
+            }
+        }
         Text("Data is stored in Firebase Cloud Firestore. Exit only closes the app.")
         if (isAnonymous) {
             OutlinedButton(onClick = onSecureAccount, modifier = Modifier.fillMaxWidth()) {
