@@ -29,9 +29,6 @@ import androidx.compose.ui.unit.dp
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import java.time.Instant
-import java.time.ZoneId
-import java.time.ZoneOffset
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -59,9 +56,9 @@ fun EditExpenseDialog(
     var payerMenu by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
-    val localDate = remember(expenseDateMillis) { Instant.ofEpochMilli(expenseDateMillis).atZone(ZoneId.systemDefault()).toLocalDate() }
-    val localTime = remember(expenseDateMillis) { Instant.ofEpochMilli(expenseDateMillis).atZone(ZoneId.systemDefault()).toLocalTime() }
-    val dateState = rememberDatePickerState(initialSelectedDateMillis = localDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
+    val localDate = remember(expenseDateMillis) { ExpenseTimestamp.localDate(expenseDateMillis) }
+    val localTime = remember(expenseDateMillis) { ExpenseTimestamp.localTime(expenseDateMillis) }
+    val dateState = rememberDatePickerState(initialSelectedDateMillis = ExpenseTimestamp.pickerDateMillis(expenseDateMillis))
     val timeState = key(expenseDateMillis) { rememberTimePickerState(
         initialHour = localTime.hour,
         initialMinute = localTime.minute,
@@ -137,8 +134,7 @@ fun EditExpenseDialog(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
                 TextButton(onClick = { dateState.selectedDateMillis?.let { selected ->
-                        val pickedDate = Instant.ofEpochMilli(selected).atZone(ZoneOffset.UTC).toLocalDate()
-                        onDateChange(pickedDate.atTime(localTime.hour, localTime.minute).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
+                        onDateChange(ExpenseTimestamp.withPickerDate(expenseDateMillis, selected))
                     }; showDatePicker = false }) { Text("OK") }
             },
             dismissButton = { TextButton(onClick = { showDatePicker = false }) { Text("Cancel") } }
@@ -151,7 +147,7 @@ fun EditExpenseDialog(
             text = { TimePicker(state = timeState) },
             confirmButton = {
                 TextButton(enabled = !busy, onClick = {
-                    onDateChange(localDate.atTime(timeState.hour, timeState.minute).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
+                    onDateChange(ExpenseTimestamp.withTime(expenseDateMillis, timeState.hour, timeState.minute))
                     showTimePicker = false
                 }) { Text("Confirm time") }
             },
