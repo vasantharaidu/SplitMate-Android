@@ -60,6 +60,7 @@ fun EditExpenseDialog(
     val total = amount.toDoubleOrNull() ?: 0.0
     val difference = total - totalShares
     val dateFormat = remember { SimpleDateFormat("dd MMM yyyy", Locale.getDefault()) }
+    val memberIds = (members.map { it.uid } + expense.shares.keys).distinct()
 
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
@@ -89,7 +90,7 @@ fun EditExpenseDialog(
                     }
                 }
                 Text("MEMBER SHARES", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                expense.shares.keys.forEach { memberUid ->
+                memberIds.forEach { memberUid ->
                     OutlinedTextField(
                         value = shares[memberUid] ?: "",
                         onValueChange = { onShareChange(memberUid, it) },
