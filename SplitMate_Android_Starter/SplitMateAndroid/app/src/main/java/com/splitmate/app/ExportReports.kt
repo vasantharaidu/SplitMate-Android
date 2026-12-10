@@ -198,8 +198,8 @@ internal fun buildPanguPdf(
     val pale = android.graphics.Color.rgb(242, 247, 244)
     val dateFormat = SimpleDateFormat("dd MMM yy", Locale.getDefault())
     var pageNumber = 0
-    var page: PdfDocument.Page
-    var canvas: android.graphics.Canvas
+    lateinit var page: PdfDocument.Page
+    lateinit var canvas: android.graphics.Canvas
     var y = 0f
 
     fun startPage() {
