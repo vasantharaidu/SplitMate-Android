@@ -27,8 +27,15 @@ private fun reportMembers(
         (if (settlement.fromUid == member.uid) settlement.amount else 0.0) -
             (if (settlement.toUid == member.uid) settlement.amount else 0.0)
     }
+    // Positive = receives money; negative = owes money, matching live balances.
     MemberReport(member, paid, share, paid - share + settlementAdjustment)
 }
+
+private fun reportSettlementSuggestions(reports: List<MemberReport>): List<SettlementSuggestion> =
+    DebtSimplifier.suggestions(
+        reports.map { it.member },
+        reports.associate { it.member.uid to it.net }
+    )
 
 private fun money(value: Double): String = "%.2f".format(Locale.US, value)
 private fun xmlEscape(value: String): String = value
@@ -87,6 +94,12 @@ internal fun buildPanguCsv(
         }
         rows.add(listOf(report.member.name, money(report.paid), money(report.share), money(report.net), status))
     }
+    rows.add(emptyList())
+    rows.add(listOf("WHO OWES WHOM"))
+    rows.add(listOf("From (owes)", "To (receives)", "Amount"))
+    val suggestedPayments = reportSettlementSuggestions(reports)
+    if (suggestedPayments.isEmpty()) rows.add(listOf("All balances are settled"))
+    else suggestedPayments.forEach { payment -> rows.add(listOf(payment.from.name, payment.to.name, money(payment.amount))) }
     return "\uFEFF" + rows.joinToString("\r\n") { row -> row.joinToString(",") { csvCell(it) } }
 }
 
@@ -131,6 +144,12 @@ internal fun buildPanguXlsx(
         }
         row(report.member.name, money(report.paid), money(report.share), money(report.net), status)
     }
+    row("")
+    row("WHO OWES WHOM", style = 3)
+    row("From (owes)", "To (receives)", "Amount", style = 2)
+    val suggestedPayments = reportSettlementSuggestions(reports)
+    if (suggestedPayments.isEmpty()) row("All balances are settled")
+    else suggestedPayments.forEach { payment -> row(payment.from.name, payment.to.name, money(payment.amount)) }
 
     val sheetRows = rows.mapIndexed { rowIndex, cells ->
         val cellXml = cells.mapIndexedNotNull { columnIndex, cell ->
@@ -285,6 +304,29 @@ internal fun buildPanguPdf(
         canvas.drawText("₹${money(report.net)}", left + 485f, y, bodyPaint)
         canvas.drawText(status, left + 625f, y, bodyPaint)
         y += 18f
+    }
+    nextIfNeeded(62f)
+    y += 10f
+    canvas.drawRect(left, y - 13f, pageWidth - left, y + 7f, Paint().apply { color = pale })
+    canvas.drawText("WHO OWES WHOM", left + 7f, y + 1f, boldPaint)
+    y += 23f
+    canvas.drawText("FROM (OWES)", left + 5f, y, boldPaint)
+    canvas.drawText("TO (RECEIVES)", left + 245f, y, boldPaint)
+    canvas.drawText("AMOUNT", left + 520f, y, boldPaint)
+    y += 17f
+    val suggestedPayments = reportSettlementSuggestions(reports)
+    if (suggestedPayments.isEmpty()) {
+        nextIfNeeded()
+        canvas.drawText("All balances are settled.", left + 5f, y, bodyPaint)
+        y += 18f
+    } else {
+        suggestedPayments.forEach { payment ->
+            nextIfNeeded()
+            canvas.drawText(payment.from.name.take(30), left + 5f, y, bodyPaint)
+            canvas.drawText(payment.to.name.take(30), left + 245f, y, bodyPaint)
+            canvas.drawText("₹${money(payment.amount)}", left + 520f, y, bodyPaint)
+            y += 18f
+        }
     }
     canvas.drawText("Page $pageNumber", pageWidth - 75f, pageHeight - 18f, subtitlePaint)
     document.finishPage(page)
