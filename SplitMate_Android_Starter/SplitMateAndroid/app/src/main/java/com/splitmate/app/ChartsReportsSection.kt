@@ -53,7 +53,7 @@ fun ChartsReportsSection(
         }
     }
 
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Category breakdown", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
             if (categoryTotals.isEmpty()) Text("Add an expense to see category insights.", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -71,7 +71,7 @@ fun ChartsReportsSection(
                         progress = { if (grandTotal > 0) (value / grandTotal).toFloat() else 0f },
                         modifier = Modifier.fillMaxWidth().height(8.dp),
                         color = color,
-                        trackColor = Color(0xFFF1F5F9)
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant
                     )
                     Text(
                         "${if (grandTotal > 0) "%.1f".format(value * 100 / grandTotal) else "0.0"}% of spending",
@@ -83,7 +83,7 @@ fun ChartsReportsSection(
         }
     }
 
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Member spending", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
             val memberValues = group.members.map { member ->
@@ -100,14 +100,14 @@ fun ChartsReportsSection(
                         progress = { (value / memberMax).toFloat().coerceIn(0f, 1f) },
                         modifier = Modifier.fillMaxWidth().height(7.dp),
                         color = chartColors[(index + 1) % chartColors.size],
-                        trackColor = Color(0xFFF1F5F9)
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant
                     )
                 }
             }
         }
     }
 
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Monthly totals", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
             val monthly: List<Pair<String, List<Expense>>> = expenses.groupBy {
@@ -121,7 +121,7 @@ fun ChartsReportsSection(
                     Text(month)
                     Text("₹${"%.2f".format(items.sumOf { it.amount })}", style = MaterialTheme.typography.labelLarge)
                 }
-                if (index != monthly.lastIndex) HorizontalDivider(color = Color(0xFFF1F5F9))
+                if (index != monthly.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
         }
     }
