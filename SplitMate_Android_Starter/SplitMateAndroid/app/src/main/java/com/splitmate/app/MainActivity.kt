@@ -363,7 +363,9 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
             modifier = Modifier.weight(1f).fillMaxWidth().pullRefresh(pullRefreshState)
         ) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            Modifier.fillMaxHeight().widthIn(max = 1120.dp).fillMaxWidth()
+                .align(Alignment.TopCenter)
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 18.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
@@ -1043,7 +1045,8 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
             onActivityWithoutGroup = {
                 page = Page.GROUPS
                 message = "Open a group to view its activity."
-            }
+            },
+            darkTheme = MaterialTheme.colorScheme.background.red < 0.2f
         )
     }
     }
