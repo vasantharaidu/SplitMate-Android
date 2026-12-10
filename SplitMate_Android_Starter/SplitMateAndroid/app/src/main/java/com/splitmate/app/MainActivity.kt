@@ -75,6 +75,8 @@ class MainActivity : ComponentActivity() {
     private val invite = MutableStateFlow<String?>(null)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Keep system status/navigation bars in their own inset areas while Compose draws edge-to-edge.
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         invite.value = intent?.data?.getQueryParameter("code")
         FirebaseApp.initializeApp(this)
         setContent {
