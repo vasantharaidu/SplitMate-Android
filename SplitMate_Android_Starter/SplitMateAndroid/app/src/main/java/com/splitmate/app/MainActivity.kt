@@ -365,24 +365,31 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
         OutlinedButton(
             onClick = { scope.launch { syncNow() } },
             enabled = !syncing && !loading && !busy,
-            modifier = Modifier.align(Alignment.End).widthIn(min = 104.dp, max = 128.dp).height(38.dp).border(
-                1.dp, Brush.horizontalGradient(listOf(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f), MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))),
+            modifier = Modifier.align(Alignment.End).widthIn(min = 112.dp, max = 128.dp).height(40.dp).border(
+                1.dp,
+                Brush.horizontalGradient(listOf(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f), MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))),
                 RoundedCornerShape(50)
             ),
             shape = RoundedCornerShape(50),
-            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
             colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f))
         ) {
-            if (syncing) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(18.dp),
-                    strokeWidth = 2.dp
-                )
-            } else {
-                Icon(Icons.Default.Refresh, contentDescription = null)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (syncing) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                }
+                Spacer(Modifier.width(8.dp))
+                Text(if (syncing) "Syncing…" else "Sync", style = MaterialTheme.typography.labelLarge)
             }
-            Spacer(Modifier.width(8.dp))
-            Text(if (syncing) "Syncing…" else "Sync", style = MaterialTheme.typography.labelLarge)
         }
         if (lastSyncedAt > 0L) {
             Text(
