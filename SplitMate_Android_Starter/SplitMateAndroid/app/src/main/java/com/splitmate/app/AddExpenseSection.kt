@@ -3,6 +3,7 @@ package com.splitmate.app
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
@@ -45,8 +46,9 @@ fun AddExpenseSection(
         }
     }
 
-    Divider()
-    Text("Add expense", style = MaterialTheme.typography.titleLarge)
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+    Divider(color = MaterialTheme.colorScheme.outlineVariant)
+    Text("Add expense", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
     OutlinedTextField(
         value = title,
         onValueChange = onTitleChange,
@@ -128,4 +130,5 @@ fun AddExpenseSection(
         onClick = onSubmit,
         modifier = Modifier.fillMaxWidth()
     ) { Text("＋ Add expense") }
+    }
 }
