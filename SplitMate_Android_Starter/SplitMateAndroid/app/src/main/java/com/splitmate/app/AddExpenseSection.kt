@@ -1,11 +1,19 @@
 package com.splitmate.app
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.material3.LocalContentColor
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.splitmate.app.ui.components.GlassCard
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -21,6 +29,8 @@ fun AddExpenseSection(
     splitMode: String,
     customMode: String,
     customShares: Map<String, String>,
+    selectedMemberIds: Set<String>,
+    expenseDateMillis: Long,
     entered: Double,
     expected: Double,
     busy: Boolean,
@@ -33,10 +43,14 @@ fun AddExpenseSection(
     onSplitModeChange: (String) -> Unit,
     onCustomModeChange: (String) -> Unit,
     onCustomShareChange: (String, String) -> Unit,
+    onMemberToggle: (String, Boolean) -> Unit,
+    onExpenseDateChange: (Long) -> Unit,
     onSubmit: () -> Unit
 ) {
     var categoryMenu by remember { mutableStateOf(false) }
     var payerMenu by remember { mutableStateOf(false) }
+    var showDatePicker by remember { mutableStateOf(false) }
+    val dateFormatter = remember { SimpleDateFormat("EEE, dd MMM yyyy", Locale.getDefault()) }
 
     LaunchedEffect(group.id, currentUid) {
         if (group.members.none { it.uid == payerId }) {
@@ -46,91 +60,159 @@ fun AddExpenseSection(
         }
     }
 
-    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
-    Divider(color = MaterialTheme.colorScheme.outlineVariant)
-    Text("Add expense", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
-    OutlinedTextField(
-        value = amountText,
-        onValueChange = onAmountChange,
-        label = { Text("Amount (₹)") },
-        textStyle = MaterialTheme.typography.headlineMedium,
-        modifier = Modifier.fillMaxWidth()
-    )
-    OutlinedTextField(
-        value = title,
-        onValueChange = onTitleChange,
-        label = { Text("What was this for?") },
-        placeholder = { Text("e.g. Dinner, taxi, hotel") },
-        modifier = Modifier.fillMaxWidth()
-    )
-    ExposedDropdownMenuBox(expanded = categoryMenu, onExpandedChange = { categoryMenu = it }) {
-        OutlinedTextField(
-            value = category,
-            onValueChange = {},
-            readOnly = true,
-            label = { Text("Category") },
-            modifier = Modifier.menuAnchor().fillMaxWidth()
-        )
-        ExposedDropdownMenu(expanded = categoryMenu, onDismissRequest = { categoryMenu = false }) {
-            categories.forEach { item ->
-                DropdownMenuItem(text = { Text(item) }, onClick = {
-                    onCategoryChange(item)
-                    categoryMenu = false
-                })
+    Column(
+        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Text("New expense", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("Add the details and choose how to split the cost.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+
+        GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(18.dp), tintColor = Color(0xFF477BE8)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("TOTAL AMOUNT", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedTextField(
+                    value = amountText,
+                    onValueChange = { value ->
+                        if (value.matches(Regex("^\\\\d*(\\\\.\\\\d{0,2})?$"))) onAmountChange(value)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    prefix = { Text("₹", style = MaterialTheme.typography.headlineMedium) },
+                    placeholder = { Text("0.00") },
+                    textStyle = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
+                    singleLine = true,
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal)
+                )
+                Text("Enter the full amount paid", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-    }
-    ExposedDropdownMenuBox(expanded = payerMenu, onExpandedChange = { payerMenu = it }) {
-        OutlinedTextField(
-            value = payerName,
-            onValueChange = {},
-            readOnly = true,
-            label = { Text("Paid by") },
-            modifier = Modifier.menuAnchor().fillMaxWidth()
-        )
-        ExposedDropdownMenu(expanded = payerMenu, onDismissRequest = { payerMenu = false }) {
-            group.members.forEach { member ->
-                DropdownMenuItem(text = { Text(member.name) }, onClick = {
-                    onPayerSelected(member)
-                    payerMenu = false
-                })
-            }
-        }
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(selected = splitMode == "Equal", onClick = { onSplitModeChange("Equal") }, label = { Text("Equal") })
-        FilterChip(selected = splitMode == "Custom", onClick = { onSplitModeChange("Custom") }, label = { Text("Custom") })
-    }
-    if (splitMode == "Custom") {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = customMode == "Amount", onClick = { onCustomModeChange("Amount") }, label = { Text("Amounts ₹") })
-            FilterChip(selected = customMode == "Percentage", onClick = { onCustomModeChange("Percentage") }, label = { Text("Percent %") })
-            FilterChip(selected = customMode == "Shares", onClick = { onCustomModeChange("Shares") }, label = { Text("Shares") })
-        }
-        group.members.forEach { member ->
-            OutlinedTextField(
-                value = customShares[member.uid].orEmpty(),
-                onValueChange = { value ->
-                    if (value.isEmpty() || value.matches(Regex("^[0-9]*(\\.[0-9]{0,2})?$"))) {
-                        onCustomShareChange(member.uid, value)
+
+        GlassCard(modifier = Modifier.fillMaxWidth()) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Expense details", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                OutlinedTextField(
+                    value = title, onValueChange = onTitleChange,
+                    label = { Text("Description") }, placeholder = { Text("e.g. Dinner, taxi, hotel") },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true
+                )
+                ExposedDropdownMenuBox(expanded = categoryMenu, onExpandedChange = { categoryMenu = it }) {
+                    OutlinedTextField(
+                        value = category, onValueChange = {}, readOnly = true,
+                        label = { Text("Category") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(categoryMenu) },
+                        modifier = Modifier.menuAnchor().fillMaxWidth()
+                    )
+                    ExposedDropdownMenu(expanded = categoryMenu, onDismissRequest = { categoryMenu = false }) {
+                        categories.forEach { item ->
+                            DropdownMenuItem(text = { Text(item) }, onClick = { onCategoryChange(item); categoryMenu = false })
+                        }
                     }
-                },
-                label = {
-                    Text("${member.name} • ${when (customMode) {
-                        "Percentage" -> "%"
-                        "Shares" -> "shares"
-                        else -> "₹"
-                    }}")
-                },
-                modifier = Modifier.fillMaxWidth()
-            )
+                }
+                OutlinedButton(onClick = { showDatePicker = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Expense date  •  ${dateFormatter.format(Date(expenseDateMillis))}")
+                }
+            }
         }
-        Text(if (customMode == "Shares") "Total weight: ${"%.2f".format(entered)}" else "Total entered: ${"%.2f".format(entered)} / ${"%.2f".format(expected)}")
+
+        GlassCard(modifier = Modifier.fillMaxWidth()) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Paid by", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                ExposedDropdownMenuBox(expanded = payerMenu, onExpandedChange = { payerMenu = it }) {
+                    OutlinedTextField(
+                        value = payerName, onValueChange = {}, readOnly = true,
+                        label = { Text("Who paid?") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(payerMenu) },
+                        modifier = Modifier.menuAnchor().fillMaxWidth()
+                    )
+                    ExposedDropdownMenu(expanded = payerMenu, onDismissRequest = { payerMenu = false }) {
+                        group.members.filter { it.uid in selectedMemberIds }.forEach { member ->
+                            DropdownMenuItem(text = { Text(member.name) }, onClick = { onPayerSelected(member); payerMenu = false })
+                        }
+                    }
+                }
+                Text("Split with", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text("Choose the members sharing this expense.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                group.members.forEach { member ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = member.uid in selectedMemberIds,
+                            onCheckedChange = { onMemberToggle(member.uid, it) }
+                        )
+                        Text(member.name, modifier = Modifier.weight(1f))
+                        if (member.uid == currentUid) Text("You", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            }
+        }
+
+        GlassCard(modifier = Modifier.fillMaxWidth()) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Split method", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = splitMode == "Equal", onClick = { onSplitModeChange("Equal") }, label = { Text("Equally") })
+                    FilterChip(selected = splitMode == "Custom", onClick = { onSplitModeChange("Custom") }, label = { Text("Custom") })
+                }
+                if (splitMode == "Custom") {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(selected = customMode == "Amount", onClick = { onCustomModeChange("Amount") }, label = { Text("Amounts ₹") })
+                        FilterChip(selected = customMode == "Percentage", onClick = { onCustomModeChange("Percentage") }, label = { Text("%") })
+                        FilterChip(selected = customMode == "Shares", onClick = { onCustomModeChange("Shares") }, label = { Text("Shares") })
+                    }
+                    group.members.filter { it.uid in selectedMemberIds }.forEach { member ->
+                        OutlinedTextField(
+                            value = customShares[member.uid].orEmpty(),
+                            onValueChange = { value ->
+                                if (value.isEmpty() || value.matches(Regex("^\\\\d*(\\\\.\\\\d{0,2})?$"))) onCustomShareChange(member.uid, value)
+                            },
+                            label = { Text("${member.name} • ${when (customMode) { "Percentage" -> "%"; "Shares" -> "shares"; else -> "₹" }}") },
+                            modifier = Modifier.fillMaxWidth(), singleLine = true
+                        )
+                    }
+                    Text(
+                        if (customMode == "Shares") "Total weight: ${"%.2f".format(entered)}"
+                        else "Allocated: ${"%.2f".format(entered)} / ${"%.2f".format(expected)}",
+                        color = if (kotlin.math.abs(entered - expected) < .01 || customMode == "Shares" && entered > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
+                val total = amountText.toDoubleOrNull() ?: 0.0
+                val selectedMembers = group.members.filter { it.uid in selectedMemberIds }
+                if (splitMode == "Equal" && selectedMembers.isNotEmpty() && total > 0) {
+                    Divider()
+                    Text("Share preview", style = MaterialTheme.typography.labelLarge)
+                    selectedMembers.forEachIndexed { index, member ->
+                        val share = if (index == selectedMembers.lastIndex) total - (total / selectedMembers.size) * index else total / selectedMembers.size
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(member.name, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("₹${"%.2f".format(share)}", fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+        }
+
+        Button(
+            enabled = !busy && canSubmit,
+            onClick = onSubmit,
+            modifier = Modifier.fillMaxWidth().height(54.dp),
+            shape = MaterialTheme.shapes.large
+        ) {
+            if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            else Text("＋  Save expense", style = MaterialTheme.typography.titleMedium)
+        }
+        Spacer(Modifier.height(12.dp))
     }
-    Button(
-        enabled = !busy && canSubmit,
-        onClick = onSubmit,
-        modifier = Modifier.fillMaxWidth()
-    ) { Text("＋ Add expense") }
+
+    if (showDatePicker) {
+        val pickerState = rememberDatePickerState(initialSelectedDateMillis = expenseDateMillis)
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    pickerState.selectedDateMillis?.let(onExpenseDateChange)
+                    showDatePicker = false
+                }) { Text("Confirm date") }
+            },
+            dismissButton = { TextButton(onClick = { showDatePicker = false }) { Text("Cancel") } }
+        ) {
+            DatePicker(state = pickerState)
+        }
     }
 }
