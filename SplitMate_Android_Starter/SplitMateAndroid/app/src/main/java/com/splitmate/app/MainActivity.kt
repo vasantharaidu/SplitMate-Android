@@ -560,6 +560,12 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                             onShareInvite = {
                                 share("Join my Pangu group '${g.name}'.\nTap this link to open Pangu: https://splitmate-expenses.web.app/join?code=${g.inviteCode}\nIf the link does not open the app, use this invite token: ${g.inviteCode}")
                             },
+                            onCopyInvite = {
+                                val inviteText = "Join my Pangu group '${g.name}'.\nhttps://splitmate-expenses.web.app/join?code=${g.inviteCode}\nInvite code: ${g.inviteCode}"
+                                val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Pangu group invitation", inviteText))
+                                message = "Group invitation copied."
+                            },
                             onAddFromContacts = {
                                 contactPickerLauncher.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI))
                             },
@@ -672,7 +678,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                                 busy = busy,
                                 canSubmit = title.isNotBlank() && total > 0 && valid && payerId.isNotBlank(),
                                 onTitleChange = { title = it },
-                                onAmountChange = { amountText = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                                onAmountChange = { amountText = it },
                                 onCategoryChange = { category = it },
                                 onPayerSelected = { member -> payerId = member.uid; payerName = member.name },
                                 onPayerInitialized = { member -> payerId = member.uid; payerName = member.name },
