@@ -13,6 +13,7 @@ import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -34,7 +35,12 @@ fun CategoryIcon(category: String, size: androidx.compose.ui.unit.Dp = 42.dp) {
         "utilities" in key -> Triple(Icons.Default.AccountBalanceWallet, Color(0xFF0891B2), Color(0xFFE0F7FA))
         else -> Triple(Icons.Default.MoreHoriz, Color(0xFF64748B), Color(0xFFF1F5F9))
     }
-    Surface(modifier = Modifier.size(size), color = background, shape = RoundedCornerShape(14.dp)) {
+    val darkTheme = MaterialTheme.colorScheme.background.red < 0.2f
+    Surface(
+        modifier = Modifier.size(size),
+        color = if (darkTheme) tint.copy(alpha = 0.20f) else background,
+        shape = RoundedCornerShape(14.dp)
+    ) {
         androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
             Icon(glyph, contentDescription = category, tint = tint, modifier = Modifier.size(size * 0.48f))
         }
