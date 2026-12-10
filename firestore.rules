@@ -312,6 +312,21 @@ service cloud.firestore {
         allow update, delete: if false;
       }
 
+      match /activityEvents/{eventId} {
+        allow read: if isGroupMember(groupId);
+        allow create: if isGroupMember(groupId)
+          && request.resource.data.keys().hasOnly([
+            'actorUid', 'actorName', 'note', 'createdAt'
+          ])
+          && request.resource.data.actorUid == request.auth.uid
+          && request.resource.data.actorName is string
+          && request.resource.data.note is string
+          && request.resource.data.note.size() > 0
+          && request.resource.data.note.size() <= 240
+          && request.resource.data.createdAt is int;
+        allow update, delete: if false;
+      }
+
       match /settlements/{settlementId} {
         allow read: if isGroupMember(groupId);
         allow create: if isGroupMember(groupId)
