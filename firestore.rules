@@ -327,6 +327,16 @@ service cloud.firestore {
         allow update, delete: if false;
       }
 
+      match /notificationReads/{uid} {
+        allow read: if isGroupMember(groupId) && request.auth.uid == uid;
+        allow create, update: if isGroupMember(groupId)
+          && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['uid', 'lastSeenAt'])
+          && request.resource.data.uid == uid
+          && request.resource.data.lastSeenAt is int;
+        allow delete: if false;
+      }
+
       match /settlements/{settlementId} {
         allow read: if isGroupMember(groupId);
         allow create: if isGroupMember(groupId)
