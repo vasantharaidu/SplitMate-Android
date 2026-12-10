@@ -40,8 +40,8 @@ fun PanguBottomNavigation(
             .clip(glassShape)
             .background(
                 Brush.verticalGradient(listOf(
-                    MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-                    MaterialTheme.colorScheme.surface.copy(alpha = 0.82f)
+                    MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
+                    MaterialTheme.colorScheme.surface.copy(alpha = 0.64f)
                 )),
                 glassShape
             )
@@ -70,7 +70,7 @@ fun PanguBottomNavigation(
             onClick = { onNavigate(Page.GROUPS) },
             icon = { Icon(Icons.Default.Groups, contentDescription = "Groups") },
             label = { Text("Groups", fontWeight = if (currentPage == Page.GROUPS) FontWeight.Bold else FontWeight.Normal) },
-            colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.White, selectedTextColor = Color.White, indicatorColor = Color(0xFF2563EB))
+            colors = NavigationBarItemDefaults.colors(selectedIconColor = MaterialTheme.colorScheme.primary, selectedTextColor = MaterialTheme.colorScheme.primary, unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant, indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
         )
         NavigationBarItem(
             selected = currentPage == Page.DETAILS,
