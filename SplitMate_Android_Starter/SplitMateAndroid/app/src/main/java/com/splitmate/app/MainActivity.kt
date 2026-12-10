@@ -162,6 +162,32 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
         settlements = data.settlements
     }
 
+    suspend fun syncNow() {
+        if (syncing || loading || busy) return
+        syncing = true
+        try {
+            val previousGroup = selected
+            val refreshedGroups = refreshGroups()
+            val refreshedGroup = previousGroup?.let { old ->
+                refreshedGroups.firstOrNull { it.id == old.id } ?: old
+            }
+            if (refreshedGroup != null) {
+                selected = refreshedGroup
+                refreshGroupData(refreshedGroup)
+            }
+            lastSyncedAt = System.currentTimeMillis()
+            message = if (refreshedGroup != null) {
+                "Sync complete • ${refreshedGroup.name}"
+            } else {
+                "Sync complete • Groups updated"
+            }
+        } catch (e: Exception) {
+            message = "Sync failed. Check your connection and try again. ${e.localizedMessage.orEmpty()}"
+        } finally {
+            syncing = false
+        }
+    }
+
     fun openGroup(g: Group) {
         selected = g; page = Page.DETAILS; groupSection = "Overview"; showAddExpenseForm = false; expenses = emptyList(); settlements = emptyList()
         message = "Loading ${g.name}…"
@@ -263,39 +289,19 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
     }
 
     Column(Modifier.fillMaxSize().statusBarsPadding().background(Color(0xFFF8FAFC))) {
+        PullToRefreshBox(
+            isRefreshing = syncing,
+            onRefresh = { scope.launch { syncNow() } },
+            modifier = Modifier.weight(1f).fillMaxWidth()
+        ) {
         Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                 .padding(horizontal = 18.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
         PanguAppHeader(isLoading = loading)
         OutlinedButton(
-            onClick = {
-                scope.launch {
-                    syncing = true
-                    try {
-                        val previousGroup = selected
-                        val refreshedGroups = refreshGroups()
-                        val refreshedGroup = previousGroup?.let { old ->
-                            refreshedGroups.firstOrNull { it.id == old.id } ?: old
-                        }
-                        if (refreshedGroup != null) {
-                            selected = refreshedGroup
-                            refreshGroupData(refreshedGroup)
-                        }
-                        lastSyncedAt = System.currentTimeMillis()
-                        message = if (refreshedGroup != null) {
-                            "Sync complete • ${refreshedGroup.name}"
-                        } else {
-                            "Sync complete • Groups updated"
-                        }
-                    } catch (e: Exception) {
-                        message = "Sync failed. Check your connection and try again. ${e.localizedMessage.orEmpty()}"
-                    } finally {
-                        syncing = false
-                    }
-                }
-            },
+            onClick = { scope.launch { syncNow() } },
             enabled = !syncing && !loading && !busy,
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -783,6 +789,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                     }
                 )
             }
+        }
         }
         }
 
