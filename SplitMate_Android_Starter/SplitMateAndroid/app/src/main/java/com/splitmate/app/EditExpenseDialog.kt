@@ -62,11 +62,11 @@ fun EditExpenseDialog(
     val localDate = remember(expenseDateMillis) { Instant.ofEpochMilli(expenseDateMillis).atZone(ZoneId.systemDefault()).toLocalDate() }
     val localTime = remember(expenseDateMillis) { Instant.ofEpochMilli(expenseDateMillis).atZone(ZoneId.systemDefault()).toLocalTime() }
     val dateState = rememberDatePickerState(initialSelectedDateMillis = localDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
-    val timeState = rememberTimePickerState(
+    val timeState = key(expenseDateMillis) { rememberTimePickerState(
         initialHour = localTime.hour,
         initialMinute = localTime.minute,
         is24Hour = android.text.format.DateFormat.is24HourFormat(androidx.compose.ui.platform.LocalContext.current)
-    )
+    ) }
     val totalShares = shares.values.sumOf { it.toDoubleOrNull() ?: 0.0 }
     val total = amount.toDoubleOrNull() ?: 0.0
     val difference = total - totalShares
