@@ -1,6 +1,6 @@
 package com.splitmate.app.ui.components
 
-import android.os.Build
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -35,7 +35,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
@@ -45,6 +44,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -77,8 +79,9 @@ fun GlassMeshBackground(
 }
 
 /**
- * Translucent glass surface. The optional blur affects this surface's own layer;
- * it is not a true backdrop blur of sibling content behind the card.
+ * Layered translucent glass surface with a bright specular rim and soft inner sheen.
+ * Compose's standard blur modifier is intentionally not used: it blurs this layer,
+ * not the content behind it. This treatment remains consistent on older Android versions.
  */
 @Composable
 fun GlassCard(
@@ -104,7 +107,19 @@ fun GlassCard(
             .clip(shape)
             .then(if (onClick != null) Modifier.clickable(interactionSource = interaction, indication = null, onClick = onClick) else Modifier)
     ) {
-        Box(Modifier.matchParentSize().background(fill).then(if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Modifier.blur(12.dp) else Modifier))
+        Box(Modifier.matchParentSize().background(fill))
+        Box(
+            Modifier.matchParentSize().background(
+                Brush.verticalGradient(
+                    listOf(
+                        Color.White.copy(alpha = if (darkTheme) .13f else .38f),
+                        Color.Transparent,
+                        Color.Transparent,
+                        Color.Black.copy(alpha = if (darkTheme) .08f else .025f)
+                    )
+                )
+            )
+        )
         Box(Modifier.fillMaxWidth().border(1.dp, rim, shape).padding(contentPadding), content = content)
     }
 }
@@ -130,7 +145,7 @@ fun GlassPillButton(
     val foreground = if (accentColor != null || darkTheme) Color.White else Color(0xFF0F172A)
     Row(
         modifier.scale(scale).shadow(8.dp, shape, spotColor = Color.Black.copy(alpha = .18f)).clip(shape)
-            .background(fill).border(1.dp, Color.White.copy(alpha = if (darkTheme) .42f else .82f), shape)
+            .background(fill).border(1.dp, Color.White.copy(alpha = if (darkTheme) .48f else .90f), shape)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 13.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically
@@ -168,40 +183,97 @@ fun FloatingGlassNavBar(
     darkTheme: Boolean = isSystemInDarkTheme(),
     horizontalMargin: Dp = 16.dp
 ) {
-    val shape = CircleShape
-    val background = if (darkTheme) Brush.linearGradient(listOf(Color(0xFF1E293B).copy(alpha = .88f), Color(0xFF0F172A).copy(alpha = .92f)))
-        else Brush.linearGradient(listOf(Color.White.copy(alpha = .92f), Color.White.copy(alpha = .78f)))
-    Box(modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = horizontalMargin, vertical = 10.dp)) {
+    val shape = RoundedCornerShape(30.dp)
+    val background = if (darkTheme) {
+        Brush.linearGradient(listOf(Color(0xFF26354B).copy(alpha = .94f), Color(0xFF111B2D).copy(alpha = .96f)))
+    } else {
+        Brush.linearGradient(listOf(Color.White.copy(alpha = .97f), Color(0xFFEAF1FC).copy(alpha = .91f)))
+    }
+    val rim = Brush.linearGradient(
+        if (darkTheme) listOf(Color.White.copy(alpha = .58f), Color(0xFF9BB8E8).copy(alpha = .16f), Color.White.copy(alpha = .30f))
+        else listOf(Color.White, Color(0xFFB9CBE7).copy(alpha = .62f), Color.White.copy(alpha = .90f))
+    )
+    Box(
+        modifier.fillMaxWidth().navigationBarsPadding()
+            .padding(horizontal = horizontalMargin, vertical = 10.dp)
+    ) {
         Row(
-            Modifier.fillMaxWidth().shadow(16.dp, shape, spotColor = Color.Black.copy(alpha = .22f)).clip(shape)
-                .background(background).border(1.dp, Color.White.copy(alpha = if (darkTheme) .30f else .82f), shape).padding(6.dp),
-            horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically
+            Modifier.fillMaxWidth()
+                .shadow(22.dp, shape, ambientColor = Color.Black.copy(alpha = .14f), spotColor = Color.Black.copy(alpha = .26f))
+                .clip(shape)
+                .background(background)
+                .border(1.dp, rim, shape)
+                .padding(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             items.forEach { item ->
                 GlassNavTab(item, item.route == selectedRoute, darkTheme) { onItemSelected(item.route) }
             }
         }
+        // A narrow top-edge reflection gives the floating surface a glass-like highlight.
+        Box(
+            Modifier.align(Alignment.TopCenter).padding(horizontal = 30.dp)
+                .fillMaxWidth().height(1.dp)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(Color.Transparent, Color.White.copy(alpha = if (darkTheme) .62f else .95f), Color.Transparent)
+                    )
+                )
+        )
     }
 }
 
 @Composable
 private fun RowScope.GlassNavTab(item: PanguNavItem, selected: Boolean, darkTheme: Boolean, onClick: () -> Unit) {
-    val selectedBackground = if (darkTheme) Color.White.copy(alpha = .18f) else Color(0xFF0F172A).copy(alpha = .09f)
-    val tint = when {
-        selected && darkTheme -> Color.White
-        selected -> Color(0xFF0F172A)
-        darkTheme -> Color.White.copy(alpha = .62f)
-        else -> Color(0xFF475569)
+    val selectedFill = if (darkTheme) {
+        Brush.linearGradient(listOf(Color.White.copy(alpha = .27f), Color(0xFF9BC5FF).copy(alpha = .14f)))
+    } else {
+        Brush.linearGradient(listOf(Color.White.copy(alpha = .98f), Color(0xFFDCE9FF).copy(alpha = .78f)))
     }
+    val selectedColor by animateColorAsState(
+        targetValue = if (selected) {
+            if (darkTheme) Color.White else Color(0xFF10213D)
+        } else {
+            if (darkTheme) Color(0xFFE0E9F7).copy(alpha = .86f) else Color(0xFF33445F)
+        },
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "glassNavContentColor"
+    )
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed) .96f else 1f,
+        animationSpec = spring(stiffness = Spring.StiffnessMedium),
+        label = "glassNavPress"
+    )
     Column(
-        Modifier.weight(1f).clip(CircleShape).background(if (selected) selectedBackground else Color.Transparent)
-            .then(if (selected) Modifier.border(1.dp, Color.White.copy(alpha = if (darkTheme) .30f else .72f), CircleShape) else Modifier)
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
-            .padding(vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
+        Modifier.weight(1f).scale(pressScale).clip(RoundedCornerShape(24.dp))
+            .then(if (selected) Modifier.background(selectedFill).border(
+                1.dp,
+                Color.White.copy(alpha = if (darkTheme) .44f else .95f),
+                RoundedCornerShape(24.dp)
+            ) else Modifier)
+            .clickable(interactionSource = interaction, indication = null, role = Role.Tab, onClick = onClick)
+            .semantics { this.selected = selected }
+            .padding(horizontal = 2.dp, vertical = 9.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
-        Icon(if (selected) item.selectedIcon else item.unselectedIcon, contentDescription = item.label, tint = tint, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.height(2.dp))
-        Text(item.label, color = tint, fontSize = 11.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
+        Icon(
+            if (selected) item.selectedIcon else item.unselectedIcon,
+            contentDescription = null,
+            tint = selectedColor,
+            modifier = Modifier.size(22.dp)
+        )
+        Spacer(Modifier.height(3.dp))
+        Text(
+            text = item.label,
+            color = selectedColor,
+            fontSize = 12.sp,
+            lineHeight = 14.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+            maxLines = 1
+        )
     }
 }
