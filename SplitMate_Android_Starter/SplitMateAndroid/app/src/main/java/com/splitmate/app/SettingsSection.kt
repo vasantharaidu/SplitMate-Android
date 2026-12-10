@@ -23,6 +23,8 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun SettingsSection(
     displayName: String,
+    themeMode: String,
+    onThemeModeChange: (String) -> Unit,
     busy: Boolean,
     isAnonymous: Boolean,
     accountLabel: String,
@@ -38,7 +40,7 @@ fun SettingsSection(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Settings", style = MaterialTheme.typography.headlineSmall, color = Color(0xFF101828))
+        Text("Settings", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
         OutlinedTextField(
             value = displayName,
             onValueChange = onDisplayNameChange,
@@ -52,6 +54,18 @@ fun SettingsSection(
         ) {
             Text(if (busy) "Updating…" else "Save settings")
         }
+        Text("Appearance", style = MaterialTheme.typography.titleMedium)
+        Text("Choose how Pangu follows your phone display.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        androidx.compose.material3.SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            listOf("System", "Light", "Dark").forEachIndexed { index, mode ->
+                androidx.compose.material3.SegmentedButton(
+                    selected = themeMode == mode,
+                    onClick = { onThemeModeChange(mode) },
+                    shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(index = index, count = 3)
+                ) { Text(mode) }
+            }
+        }
+        Text("Font size and display scaling follow your phone's accessibility settings.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text("Currency: Indian Rupee (₹)")
         Text("Data is stored in Firebase Cloud Firestore. Exit only closes the app.")
         if (isAnonymous) {
@@ -78,9 +92,9 @@ fun SettingsSection(
         Text(
             "Signing out does not delete your groups, expenses, or settlements.",
             style = MaterialTheme.typography.bodySmall,
-            color = Color(0xFF667085)
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        HorizontalDivider(color = Color(0xFFE4E7EC))
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Text("Help & Support", style = MaterialTheme.typography.titleMedium)
         Text("Need help with Pangu? Contact our support team.")
         Text("vasantharaidu@gmail.com", style = MaterialTheme.typography.bodyMedium)
