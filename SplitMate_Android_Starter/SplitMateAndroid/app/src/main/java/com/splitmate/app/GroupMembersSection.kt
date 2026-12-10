@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Surface
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
@@ -31,44 +34,29 @@ fun GroupMembersSection(
     busy: Boolean,
     onUpgradeInvite: () -> Unit,
     onShareInvite: () -> Unit,
+    onCopyInvite: () -> Unit,
     onAddFromContacts: () -> Unit,
     onRemoveMember: (Friend) -> Unit,
     onRejoinMember: (Friend) -> Unit
 ) {
-    Text("${group.members.size} members • ${expenseCount} expenses")
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(14.dp)) {
-            Text("Invite code", style = MaterialTheme.typography.labelMedium)
-            Text(group.inviteCode, style = MaterialTheme.typography.bodySmall)
-            if (group.inviteCode.length != 64) {
-                Button(enabled = !busy, onClick = onUpgradeInvite, modifier = Modifier.fillMaxWidth()) {
-                    Text("Upgrade invite security")
+    Text("${group.members.size} members • $expenseCount expenses", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+    OutlinedCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Grow your group", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text("Invite friends to track shared expenses and settle balances together.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.medium) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("SECURE INVITE CODE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(group.inviteCode, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                 }
             }
-            Text(
-                "Invite someone to join this group. They can use the secure token below from Home → Join a group.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.secondary
-            )
-            Button(
-                enabled = group.inviteCode.length == 64 && !busy,
-                onClick = onShareInvite,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Icon(Icons.Default.Share, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text("Add member • Share invite")
+            if (group.inviteCode.length != 64) Button(enabled = !busy, onClick = onUpgradeInvite, modifier = Modifier.fillMaxWidth()) { Text("Upgrade invite security") }
+            Button(enabled = group.inviteCode.length == 64 && !busy, onClick = onShareInvite, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Default.Share, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("Share group invitation")
             }
-            OutlinedButton(
-                enabled = group.inviteCode.length == 64 && !busy,
-                onClick = onAddFromContacts,
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("Add from mobile contacts") }
-            Text(
-                "Choose a contact with a phone number. Pangu opens your SMS app with the group invitation ready to send.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.secondary
-            )
+            OutlinedButton(enabled = group.inviteCode.length == 64 && !busy, onClick = onCopyInvite, modifier = Modifier.fillMaxWidth()) { Text("Copy invite details") }
+            OutlinedButton(enabled = group.inviteCode.length == 64 && !busy, onClick = onAddFromContacts, modifier = Modifier.fillMaxWidth()) { Text("Invite from contacts by SMS") }
+            Text("Friends can join using the invitation link or secure code.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
     Text("Members", style = MaterialTheme.typography.titleLarge)
