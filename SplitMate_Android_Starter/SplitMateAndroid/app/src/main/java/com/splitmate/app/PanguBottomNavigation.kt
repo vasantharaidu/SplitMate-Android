@@ -38,10 +38,16 @@ fun PanguBottomNavigation(
             .shadow(16.dp, glassShape, ambientColor = Color(0x220B6E4F), spotColor = Color(0x220B6E4F))
             .clip(glassShape)
             .background(
-                Brush.verticalGradient(listOf(Color(0xF5FFFFFF), Color(0xDDF0F7F3))),
+                Brush.verticalGradient(listOf(
+                    MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                    MaterialTheme.colorScheme.surface.copy(alpha = 0.82f)
+                )),
                 glassShape
             )
-            .border(1.dp, Brush.verticalGradient(listOf(Color.White, Color(0x99B8D9CB))), glassShape),
+            .border(1.dp, Brush.verticalGradient(listOf(
+                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f),
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+            )), glassShape),
         containerColor = Color.Transparent,
         tonalElevation = 0.dp
     ) {
@@ -50,7 +56,13 @@ fun PanguBottomNavigation(
             onClick = { onNavigate(Page.HOME) },
             icon = { Icon(Icons.Default.Home, contentDescription = "Home") },
             label = { Text("Home", fontWeight = if (currentPage == Page.HOME) FontWeight.Bold else FontWeight.Normal) },
-            colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.White, selectedTextColor = Color.White, indicatorColor = Color(0xFF2563EB))
+            colors = NavigationBarItemDefaults.colors(
+                selectedIconColor = MaterialTheme.colorScheme.primary,
+                selectedTextColor = MaterialTheme.colorScheme.primary,
+                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+            )
         )
         NavigationBarItem(
             selected = currentPage == Page.GROUPS,
