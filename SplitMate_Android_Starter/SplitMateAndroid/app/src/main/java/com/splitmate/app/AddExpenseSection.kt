@@ -50,15 +50,17 @@ fun AddExpenseSection(
     Divider(color = MaterialTheme.colorScheme.outlineVariant)
     Text("Add expense", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
     OutlinedTextField(
-        value = title,
-        onValueChange = onTitleChange,
-        label = { Text("Expense description") },
-        modifier = Modifier.fillMaxWidth()
-    )
-    OutlinedTextField(
         value = amountText,
         onValueChange = onAmountChange,
         label = { Text("Amount (₹)") },
+        textStyle = MaterialTheme.typography.headlineMedium,
+        modifier = Modifier.fillMaxWidth()
+    )
+    OutlinedTextField(
+        value = title,
+        onValueChange = onTitleChange,
+        label = { Text("What was this for?") },
+        placeholder = { Text("e.g. Dinner, taxi, hotel") },
         modifier = Modifier.fillMaxWidth()
     )
     ExposedDropdownMenuBox(expanded = categoryMenu, onExpandedChange = { categoryMenu = it }) {
