@@ -367,8 +367,6 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
             Page.HOME -> {
                 HomeDashboardSection(
                     displayName = myName,
-                    themeMode = themeMode,
-                    onThemeModeChange = onThemeModeChange,
                     groups = groups,
                     selectedGroup = g,
                     currentUid = uid,
@@ -734,6 +732,8 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
             Page.SETTINGS -> {
                 SettingsSection(
                     displayName = myName,
+                    themeMode = themeMode,
+                    onThemeModeChange = onThemeModeChange,
                     busy = busy,
                     isAnonymous = auth.currentUser?.isAnonymous == true,
                     accountLabel = auth.currentUser?.email ?: auth.currentUser?.phoneNumber ?: "Signed in",
