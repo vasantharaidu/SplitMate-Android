@@ -29,6 +29,9 @@ import androidx.compose.ui.unit.dp
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -55,11 +58,20 @@ fun EditExpenseDialog(
 ) {
     var payerMenu by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
-    val dateState = rememberDatePickerState(initialSelectedDateMillis = expenseDateMillis)
+    var showTimePicker by remember { mutableStateOf(false) }
+    val localDate = remember(expenseDateMillis) { Instant.ofEpochMilli(expenseDateMillis).atZone(ZoneId.systemDefault()).toLocalDate() }
+    val localTime = remember(expenseDateMillis) { Instant.ofEpochMilli(expenseDateMillis).atZone(ZoneId.systemDefault()).toLocalTime() }
+    val dateState = rememberDatePickerState(initialSelectedDateMillis = localDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
+    val timeState = rememberTimePickerState(
+        initialHour = localTime.hour,
+        initialMinute = localTime.minute,
+        is24Hour = android.text.format.DateFormat.is24HourFormat(androidx.compose.ui.platform.LocalContext.current)
+    )
     val totalShares = shares.values.sumOf { it.toDoubleOrNull() ?: 0.0 }
     val total = amount.toDoubleOrNull() ?: 0.0
     val difference = total - totalShares
     val dateFormat = remember { SimpleDateFormat("dd MMM yyyy", Locale.getDefault()) }
+    val timeFormat = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
     val memberIds = (members.map { it.uid } + expense.shares.keys).distinct()
 
     AlertDialog(
@@ -75,8 +87,13 @@ fun EditExpenseDialog(
                 OutlinedTextField(value = amount, onValueChange = onAmountChange, label = { Text("Total amount (₹)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = category, onValueChange = onCategoryChange, label = { Text("Category") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Text("Expense date", style = MaterialTheme.typography.labelMedium)
-                Button(onClick = { showDatePicker = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                    Text(dateFormat.format(Date(expenseDateMillis)))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Button(onClick = { showDatePicker = true }, enabled = !busy, modifier = Modifier.weight(1.1f)) {
+                        Text("Date\n${dateFormat.format(Date(expenseDateMillis))}", style = MaterialTheme.typography.labelMedium)
+                    }
+                    Button(onClick = { showTimePicker = true }, enabled = !busy, modifier = Modifier.weight(0.9f)) {
+                        Text("Time\n${timeFormat.format(Date(expenseDateMillis))}", style = MaterialTheme.typography.labelMedium)
+                    }
                 }
                 Text("Paid by", style = MaterialTheme.typography.labelMedium)
                 Column {
@@ -119,9 +136,26 @@ fun EditExpenseDialog(
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
-                TextButton(onClick = { dateState.selectedDateMillis?.let(onDateChange); showDatePicker = false }) { Text("OK") }
+                TextButton(onClick = { dateState.selectedDateMillis?.let { selected ->
+                        val pickedDate = Instant.ofEpochMilli(selected).atZone(ZoneOffset.UTC).toLocalDate()
+                        onDateChange(pickedDate.atTime(localTime.hour, localTime.minute).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
+                    }; showDatePicker = false }) { Text("OK") }
             },
             dismissButton = { TextButton(onClick = { showDatePicker = false }) { Text("Cancel") } }
         ) { DatePicker(state = dateState) }
+    }
+    if (showTimePicker) {
+        AlertDialog(
+            onDismissRequest = { if (!busy) showTimePicker = false },
+            title = { Text("Expense time") },
+            text = { TimePicker(state = timeState) },
+            confirmButton = {
+                TextButton(enabled = !busy, onClick = {
+                    onDateChange(localDate.atTime(timeState.hour, timeState.minute).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
+                    showTimePicker = false
+                }) { Text("Confirm time") }
+            },
+            dismissButton = { TextButton(enabled = !busy, onClick = { showTimePicker = false }) { Text("Cancel") } }
+        )
     }
 }
