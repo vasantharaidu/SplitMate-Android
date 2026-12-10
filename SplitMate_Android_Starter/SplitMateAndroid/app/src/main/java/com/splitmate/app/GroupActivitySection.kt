@@ -57,7 +57,7 @@ fun GroupActivitySection(
                 Text(
                     SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(event.createdAt)),
                     style = MaterialTheme.typography.labelSmall,
-                    color = Color(0xFF667085)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
