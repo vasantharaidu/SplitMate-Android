@@ -42,7 +42,7 @@ fun SettingsSection(
         OutlinedTextField(
             value = displayName,
             onValueChange = onDisplayNameChange,
-            label = { Text("Display name") },
+            label = { Text("Username / display name") },
             modifier = Modifier.fillMaxWidth()
         )
         Button(
