@@ -627,9 +627,15 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                     onShareBalanceSummary = {
                         val report = buildString {
                             append("Pangu • ${g.name}\n")
-                            g.members.forEach { member ->
-                                val balance = balances[member.uid] ?: 0.0
-                                append("${member.name}: ${if (balance >= 0) "gets back" else "owes"} ₹${"%.2f".format(abs(balance))}\n")
+                            val suggestions = DebtSimplifier.suggestions(g.members, balances)
+                            if (suggestions.isEmpty()) {
+                                append("All balances are settled.\n")
+                            } else {
+                                suggestions.forEach { suggestion ->
+                                    val amount = "₹${"%.2f".format(suggestion.amount)}"
+                                    append("${suggestion.to.name}: Get from ${suggestion.from.name} $amount\n")
+                                    append("${suggestion.from.name}: owes to ${suggestion.to.name} $amount\n")
+                                }
                             }
                         }
                         share(report)
