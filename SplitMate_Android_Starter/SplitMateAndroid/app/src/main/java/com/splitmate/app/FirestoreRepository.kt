@@ -295,12 +295,14 @@ class FirestoreRepository(
         shares: Map<String, Double>,
         category: String,
         actorUid: String,
-        actorName: String
+        actorName: String,
+        expenseDateMillis: Long = System.currentTimeMillis()
     ) {
         val groupRef = firestore.collection("groups").document(groupId)
         val expenseRef = groupRef.collection("expenses").document()
         val eventRef = groupRef.collection("expenseEvents").document()
-        val createdAt = System.currentTimeMillis()
+        val createdAt = expenseDateMillis
+        val eventCreatedAt = System.currentTimeMillis()
         val expenseData = mapOf(
             "title" to title,
             "amount" to amount,
@@ -318,7 +320,7 @@ class FirestoreRepository(
             "expenseTitle" to title,
             "amount" to amount,
             "category" to category,
-            "createdAt" to createdAt
+            "createdAt" to eventCreatedAt
         )
         firestore.batch().apply {
             set(expenseRef, expenseData)
