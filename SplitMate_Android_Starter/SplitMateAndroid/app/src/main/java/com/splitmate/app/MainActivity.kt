@@ -11,6 +11,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
@@ -294,7 +295,13 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
         net
     }
 
-    Column(Modifier.fillMaxSize().statusBarsPadding().background(Color(0xFFF8FAFC))) {
+    Column(
+        Modifier.fillMaxSize().statusBarsPadding().background(
+            Brush.verticalGradient(
+                listOf(Color(0xFFF0F7F3), Color(0xFFF7FAFC), Color(0xFFEAF3F0))
+            )
+        )
+    ) {
         val pullRefreshState = rememberPullRefreshState(
             refreshing = syncing,
             onRefresh = { scope.launch { syncNow() } }
@@ -311,7 +318,11 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
         OutlinedButton(
             onClick = { scope.launch { syncNow() } },
             enabled = !syncing && !loading && !busy,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().border(
+                1.dp, Brush.horizontalGradient(listOf(Color.White, Color(0xFFB8D9CB))),
+                RoundedCornerShape(50)
+            ),
+            colors = ButtonDefaults.outlinedButtonColors(containerColor = Color(0xBFFFFFFF))
         ) {
             if (syncing) {
                 CircularProgressIndicator(
