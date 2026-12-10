@@ -56,7 +56,6 @@ fun EditExpenseDialog(
     var payerMenu by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
-    val localDate = remember(expenseDateMillis) { ExpenseTimestamp.localDate(expenseDateMillis) }
     val localTime = remember(expenseDateMillis) { ExpenseTimestamp.localTime(expenseDateMillis) }
     val dateState = rememberDatePickerState(initialSelectedDateMillis = ExpenseTimestamp.pickerDateMillis(expenseDateMillis))
     val timeState = key(expenseDateMillis) { rememberTimePickerState(
