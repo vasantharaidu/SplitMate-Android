@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Delete
@@ -141,6 +142,8 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
     var payerMenu by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
+    var syncing by remember { mutableStateOf(false) }
+    var lastSyncedAt by remember { mutableStateOf(0L) }
     var message by remember { mutableStateOf("Connecting to cloud…") }
 
     suspend fun refreshGroups(): List<Group> {
@@ -266,6 +269,54 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
         PanguAppHeader(isLoading = loading)
+        OutlinedButton(
+            onClick = {
+                scope.launch {
+                    syncing = true
+                    try {
+                        val previousGroup = selected
+                        val refreshedGroups = refreshGroups()
+                        val refreshedGroup = previousGroup?.let { old ->
+                            refreshedGroups.firstOrNull { it.id == old.id } ?: old
+                        }
+                        if (refreshedGroup != null) {
+                            selected = refreshedGroup
+                            refreshGroupData(refreshedGroup)
+                        }
+                        lastSyncedAt = System.currentTimeMillis()
+                        message = if (refreshedGroup != null) {
+                            "Sync complete • ${refreshedGroup.name}"
+                        } else {
+                            "Sync complete • Groups updated"
+                        }
+                    } catch (e: Exception) {
+                        message = "Sync failed. Check your connection and try again. ${e.localizedMessage.orEmpty()}"
+                    } finally {
+                        syncing = false
+                    }
+                }
+            },
+            enabled = !syncing && !loading && !busy,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            if (syncing) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp
+                )
+            } else {
+                Icon(Icons.Default.Refresh, contentDescription = null)
+            }
+            Spacer(Modifier.width(8.dp))
+            Text(if (syncing) "Syncing…" else "Sync now")
+        }
+        if (lastSyncedAt > 0L) {
+            Text(
+                "Last synced: ${SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(lastSyncedAt))}",
+                style = MaterialTheme.typography.labelSmall,
+                color = Color(0xFF667085)
+            )
+        }
         if (message.isNotBlank() && !message.startsWith("Cloud synced")) {
             Text(message, style = MaterialTheme.typography.bodySmall, color = Color(0xFF667085), maxLines = 2)
         }
