@@ -369,11 +369,11 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
             Text(
                 "Last synced: ${SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(lastSyncedAt))}",
                 style = MaterialTheme.typography.labelSmall,
-                color = Color(0xFF667085)
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         if (message.isNotBlank() && !message.startsWith("Cloud synced")) {
-            Text(message, style = MaterialTheme.typography.bodySmall, color = Color(0xFF667085), maxLines = 2)
+            Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
         }
         when (page) {
             Page.HOME -> {
