@@ -4,9 +4,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
-import java.time.Instant
-import java.time.ZoneId
-import java.time.ZoneOffset
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,21 +62,16 @@ fun AddExpenseSection(
     val timeFormatter = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
     val darkTheme = MaterialTheme.colorScheme.background.red < 0.2f
     val expenseLocalDate = remember(expenseDateMillis) {
-        Instant.ofEpochMilli(expenseDateMillis).atZone(ZoneId.systemDefault()).toLocalDate()
+        ExpenseTimestamp.localDate(expenseDateMillis)
     }
     val expenseLocalTime = remember(expenseDateMillis) {
-        Instant.ofEpochMilli(expenseDateMillis).atZone(ZoneId.systemDefault()).toLocalTime()
+        ExpenseTimestamp.localTime(expenseDateMillis)
     }
     val timePickerState = key(expenseDateMillis) { rememberTimePickerState(
         initialHour = expenseLocalTime.hour,
         initialMinute = expenseLocalTime.minute,
         is24Hour = android.text.format.DateFormat.is24HourFormat(androidx.compose.ui.platform.LocalContext.current)
     ) }
-    fun combineDateAndTime(dateUtcMillis: Long, hour: Int, minute: Int): Long {
-        val date = Instant.ofEpochMilli(dateUtcMillis).atZone(ZoneOffset.UTC).toLocalDate()
-        return date.atTime(hour, minute).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-    }
-
     LaunchedEffect(group.id, currentUid) {
         if (group.members.none { it.uid == payerId }) {
             val me = group.members.firstOrNull { it.uid == currentUid }
@@ -271,13 +263,13 @@ fun AddExpenseSection(
     }
 
     if (showDatePicker) {
-        val pickerState = rememberDatePickerState(initialSelectedDateMillis = expenseLocalDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
+        val pickerState = rememberDatePickerState(initialSelectedDateMillis = ExpenseTimestamp.pickerDateMillis(expenseDateMillis))
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
                 TextButton(onClick = {
                     pickerState.selectedDateMillis?.let { selected ->
-                        onExpenseDateChange(combineDateAndTime(selected, expenseLocalTime.hour, expenseLocalTime.minute))
+                        onExpenseDateChange(ExpenseTimestamp.withPickerDate(expenseDateMillis, selected))
                     }
                     showDatePicker = false
                 }) { Text("Confirm date") }
@@ -295,8 +287,7 @@ fun AddExpenseSection(
             confirmButton = {
                 TextButton(onClick = {
                     onExpenseDateChange(
-                        expenseLocalDate.atTime(timePickerState.hour, timePickerState.minute)
-                            .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                        ExpenseTimestamp.withTime(expenseDateMillis, timePickerState.hour, timePickerState.minute)
                     )
                     showTimePicker = false
                 }) { Text("Confirm time") }
