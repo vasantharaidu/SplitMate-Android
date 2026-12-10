@@ -173,20 +173,43 @@ fun AddExpenseSection(
                             modifier = Modifier.fillMaxWidth(), singleLine = true
                         )
                     }
+                    val remaining = expected - entered
                     Text(
                         if (customMode == "Shares") "Total weight: ${"%.2f".format(entered)}"
-                        else "Allocated: ${"%.2f".format(entered)} / ${"%.2f".format(expected)}",
-                        color = if (kotlin.math.abs(entered - expected) < .01 || customMode == "Shares" && entered > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.labelMedium
+                        else "Remaining: ${if (customMode == "Percentage") "" else "₹"}${"%.2f".format(remaining)}${if (customMode == "Percentage") "%" else ""}",
+                        color = if (kotlin.math.abs(remaining) < .01 || customMode == "Shares" && entered > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.labelLarge
                     )
+                    if (customMode != "Shares" && remaining > .009) {
+                        val unassigned = group.members.filter { member ->
+                            member.uid in selectedMemberIds && (customShares[member.uid].isNullOrBlank() || (customShares[member.uid]?.toDoubleOrNull() ?: 0.0) == 0.0)
+                        }
+                        if (unassigned.isNotEmpty()) {
+                            OutlinedButton(onClick = {
+                                val each = remaining / unassigned.size
+                                unassigned.forEachIndexed { index, member ->
+                                    val allocation = if (index == unassigned.lastIndex) remaining - each * index else each
+                                    onCustomShareChange(member.uid, "%.2f".format(java.util.Locale.US, allocation))
+                                }
+                            }, modifier = Modifier.fillMaxWidth()) {
+                                Text("Allocate remaining equally to ${unassigned.size} member${if (unassigned.size == 1) "" else "s"}")
+                            }
+                        }
+                    }
                 }
                 val total = amountText.toDoubleOrNull() ?: 0.0
                 val selectedMembers = group.members.filter { it.uid in selectedMemberIds }
-                if (splitMode == "Equal" && selectedMembers.isNotEmpty() && total > 0) {
+                if (selectedMembers.isNotEmpty() && total > 0) {
                     Divider()
                     Text("Share preview", style = MaterialTheme.typography.labelLarge)
                     selectedMembers.forEachIndexed { index, member ->
-                        val share = if (index == selectedMembers.lastIndex) total - (total / selectedMembers.size) * index else total / selectedMembers.size
+                        val raw = customShares[member.uid]?.toDoubleOrNull() ?: 0.0
+                        val share = when {
+                            splitMode == "Equal" -> if (index == selectedMembers.lastIndex) total - (total / selectedMembers.size) * index else total / selectedMembers.size
+                            customMode == "Percentage" -> total * raw / 100.0
+                            customMode == "Shares" -> if (entered > 0) total * raw / entered else 0.0
+                            else -> raw
+                        }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(member.name, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text("₹${"%.2f".format(share)}", fontWeight = FontWeight.SemiBold)
