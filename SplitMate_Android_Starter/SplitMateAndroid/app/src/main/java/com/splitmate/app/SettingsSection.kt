@@ -1,13 +1,35 @@
 package com.splitmate.app
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CloudSync
+import androidx.compose.material.icons.outlined.DeleteForever
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.HelpOutline
+import androidx.compose.material.icons.outlined.Logout
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material.icons.outlined.SystemUpdateAlt
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -18,11 +40,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.ui.unit.sp
+import com.splitmate.app.ui.components.GlassCard
 
 @Composable
 fun SettingsSection(
@@ -48,103 +75,177 @@ fun SettingsSection(
     onDownloadUpdate: () -> Unit
 ) {
     var showDeleteConfirmation by remember { mutableStateOf(false) }
-    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Text("Settings", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
-        OutlinedTextField(
-            value = displayName,
-            onValueChange = onDisplayNameChange,
-            label = { Text("Username / display name") },
-            modifier = Modifier.fillMaxWidth()
-        )
-        Button(
-            onClick = onSaveSettings,
-            enabled = displayName.isNotBlank() && !busy,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(if (busy) "Updating…" else "Save settings")
-        }
-        Text("Appearance", style = MaterialTheme.typography.titleMedium)
-        Text("Choose how Pangu follows your phone display.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        androidx.compose.foundation.layout.Row(
+    var editingProfile by remember { mutableStateOf(false) }
+    val darkTheme = MaterialTheme.colorScheme.background.red < 0.2f
+    val name = displayName.trim().ifBlank { "Pangu Member" }
+    val initials = name.split(" ").filter { it.isNotBlank() }.take(2).mapNotNull { it.firstOrNull()?.uppercaseChar() }.joinToString("").ifBlank { "P" }
+
+    CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+        Column(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            listOf("System", "Light", "Dark").forEach { mode ->
-                androidx.compose.material3.FilterChip(
-                    selected = themeMode == mode,
-                    onClick = { onThemeModeChange(mode) },
-                    label = { Text(mode) },
-                    modifier = Modifier.weight(1f)
-                )
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("Your profile", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Text("Manage your Pangu account and preferences", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-        }
-        Text("Font size and display scaling follow your phone's accessibility settings.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text("Currency: Indian Rupee (₹)")
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Text("Application updates", style = MaterialTheme.typography.titleMedium)
-        Text("Installed version: $installedVersion", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(updateStatus, style = MaterialTheme.typography.bodySmall, color = if (updateAvailable) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-        OutlinedButton(onClick = onCheckUpdates, enabled = !updateChecking, modifier = Modifier.fillMaxWidth()) {
-            if (updateChecking) {
-                androidx.compose.material3.CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
-            }
-            Text(if (updateChecking) "Checking…" else "Check for application updates")
-        }
-        if (updateAvailable) {
-            Button(onClick = onDownloadUpdate, enabled = !updateDownloading, modifier = Modifier.fillMaxWidth()) {
-                if (updateDownloading) {
-                    androidx.compose.material3.CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                    androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
+
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(28.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(20.dp),
+                darkTheme = darkTheme,
+                tintColor = Color(0xFF6588E8)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(15.dp)) {
+                        Box(
+                            modifier = Modifier.size(68.dp).clip(CircleShape)
+                                .background(Brush.linearGradient(listOf(Color(0xFF668BEE), Color(0xFF8C62D8))))
+                                .border(2.dp, Color.White.copy(alpha = .75f), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(initials, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2)
+                            Text(accountLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                            Text(if (isAnonymous) "Guest account" else "Pangu account", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                    if (editingProfile) {
+                        OutlinedTextField(
+                            value = displayName,
+                            onValueChange = onDisplayNameChange,
+                            label = { Text("Display name") },
+                            supportingText = { Text("This name is shown to other members in your groups.") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Button(
+                                onClick = { onSaveSettings(); editingProfile = false },
+                                enabled = displayName.isNotBlank() && !busy,
+                                modifier = Modifier.weight(1f)
+                            ) { Text(if (busy) "Saving…" else "Save changes") }
+                            TextButton(onClick = { editingProfile = false }, enabled = !busy) { Text("Cancel") }
+                        }
+                    } else {
+                        OutlinedButton(
+                            onClick = { editingProfile = true },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !busy
+                        ) {
+                            Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Edit profile")
+                        }
+                    }
                 }
-                Text(if (updateDownloading) "Downloading update…" else "Download and install update ($latestVersion)")
+            }
+
+            ProfileSectionHeading("Account")
+            GlassCard(modifier = Modifier.fillMaxWidth(), darkTheme = darkTheme) {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    ProfileInfoRow(Icons.Outlined.Person, "Display name", name)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .65f))
+                    ProfileInfoRow(Icons.Outlined.Security, "Sign-in method", if (isAnonymous) "Guest account — not yet secured" else accountLabel)
+                    if (isAnonymous) {
+                        OutlinedButton(onClick = onSecureAccount, modifier = Modifier.fillMaxWidth(), enabled = !busy) {
+                            Text("Secure account with email or mobile")
+                        }
+                        Text("Linking an email or mobile keeps your existing account and group access.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+
+            ProfileSectionHeading("Preferences")
+            GlassCard(modifier = Modifier.fillMaxWidth(), darkTheme = darkTheme) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ProfileInfoRow(Icons.Outlined.Palette, "Appearance", "Choose your preferred theme")
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("System", "Light", "Dark").forEach { mode ->
+                            FilterChip(
+                                selected = themeMode == mode,
+                                onClick = { onThemeModeChange(mode) },
+                                label = { Text(mode) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                    Text("Font size and display scaling follow your phone's accessibility settings.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .65f))
+                    ProfileInfoRow(Icons.Outlined.CloudSync, "Cloud data", "Your group data is stored securely in Firebase")
+                    Text("Currency: Indian Rupee (₹)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+
+            ProfileSectionHeading("App updates")
+            GlassCard(modifier = Modifier.fillMaxWidth(), darkTheme = darkTheme) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ProfileInfoRow(Icons.Outlined.SystemUpdateAlt, "Pangu", "Installed version $installedVersion")
+                    Text(updateStatus, style = MaterialTheme.typography.bodySmall, color = if (updateAvailable) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedButton(onClick = onCheckUpdates, enabled = !updateChecking, modifier = Modifier.fillMaxWidth()) {
+                        if (updateChecking) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        Text(if (updateChecking) "Checking…" else "Check for updates")
+                    }
+                    if (updateAvailable) {
+                        Button(onClick = onDownloadUpdate, enabled = !updateDownloading, modifier = Modifier.fillMaxWidth()) {
+                            if (updateDownloading) {
+                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                Spacer(Modifier.width(8.dp))
+                            }
+                            Text(if (updateDownloading) "Downloading update…" else "Download update · $latestVersion")
+                        }
+                    }
+                }
+            }
+
+            ProfileSectionHeading("Help")
+            GlassCard(modifier = Modifier.fillMaxWidth(), darkTheme = darkTheme) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ProfileInfoRow(Icons.Outlined.HelpOutline, "Help & support", "Questions about Pangu? We are here to help.")
+                    Text("vasantharaidu@gmail.com", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                    OutlinedButton(onClick = onContactSupport, modifier = Modifier.fillMaxWidth()) { Text("Contact support") }
+                }
+            }
+
+            ProfileSectionHeading("Account actions")
+            GlassCard(modifier = Modifier.fillMaxWidth(), darkTheme = darkTheme) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth(), enabled = !busy) {
+                        Icon(Icons.Outlined.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Sign out")
+                    }
+                    OutlinedButton(
+                        onClick = { showDeleteConfirmation = true },
+                        enabled = !busy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Outlined.DeleteForever, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Delete account permanently", color = MaterialTheme.colorScheme.error)
+                    }
+                    Text(
+                        "Account deletion is permanent. You must leave all groups and settle outstanding balances first. Shared expense and settlement history remains available to other members.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    Text("Signing out does not delete your groups, expenses or settlements.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
-        Text("Data is stored in Firebase Cloud Firestore. Exit only closes the app.")
-        if (isAnonymous) {
-            OutlinedButton(onClick = onSecureAccount, modifier = Modifier.fillMaxWidth()) {
-                Text("Secure this account with email or mobile")
-            }
-            Text("Linking keeps this account's UID and existing group access.", style = MaterialTheme.typography.bodySmall)
-        } else {
-            Text("Account: $accountLabel")
-        }
-        OutlinedButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth()) {
-            Text("Sign out")
-        }
-        OutlinedButton(
-            onClick = { showDeleteConfirmation = true },
-            enabled = !busy,
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("Delete account", color = MaterialTheme.colorScheme.error) }
-        Text(
-            "Account deletion is permanent. Leave all groups and settle outstanding balances first. Shared expense and settlement history is retained for the other members.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.error
-        )
-        Text(
-            "Signing out does not delete your groups, expenses, or settlements.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Text("Help & Support", style = MaterialTheme.typography.titleMedium)
-        Text("Need help with Pangu? Contact our support team.")
-        Text("vasantharaidu@gmail.com", style = MaterialTheme.typography.bodyMedium)
-        OutlinedButton(onClick = onContactSupport, modifier = Modifier.fillMaxWidth()) {
-            Text("Contact Support")
-        }
     }
-    }
+
     if (showDeleteConfirmation) {
         AlertDialog(
             onDismissRequest = { if (!busy) showDeleteConfirmation = false },
             title = { Text("Permanently delete account?") },
-            text = { Text("This deletes your Pangu sign-in account and local profile settings. You must first leave every group and settle outstanding balances. Shared expenses, settlements, and historical group activity remain available to the other members. This action cannot be undone.") },
+            text = { Text("This deletes your Pangu sign-in account and local profile settings. You must first leave every group and settle outstanding balances. Shared expenses, settlements and historical group activity remain available to other members. This action cannot be undone.") },
             confirmButton = {
                 TextButton(
                     enabled = !busy,
@@ -155,5 +256,31 @@ fun SettingsSection(
                 TextButton(onClick = { showDeleteConfirmation = false }, enabled = !busy) { Text("Cancel") }
             }
         )
+    }
+}
+
+@Composable
+private fun ProfileSectionHeading(title: String) {
+    Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+}
+
+@Composable
+private fun ProfileInfoRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    subtitle: String
+) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(
+            modifier = Modifier.size(40.dp).clip(RoundedCornerShape(14.dp))
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = .12f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(21.dp))
+        }
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
