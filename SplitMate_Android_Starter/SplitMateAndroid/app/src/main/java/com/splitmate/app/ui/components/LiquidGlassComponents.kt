@@ -56,7 +56,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun GlassMeshBackground(
     modifier: Modifier = Modifier,
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = MaterialTheme.colorScheme.background.red < 0.2f,
     content: @Composable BoxScope.() -> Unit
 ) {
     val density = LocalDensity.current
@@ -88,7 +88,7 @@ fun GlassCard(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(24.dp),
     contentPadding: PaddingValues = PaddingValues(16.dp),
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = MaterialTheme.colorScheme.background.red < 0.2f,
     tintColor: Color? = null,
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
@@ -131,7 +131,7 @@ fun GlassPillButton(
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     accentColor: Color? = null,
-    darkTheme: Boolean = isSystemInDarkTheme()
+    darkTheme: Boolean = MaterialTheme.colorScheme.background.red < 0.2f
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -180,7 +180,7 @@ fun FloatingGlassNavBar(
     selectedRoute: String,
     onItemSelected: (String) -> Unit,
     modifier: Modifier = Modifier,
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = MaterialTheme.colorScheme.background.red < 0.2f,
     horizontalMargin: Dp = 16.dp
 ) {
     val shape = RoundedCornerShape(30.dp)
