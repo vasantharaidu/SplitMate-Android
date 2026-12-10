@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
-import androidx.compose.ui.window.Dialog
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -71,11 +70,11 @@ fun AddExpenseSection(
     val expenseLocalTime = remember(expenseDateMillis) {
         Instant.ofEpochMilli(expenseDateMillis).atZone(ZoneId.systemDefault()).toLocalTime()
     }
-    val timePickerState = rememberTimePickerState(
+    val timePickerState = key(expenseDateMillis) { rememberTimePickerState(
         initialHour = expenseLocalTime.hour,
         initialMinute = expenseLocalTime.minute,
         is24Hour = android.text.format.DateFormat.is24HourFormat(androidx.compose.ui.platform.LocalContext.current)
-    )
+    ) }
     fun combineDateAndTime(dateUtcMillis: Long, hour: Int, minute: Int): Long {
         val date = Instant.ofEpochMilli(dateUtcMillis).atZone(ZoneOffset.UTC).toLocalDate()
         return date.atTime(hour, minute).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
@@ -190,7 +189,7 @@ fun AddExpenseSection(
             }
         }
 
-        GlassCard(modifier = Modifier.fillMaxWidth()) {
+        GlassCard(modifier = Modifier.fillMaxWidth(), darkTheme = darkTheme) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Split method", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
