@@ -116,15 +116,20 @@ internal fun buildPanguXlsx(
     row("PANGU • EXPENSE REPORT", style = 1)
     row("Group", groupName)
     row("Generated", SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date()))
-    row("Date", "Expense", "Category", "Total", "Paid by", "Member", "Share", style = 2)
+    require(members.size <= 25) { "Pangu reports support a maximum of 25 group members." }
+    val orderedMembers = members
+    row(*((listOf("Date", "Expense", "Category", "Total", "Paid by") + orderedMembers.map { it.name } + listOf("Split method", "Split details")).toTypedArray()), style = 2)
     expenses.sortedBy { it.createdAt }.forEach { expense ->
-        expense.shares.toSortedMap().forEach { (memberId, share) ->
-            row(
-                dateFormat.format(Date(expense.createdAt)), expense.title, expense.category,
-                money(expense.amount), expense.paidByName,
-                members.firstOrNull { it.uid == memberId }?.name ?: "Former member", money(share)
-            )
+        val activeShares = orderedMembers.mapNotNull { member -> expense.shares[member.uid]?.let { member to it } }.filter { it.second > 0.009 }
+        val amounts = activeShares.map { it.second }
+        val isEqual = amounts.size > 1 && amounts.maxOrNull()!! - amounts.minOrNull()!! < 0.01
+        val splitMethod = when { activeShares.isEmpty() -> "Not specified"; amounts.size == 1 -> "Single member"; isEqual -> "Equal split"; else -> "Custom split" }
+        val splitDetails = when {
+            activeShares.isEmpty() -> "No member shares recorded"
+            isEqual -> "₹${money(amounts.first())} each across ${activeShares.size} members"
+            else -> activeShares.joinToString("; ") { (member, share) -> "${member.name}: ₹${money(share)}" }
         }
+        row(*((listOf(dateFormat.format(Date(expense.createdAt)), expense.title, expense.category, money(expense.amount), expense.paidByName) + orderedMembers.map { member -> money(expense.shares[member.uid] ?: 0.0) } + listOf(splitMethod, splitDetails)).toTypedArray()))
     }
     val reports = reportMembers(expenses, members, settlements)
     val totalExpenses = expenses.sumOf { it.amount }
@@ -163,7 +168,7 @@ internal fun buildPanguXlsx(
     val worksheet = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <sheetViews><sheetView workbookViewId="0"><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
-<cols><col min="1" max="1" width="20" customWidth="1"/><col min="2" max="2" width="30" customWidth="1"/><col min="3" max="3" width="18" customWidth="1"/><col min="4" max="4" width="15" customWidth="1"/><col min="5" max="6" width="22" customWidth="1"/><col min="7" max="7" width="15" customWidth="1"/></cols>
+<cols>${Array.from({ length: 5 }, (_, i) => `<col min="${i+1}" max="${i+1}" width="${[20,30,18,15,22][i]}" customWidth="1"/>`).join("")}${orderedMembers.map((_, i) => `<col min="${i+6}" max="${i+6}" width="16" customWidth="1"/>`).join("")}<col min="${orderedMembers.length+6}" max="${orderedMembers.length+6}" width="18" customWidth="1"/><col min="${orderedMembers.length+7}" max="${orderedMembers.length+7}" width="48" customWidth="1"/></cols>
 <sheetData>$sheetRows</sheetData></worksheet>"""
     val styles = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
