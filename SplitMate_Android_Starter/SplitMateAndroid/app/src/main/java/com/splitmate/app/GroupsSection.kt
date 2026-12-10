@@ -28,8 +28,8 @@ fun GroupsSection(
     onJoinCodeChange: (String) -> Unit,
     onJoinGroup: () -> Unit
 ) {
-    Text("Your groups", style = MaterialTheme.typography.headlineMedium, color = Color(0xFF101828), fontWeight = FontWeight.Bold)
-    Text("All your shared spaces in one place.", style = MaterialTheme.typography.bodyMedium, color = Color(0xFF667085))
+    Text("Your groups", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+    Text("All your shared spaces in one place.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Button(
         onClick = onCreateGroup,
         enabled = !loading && !isSubmitting,
@@ -49,8 +49,8 @@ fun GroupsSection(
         ) {
             Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Icons.Default.Groups, contentDescription = null, tint = Color(0xFF2563EB), modifier = Modifier.size(32.dp))
-                Text("No groups yet", style = MaterialTheme.typography.titleLarge, color = Color(0xFF101828))
-                Text("Create a group or join one using a secure invitation token.", color = Color(0xFF667085))
+                Text("No groups yet", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+                Text("Create a group or join one using a secure invitation token.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -71,15 +71,15 @@ fun GroupsSection(
                     Icon(Icons.Default.Groups, contentDescription = null, tint = Color(0xFF087F5B), modifier = Modifier.size(25.dp))
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(item.name, style = MaterialTheme.typography.titleMedium, color = Color(0xFF101828), fontWeight = FontWeight.SemiBold)
-                    Text("${item.members.size} active members • Secure invite ready", style = MaterialTheme.typography.bodySmall, color = Color(0xFF667085))
+                    Text(item.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
+                    Text("${item.members.size} active members • Secure invite ready", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Icon(Icons.Default.ArrowForward, contentDescription = "Open", tint = Color(0xFF98A2B3))
+                Icon(Icons.Default.ArrowForward, contentDescription = "Open", tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
-    Text("Join a group", style = MaterialTheme.typography.titleLarge, color = Color(0xFF101828), fontWeight = FontWeight.Bold)
-    Text("Paste the 64-character token from your Pangu invitation.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF667085))
+    Text("Join a group", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+    Text("Paste the 64-character token from your Pangu invitation.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     OutlinedTextField(
         value = joinCode,
         onValueChange = onJoinCodeChange,
