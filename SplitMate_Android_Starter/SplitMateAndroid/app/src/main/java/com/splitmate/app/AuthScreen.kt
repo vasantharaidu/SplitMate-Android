@@ -3,6 +3,7 @@ package com.splitmate.app
 import android.app.Activity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -60,11 +61,15 @@ fun AuthScreen(
         }
     }
 
+    Box(
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).imePadding(),
+        contentAlignment = Alignment.Center
+    ) {
     Column(
-        Modifier.fillMaxSize().background(Color(0xFFF2F7F5)).verticalScroll(rememberScrollState()).padding(24.dp),
+        Modifier.fillMaxWidth().widthIn(max = 560.dp).verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.Center
     ) {
-        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Surface(color = Color(0xFF087F5B), shape = RoundedCornerShape(16.dp)) {
                     Text("P", Modifier.padding(horizontal = 16.dp, vertical = 9.dp), color = Color.White, style = MaterialTheme.typography.headlineMedium)
@@ -173,10 +178,11 @@ fun AuthScreen(
                     }
                 }
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                if (info.isNotBlank()) Text(info, color = Color(0xFF067647))
+                if (info.isNotBlank()) Text(info, color = MaterialTheme.colorScheme.primary)
                 if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
                 if (linkExisting) TextButton(onClick = onCancelLink) { Text("Back to Pangu") }
             }
         }
+    }
     }
 }
