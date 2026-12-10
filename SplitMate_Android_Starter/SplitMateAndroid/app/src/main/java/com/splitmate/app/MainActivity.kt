@@ -108,7 +108,9 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
     var uid by remember { mutableStateOf(auth.currentUser?.uid.orEmpty()) }
     var signedIn by remember { mutableStateOf(auth.currentUser != null) }
     var showAccountAuth by remember { mutableStateOf(false) }
-    var myName by remember { mutableStateOf(prefs.getString("display_name", "") ?: "") }
+    var myName by remember { mutableStateOf((prefs.getString("display_name", "") ?: "").ifBlank { auth.currentUser?.displayName.orEmpty() }) }
+    var setupName by remember { mutableStateOf(auth.currentUser?.displayName.orEmpty()) }
+    var showNameSetup by remember { mutableStateOf(auth.currentUser != null && auth.currentUser?.displayName.isNullOrBlank() && prefs.getString("display_name", "").isNullOrBlank()) }
     var groups by remember { mutableStateOf(listOf<Group>()) }
     var selected by remember { mutableStateOf<Group?>(null) }
     var expenses by remember { mutableStateOf(listOf<Expense>()) }
@@ -811,6 +813,50 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
             onActivityWithoutGroup = {
                 page = Page.GROUPS
                 message = "Open a group to view its activity."
+            }
+        )
+    }
+
+    if (showNameSetup) {
+        AlertDialog(
+            onDismissRequest = { },
+            title = { Text("Set up your Pangu name") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Choose the name people will see in groups, expenses and reports. You can change it later in Settings.")
+                    OutlinedTextField(
+                        value = setupName,
+                        onValueChange = { setupName = it },
+                        label = { Text("Username / display name") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = setupName.isNotBlank() && !busy,
+                    onClick = {
+                        val name = setupName.trim()
+                        scope.launch {
+                            busy = true
+                            try {
+                                repository.updateMemberDisplayName(uid, name)
+                                auth.currentUser?.updateProfile(
+                                    UserProfileChangeRequest.Builder().setDisplayName(name).build()
+                                )?.await()
+                                prefs.edit().putString("display_name", name).apply()
+                                myName = name
+                                showNameSetup = false
+                                message = "Pangu profile set up."
+                            } catch (e: Exception) {
+                                message = "Could not save your name: ${e.localizedMessage}"
+                            } finally {
+                                busy = false
+                            }
+                        }
+                    }
+                ) { Text(if (busy) "Saving…" else "Continue") }
             }
         )
     }
