@@ -40,6 +40,7 @@ fun SettingsSection(
     onContactSupport: () -> Unit,
     installedVersion: String,
     updateChecking: Boolean,
+    updateDownloading: Boolean,
     updateStatus: String,
     latestVersion: String,
     updateAvailable: Boolean,
@@ -95,8 +96,12 @@ fun SettingsSection(
             Text(if (updateChecking) "Checking…" else "Check for application updates")
         }
         if (updateAvailable) {
-            Button(onClick = onDownloadUpdate, modifier = Modifier.fillMaxWidth()) {
-                Text("Download latest version ($latestVersion)")
+            Button(onClick = onDownloadUpdate, enabled = !updateDownloading, modifier = Modifier.fillMaxWidth()) {
+                if (updateDownloading) {
+                    androidx.compose.material3.CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
+                }
+                Text(if (updateDownloading) "Downloading update…" else "Download and install update ($latestVersion)")
             }
         }
         Text("Data is stored in Firebase Cloud Firestore. Exit only closes the app.")
