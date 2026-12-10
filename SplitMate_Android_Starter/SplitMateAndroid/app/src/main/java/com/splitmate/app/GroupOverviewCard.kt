@@ -48,12 +48,12 @@ fun GroupOverviewCard(
                                         Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(17.dp))
                                         Text("To be settled by group", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                                     }
-                                    Text("₹${"%.2f".format(balances.values.filter { it < -0.01 }.sumOf { abs(it) })}", style = MaterialTheme.typography.titleLarge, color = Color(0xFF075E43), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                                    Text("₹${"%.2f".format(balances.values.filter { it < -0.01 }.sumOf { abs(it) })}", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                                 }
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Column(Modifier.weight(1f)) {
-                                    Text("${group.members.size}", style = MaterialTheme.typography.titleLarge, color = Color(0xFF087F5B))
+                                    Text("${group.members.size}", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
                                     Text("Members", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 Column(Modifier.weight(1f)) {
@@ -62,7 +62,7 @@ fun GroupOverviewCard(
                                 }
                                 Column(Modifier.weight(1f)) {
                                     Text("${settlements.size}", style = MaterialTheme.typography.titleLarge, color = Color(0xFF087F5B))
-                                    Text("Payments", style = MaterialTheme.colorScheme.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("Payments", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }
