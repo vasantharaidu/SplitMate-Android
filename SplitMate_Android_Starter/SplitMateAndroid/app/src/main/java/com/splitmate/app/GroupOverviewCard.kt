@@ -32,7 +32,7 @@ fun GroupOverviewCard(
 ) {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF1FF)),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.88f)),
                         shape = MaterialTheme.shapes.extraLarge
                     ) {
                         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -42,7 +42,7 @@ fun GroupOverviewCard(
                             }
                             Text("₹${"%.2f".format(expenses.sumOf { it.amount })}", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onSurface)
                             Text("Total recorded expenses", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Surface(Modifier.fillMaxWidth(), color = Color(0xFFDDF7E8), shape = RoundedCornerShape(14.dp)) {
+                            Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f), shape = RoundedCornerShape(14.dp)) {
                                 Column(Modifier.padding(12.dp)) {
                                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                         Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = Color(0xFF087F5B), modifier = Modifier.size(17.dp))
