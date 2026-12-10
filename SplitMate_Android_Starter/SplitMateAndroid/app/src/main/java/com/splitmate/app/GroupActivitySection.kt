@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
@@ -14,45 +16,51 @@ import java.util.Date
 import java.text.SimpleDateFormat
 import java.util.Locale
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 
 @Composable
 fun GroupActivitySection(
     memberEvents: List<MemberEvent>,
     expenseEvents: List<ExpenseEvent>
 ) {
-    Text("Membership activity", style = MaterialTheme.typography.titleLarge)
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+    Text("Membership activity", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
     if (memberEvents.isEmpty()) {
-        Text("No membership changes yet.", style = MaterialTheme.typography.bodySmall)
+        Text("No membership changes yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     memberEvents.forEach { event ->
-        Card(Modifier.fillMaxWidth()) {
+        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f))) {
             Column(Modifier.padding(12.dp)) {
                 Text(
                     if (event.action == "removed") "${event.targetName} was removed" else "${event.targetName} rejoined",
-                    style = MaterialTheme.typography.titleMedium
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
-                Text("By ${event.actorName}", style = MaterialTheme.typography.bodySmall)
+                Text("By ${event.actorName}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
                     SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(event.createdAt)),
-                    style = MaterialTheme.typography.bodySmall
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
     }
-    Text("Expense activity", style = MaterialTheme.typography.titleLarge)
+    Text("Expense activity", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
     if (expenseEvents.isEmpty()) {
-        Text("No expense activity yet.", style = MaterialTheme.typography.bodySmall)
+        Text("No expense activity yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     expenseEvents.forEach { event ->
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
                     if (event.action == "added") "${event.actorName} added an expense" else "${event.actorName} deleted an expense",
-                    style = MaterialTheme.typography.titleSmall
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
                     "${event.expenseTitle} • ₹${"%.2f".format(event.amount)} • ${event.category}",
-                    style = MaterialTheme.typography.bodySmall
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
                     SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(event.createdAt)),
@@ -61,5 +69,6 @@ fun GroupActivitySection(
                 )
             }
         }
+    }
     }
 }
