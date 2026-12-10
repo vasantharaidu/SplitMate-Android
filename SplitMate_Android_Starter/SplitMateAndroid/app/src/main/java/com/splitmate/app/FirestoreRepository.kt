@@ -16,6 +16,7 @@ data class GroupData(
     val formerMembers: List<Friend>,
     val memberEvents: List<MemberEvent>,
     val expenseEvents: List<ExpenseEvent>,
+    val customActivityEvents: List<CustomActivityEvent>,
     val expenses: List<Expense>,
     val settlements: List<Settlement>
 )
@@ -92,6 +93,20 @@ class FirestoreRepository(
             )
         }
 
+        val customActivitySnapshot = groupRef.collection("activityEvents")
+            .orderBy("createdAt", Query.Direction.DESCENDING)
+            .limit(100)
+            .get()
+            .await()
+        val customActivityEvents = customActivitySnapshot.documents.map { document ->
+            CustomActivityEvent(
+                id = document.id,
+                actorName = document.getString("actorName") ?: "Member",
+                note = document.getString("note") ?: "",
+                createdAt = document.getLong("createdAt") ?: 0L
+            )
+        }
+
         val formerMembers = formerMemberIds.map { memberId ->
             Friend(
                 memberId,
@@ -140,6 +155,7 @@ class FirestoreRepository(
             formerMembers = formerMembers,
             memberEvents = memberEvents,
             expenseEvents = expenseEvents,
+            customActivityEvents = customActivityEvents,
             expenses = expenses,
             settlements = settlements
         )
@@ -200,6 +216,16 @@ class FirestoreRepository(
             "createdAt" to System.currentTimeMillis()
         ))
         batch.commit().await()
+    }
+
+    suspend fun addCustomActivity(groupId: String, actorUid: String, actorName: String, note: String) {
+        firestore.collection("groups").document(groupId).collection("activityEvents")
+            .add(mapOf(
+                "actorUid" to actorUid,
+                "actorName" to actorName,
+                "note" to note.trim(),
+                "createdAt" to System.currentTimeMillis()
+            )).await()
     }
 
     suspend fun recordSettlement(groupId: String, suggestion: SettlementSuggestion, recordedBy: String) {
