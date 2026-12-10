@@ -154,6 +154,10 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
     var formerMembers by remember { mutableStateOf(listOf<Friend>()) }
     var memberEvents by remember { mutableStateOf(listOf<MemberEvent>()) }
     var expenseEvents by remember { mutableStateOf(listOf<ExpenseEvent>()) }
+    var customActivityEvents by remember { mutableStateOf(listOf<CustomActivityEvent>()) }
+    var showAddActivityDialog by remember { mutableStateOf(false) }
+    var showAddActions by remember { mutableStateOf(false) }
+    var customActivityNote by remember { mutableStateOf("") }
     var activeDialog by remember { mutableStateOf<PanguDialogState>(PanguDialogState.None) }
     var isSubmitting by remember { mutableStateOf(false) }
     var editExpenseTitle by remember { mutableStateOf("") }
@@ -163,8 +167,8 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
     var leaveSuccessorUid by remember { mutableStateOf("") }
     var categories by remember { mutableStateOf(baseCategories) }
     var page by remember { mutableStateOf(Page.HOME) }
-    var groupSection by remember { mutableStateOf("Overview") }
-    var activitySection by remember { mutableStateOf("All activity") }
+    var groupSection by remember { mutableStateOf("Activity") }
+    var activitySection by remember { mutableStateOf("Expenses") }
     var showAddExpenseForm by remember { mutableStateOf(false) }
     var groupName by remember { mutableStateOf("") }
     val creatorDisplayName = auth.currentUser?.displayName?.takeIf { it.isNotBlank() } ?: myName.trim().ifBlank { "Member" }
@@ -205,6 +209,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
         formerMembers = data.formerMembers
         memberEvents = data.memberEvents
         expenseEvents = data.expenseEvents
+        customActivityEvents = data.customActivityEvents
         expenses = data.expenses
         settlements = data.settlements
     }
@@ -236,7 +241,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
     }
 
     fun openGroup(g: Group) {
-        selected = g; page = Page.DETAILS; groupSection = "Overview"; showAddExpenseForm = false; expenses = emptyList(); settlements = emptyList()
+        selected = g; page = Page.DETAILS; groupSection = "Activity"; activitySection = "Expenses"; showAddExpenseForm = false; expenses = emptyList(); settlements = emptyList()
         message = "Loading ${g.name}…"
         scope.launch {
             try { refreshGroupData(g); message = "Cloud synced • ${g.name}" }
@@ -485,21 +490,22 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                         }
                     }
                     if (groupSection == "Activity") {
-                        ScrollableTabRow(
-                            selectedTabIndex = listOf("All activity", "Expenses", "Settle up").indexOf(activitySection).coerceAtLeast(0),
-                            edgePadding = 0.dp,
-                            containerColor = Color.Transparent,
-                            contentColor = Color(0xFF087F5B)
-                        ) {
-                            listOf("All activity", "Expenses", "Settle up").forEach { section ->
-                                Tab(
-                                    selected = activitySection == section,
-                                    onClick = {
-                                        activitySection = section
-                                        if (section != "Expenses") showAddExpenseForm = false
-                                    },
-                                    text = { Text(section) }
-                                )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Button(onClick = { activitySection = "Expenses"; showAddExpenseForm = false }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) { Text("Expenses") }
+                            OutlinedButton(onClick = { activitySection = "All activity"; showAddExpenseForm = false }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) { Text("All activity") }
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            OutlinedButton(onClick = { activitySection = "Settle up"; showAddExpenseForm = false }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) {
+                                Icon(Icons.Default.Payments, contentDescription = null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Settle up")
+                            }
+                            Box(Modifier.weight(1f)) {
+                                FilledTonalButton(onClick = { showAddActions = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                                    Icon(Icons.Default.Add, contentDescription = "Add activity", modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Add activity")
+                                }
+                                DropdownMenu(expanded = showAddActions, onDismissRequest = { showAddActions = false }) {
+                                    DropdownMenuItem(text = { Text("Add expense") }, leadingIcon = { Icon(Icons.Default.Payments, null) }, onClick = { showAddActions = false; activitySection = "Expenses"; showAddExpenseForm = true })
+                                    DropdownMenuItem(text = { Text("Add custom activity") }, leadingIcon = { Icon(Icons.Default.Edit, null) }, onClick = { showAddActions = false; customActivityNote = ""; showAddActivityDialog = true })
+                                }
                             }
                         }
                     }
@@ -552,7 +558,8 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                     if (groupSection == "Activity" && activitySection == "All activity") {
                         GroupActivitySection(
                             memberEvents = memberEvents,
-                            expenseEvents = expenseEvents
+                            expenseEvents = expenseEvents,
+                            customActivityEvents = customActivityEvents
                         )
                     }
                     if (groupSection == "Activity" && activitySection == "Settle up") {
@@ -1050,6 +1057,37 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
             onDismiss = { activeDialog = PanguDialogState.None }
         )
     }
+
+    if (showAddActivityDialog && g != null) {
+        AlertDialog(
+            onDismissRequest = { if (!busy) showAddActivityDialog = false },
+            title = { Text("Add group activity") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Share an update with everyone in this group.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedTextField(value = customActivityNote, onValueChange = { customActivityNote = it.take(240) }, label = { Text("Activity note") }, placeholder = { Text("e.g. Hotel booked for Friday") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                }
+            },
+            confirmButton = {
+                Button(enabled = !busy && customActivityNote.isNotBlank(), onClick = {
+                    scope.launch {
+                        busy = true
+                        try {
+                            repository.addCustomActivity(g.id, uid, g.members.firstOrNull { it.uid == uid }?.name ?: myName.ifBlank { "Member" }, customActivityNote)
+                            refreshGroupData(g)
+                            activitySection = "All activity"
+                            showAddActivityDialog = false
+                            customActivityNote = ""
+                            message = "Activity added to the group"
+                        } catch (e: Exception) { message = "Could not add activity: ${e.localizedMessage}" }
+                        busy = false
+                    }
+                }) { Text("Post activity") }
+            },
+            dismissButton = { TextButton(onClick = { showAddActivityDialog = false }) { Text("Cancel") } }
+        )
+    }
+
     (activeDialog as? PanguDialogState.DeleteExpense)?.let { dialog ->
         val expense = dialog.expense
         DeleteExpenseDialog(
