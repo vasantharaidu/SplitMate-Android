@@ -423,7 +423,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                     currentMemberName = { memberUid, snapshotName -> currentMemberName(memberUid, snapshotName) },
                     onViewGroups = { page = Page.GROUPS },
                     onCreateGroup = { groupName = ""; activeDialog = PanguDialogState.CreateGroup },
-                    onOpenSelectedGroup = { page = Page.DETAILS },
+                    onOpenSelectedGroup = { groupSection = "Activity"; activitySection = "Expenses"; showAddExpenseForm = false; page = Page.DETAILS },
                     onOpenReports = { page = Page.CHARTS },
                     onOpenGroup = { openGroup(it) }
                 )
