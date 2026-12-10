@@ -20,14 +20,22 @@ fun SettleUpSection(
     currentMemberName: (String, String) -> String,
     onRecordSettlement: (SettlementSuggestion) -> Unit
 ) {
-    Text("Balances", style = MaterialTheme.typography.titleLarge)
-    group.members.forEach { member ->
-        val balance = balances[member.uid] ?: 0.0
-        Text("${member.name}: ${if (balance >= 0) "gets back" else "owes"} ₹${"%.2f".format(kotlin.math.abs(balance))}")
+    val suggestions = DebtSimplifier.suggestions(group.members, balances)
+
+    Text("Balance summary", style = MaterialTheme.typography.titleLarge)
+    if (suggestions.isEmpty()) {
+        Text("All balances are settled.")
+    } else {
+        suggestions.forEach { suggestion ->
+            val amount = "₹${"%.2f".format(suggestion.amount)}"
+            Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                Text("${suggestion.to.name}: Get from ${suggestion.from.name} $amount")
+                Text("${suggestion.from.name}: owes to ${suggestion.to.name} $amount")
+            }
+        }
     }
 
     Text("Settle up", style = MaterialTheme.typography.titleLarge)
-    val suggestions = DebtSimplifier.suggestions(group.members, balances)
     if (suggestions.isEmpty()) Text("All balances are settled.")
     suggestions.forEach { suggestion ->
         Card(Modifier.fillMaxWidth()) {
