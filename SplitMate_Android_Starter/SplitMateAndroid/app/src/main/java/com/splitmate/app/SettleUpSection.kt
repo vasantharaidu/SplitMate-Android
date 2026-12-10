@@ -1,13 +1,20 @@
 package com.splitmate.app
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
@@ -20,36 +27,45 @@ fun SettleUpSection(
     currentMemberName: (String, String) -> String,
     onRecordSettlement: (SettlementSuggestion) -> Unit
 ) {
+    val colors = MaterialTheme.colorScheme
     val suggestions = DebtSimplifier.suggestions(group.members, balances)
-
-    Text("Balance summary", style = MaterialTheme.typography.titleLarge)
-    if (suggestions.isEmpty()) {
-        Text("All balances are settled.")
-    } else {
-        suggestions.forEach { suggestion ->
-            val amount = "₹${"%.2f".format(suggestion.amount)}"
-            Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                Text("${suggestion.to.name}: Get from ${suggestion.from.name} $amount")
-                Text("${suggestion.from.name}: owes to ${suggestion.to.name} $amount")
+    val cardShape = RoundedCornerShape(18.dp)
+    CompositionLocalProvider(LocalContentColor provides colors.onSurface) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Balance summary", style = MaterialTheme.typography.titleLarge, color = colors.onSurface)
+            if (suggestions.isEmpty()) {
+                Card(Modifier.fillMaxWidth().border(1.dp, colors.primary.copy(alpha = 0.24f), cardShape), shape = cardShape, colors = CardDefaults.cardColors(containerColor = colors.primaryContainer.copy(alpha = 0.42f))) {
+                    Text("All balances are settled.", Modifier.padding(16.dp), color = colors.onSurface)
+                }
+            } else suggestions.forEach { suggestion ->
+                Card(Modifier.fillMaxWidth().border(1.dp, colors.primary.copy(alpha = 0.18f), cardShape), shape = cardShape, colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant.copy(alpha = 0.58f))) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("${suggestion.to.name} gets back ₹${"%.2f".format(suggestion.amount)}", style = MaterialTheme.typography.titleSmall, color = colors.primary)
+                        Text("${suggestion.from.name} owes ${suggestion.to.name}", style = MaterialTheme.typography.bodyMedium, color = colors.onSurface)
+                    }
+                }
             }
-        }
-    }
-
-    Text("Settle up", style = MaterialTheme.typography.titleLarge)
-    if (suggestions.isEmpty()) Text("All balances are settled.")
-    suggestions.forEach { suggestion ->
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(12.dp)) {
-                Text("${suggestion.from.name} pays ${suggestion.to.name} • ₹${"%.2f".format(suggestion.amount)}")
-                Button(enabled = !busy, onClick = { onRecordSettlement(suggestion) }) {
-                    Text("Record payment")
+            Text("Settle up", style = MaterialTheme.typography.titleLarge, color = colors.onSurface)
+            if (suggestions.isEmpty()) Text("There are no pending payments.", color = colors.onSurfaceVariant)
+            suggestions.forEach { suggestion ->
+                Card(Modifier.fillMaxWidth().border(1.dp, colors.primary.copy(alpha = 0.20f), cardShape), shape = cardShape, colors = CardDefaults.cardColors(containerColor = colors.surface.copy(alpha = 0.94f))) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("${suggestion.from.name} pays ${suggestion.to.name}", style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
+                        Text("₹${"%.2f".format(suggestion.amount)}", style = MaterialTheme.typography.headlineSmall, color = colors.primary)
+                        Button(enabled = !busy, onClick = { onRecordSettlement(suggestion) }, modifier = Modifier.fillMaxWidth(), shape = cardShape) { Text("Record payment") }
+                    }
+                }
+            }
+            Text("Settlement history (${settlements.size})", style = MaterialTheme.typography.titleLarge, color = colors.onSurface)
+            if (settlements.isEmpty()) Text("No payments recorded yet.", color = colors.onSurfaceVariant)
+            settlements.sortedByDescending { it.createdAt }.forEach { settlement ->
+                Card(Modifier.fillMaxWidth(), shape = cardShape, colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant.copy(alpha = 0.42f))) {
+                    Row(Modifier.fillMaxWidth().padding(12.dp)) {
+                        Text("${currentMemberName(settlement.fromUid, settlement.fromName)} paid ${currentMemberName(settlement.toUid, settlement.toName)}", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = colors.onSurface)
+                        Text("₹${"%.2f".format(settlement.amount)}", style = MaterialTheme.typography.titleSmall, color = colors.primary)
+                    }
                 }
             }
         }
-    }
-
-    Text("Settlement history (${settlements.size})", style = MaterialTheme.typography.titleLarge)
-    settlements.sortedByDescending { it.createdAt }.forEach { settlement ->
-        Text("${currentMemberName(settlement.fromUid, settlement.fromName)} paid ${currentMemberName(settlement.toUid, settlement.toName)} ₹${"%.2f".format(settlement.amount)}")
     }
 }
