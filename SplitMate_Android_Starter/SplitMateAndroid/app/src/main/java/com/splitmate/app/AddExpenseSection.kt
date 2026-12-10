@@ -160,7 +160,7 @@ fun AddExpenseSection(
             }
         }
 
-        GlassCard(modifier = Modifier.fillMaxWidth()) {
+        GlassCard(modifier = Modifier.fillMaxWidth(), darkTheme = darkTheme) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Paid by", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 ExposedDropdownMenuBox(expanded = payerMenu, onExpandedChange = { payerMenu = it }) {
@@ -272,7 +272,7 @@ fun AddExpenseSection(
     }
 
     if (showDatePicker) {
-        val pickerState = rememberDatePickerState(initialSelectedDateMillis = expenseDateMillis)
+        val pickerState = rememberDatePickerState(initialSelectedDateMillis = expenseLocalDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
@@ -287,5 +287,22 @@ fun AddExpenseSection(
         ) {
             DatePicker(state = pickerState)
         }
+    }
+    if (showTimePicker) {
+        AlertDialog(
+            onDismissRequest = { showTimePicker = false },
+            title = { Text("Expense time") },
+            text = { TimePicker(state = timePickerState) },
+            confirmButton = {
+                TextButton(onClick = {
+                    onExpenseDateChange(
+                        expenseLocalDate.atTime(timePickerState.hour, timePickerState.minute)
+                            .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                    )
+                    showTimePicker = false
+                }) { Text("Confirm time") }
+            },
+            dismissButton = { TextButton(onClick = { showTimePicker = false }) { Text("Cancel") } }
+        )
     }
 }
