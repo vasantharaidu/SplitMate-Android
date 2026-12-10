@@ -58,7 +58,9 @@ data class ExpenseEvent(
     val expenseTitle: String = "",
     val amount: Double = 0.0,
     val category: String = "Other",
-    val createdAt: Long = 0L
+    val createdAt: Long = 0L,
+    val before: Map<String, Any> = emptyMap(),
+    val after: Map<String, Any> = emptyMap()
 )
 
 
