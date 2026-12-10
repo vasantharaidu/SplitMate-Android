@@ -73,6 +73,7 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 import java.security.SecureRandom
 import kotlin.math.abs
+import com.splitmate.app.ui.components.GlassMeshBackground
 
 private fun newInviteToken(): String = ByteArray(32).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
 
@@ -342,13 +343,11 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
         net
     }
 
-    Column(
-        Modifier.fillMaxSize().background(
-            Brush.verticalGradient(
-                if (MaterialTheme.colorScheme.background.red < 0.2f) listOf(Color(0xFF101714), Color(0xFF141D18), Color(0xFF101714)) else listOf(Color(0xFFF0F7F3), Color(0xFFF7FAFC), Color(0xFFEAF3F0))
-            )
-        ).statusBarsPadding()
+    GlassMeshBackground(
+        modifier = Modifier.fillMaxSize(),
+        darkTheme = MaterialTheme.colorScheme.background.red < 0.2f
     ) {
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
         val pullRefreshState = rememberPullRefreshState(
             refreshing = syncing,
             onRefresh = { scope.launch { syncNow() } }
@@ -994,6 +993,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                 message = "Open a group to view its activity."
             }
         )
+    }
     }
 
     if (showNameSetup) {
