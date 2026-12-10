@@ -58,7 +58,7 @@ internal fun buildPanguCsv(
     val rows = mutableListOf<List<String>>()
     rows += listOf("Pangu Expense Report", groupName)
     rows += listOf("Generated", SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date()))
-    rows += emptyList()
+    rows.add(emptyList<String>())
     rows += listOf("Date", "Expense", "Category", "Total", "Paid by", "Member", "Share")
     expenses.sortedBy { it.createdAt }.forEach { expense ->
         expense.shares.toSortedMap().forEach { (memberId, share) ->
@@ -72,12 +72,12 @@ internal fun buildPanguCsv(
     val reports = reportMembers(expenses, members, settlements)
     val totalExpenses = expenses.sumOf { it.amount }
     val pending = reports.sumOf { (-it.net).coerceAtLeast(0.0) }
-    rows += emptyList()
+    rows.add(emptyList<String>())
     rows += listOf("FINAL SUMMARY")
     rows += listOf("Total group expenses", money(totalExpenses))
     rows += listOf("Recorded settlements", money(settlements.sumOf { it.amount }))
     rows += listOf("Outstanding to settle", money(pending))
-    rows += emptyList()
+    rows.add(emptyList<String>())
     rows += listOf("Member", "Total paid", "Expense share", "Net balance", "Status")
     reports.forEach { report ->
         val status = when {
