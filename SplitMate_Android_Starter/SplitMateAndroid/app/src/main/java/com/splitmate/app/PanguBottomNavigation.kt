@@ -7,6 +7,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.MaterialTheme
 import com.splitmate.app.ui.components.FloatingGlassNavBar
 import com.splitmate.app.ui.components.PanguNavItem
 
@@ -19,7 +20,8 @@ fun PanguBottomNavigation(
     currentPage: Page,
     hasSelectedGroup: Boolean,
     onNavigate: (Page) -> Unit,
-    onActivityWithoutGroup: () -> Unit
+    onActivityWithoutGroup: () -> Unit,
+    darkTheme: Boolean = MaterialTheme.colorScheme.background.red < 0.2f
 ) {
     val items = listOf(
         PanguNavItem(Page.HOME.name, "Home", Icons.Default.Home, Icons.Default.Home),
@@ -39,7 +41,8 @@ fun PanguBottomNavigation(
                 else -> onNavigate(Page.HOME)
             }
         },
-        darkTheme = androidx.compose.foundation.isSystemInDarkTheme(),
+        darkTheme = darkTheme,
+        modifier = androidx.compose.ui.Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 12.dp).wrapContentWidth(),
         horizontalMargin = 14.dp
     )
 }
