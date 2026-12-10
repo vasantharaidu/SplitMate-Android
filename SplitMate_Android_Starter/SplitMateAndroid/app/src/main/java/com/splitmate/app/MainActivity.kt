@@ -559,7 +559,8 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                         GroupActivitySection(
                             memberEvents = memberEvents,
                             expenseEvents = expenseEvents,
-                            customActivityEvents = customActivityEvents
+                            customActivityEvents = customActivityEvents,
+                            settlements = settlements
                         )
                     }
                     if (groupSection == "Activity" && activitySection == "Settle up") {
