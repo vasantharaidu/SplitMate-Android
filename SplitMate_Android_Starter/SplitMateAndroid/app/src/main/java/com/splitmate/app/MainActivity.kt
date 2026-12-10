@@ -331,7 +331,19 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                 .padding(horizontal = 18.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-        PanguAppHeader(isLoading = loading)
+        PanguAppHeader(
+            isLoading = loading,
+            notificationCount = memberEvents.size + expenseEvents.size,
+            onNotificationsClick = {
+                if (selected != null) {
+                    page = Page.DETAILS
+                    groupSection = "Activity"
+                    activitySection = "All activity"
+                } else {
+                    page = Page.GROUPS
+                }
+            }
+        )
         OutlinedButton(
             onClick = { scope.launch { syncNow() } },
             enabled = !syncing && !loading && !busy,
