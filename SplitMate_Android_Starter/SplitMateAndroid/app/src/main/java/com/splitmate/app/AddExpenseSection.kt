@@ -4,6 +4,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.compose.ui.window.Dialog
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,7 +61,25 @@ fun AddExpenseSection(
     var categoryMenu by remember { mutableStateOf(false) }
     var payerMenu by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
+    var showTimePicker by remember { mutableStateOf(false) }
     val dateFormatter = remember { SimpleDateFormat("EEE, dd MMM yyyy", Locale.getDefault()) }
+    val timeFormatter = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
+    val darkTheme = MaterialTheme.colorScheme.background.red < 0.2f
+    val expenseLocalDate = remember(expenseDateMillis) {
+        Instant.ofEpochMilli(expenseDateMillis).atZone(ZoneId.systemDefault()).toLocalDate()
+    }
+    val expenseLocalTime = remember(expenseDateMillis) {
+        Instant.ofEpochMilli(expenseDateMillis).atZone(ZoneId.systemDefault()).toLocalTime()
+    }
+    val timePickerState = rememberTimePickerState(
+        initialHour = expenseLocalTime.hour,
+        initialMinute = expenseLocalTime.minute,
+        is24Hour = android.text.format.DateFormat.is24HourFormat(androidx.compose.ui.platform.LocalContext.current)
+    )
+    fun combineDateAndTime(dateUtcMillis: Long, hour: Int, minute: Int): Long {
+        val date = Instant.ofEpochMilli(dateUtcMillis).atZone(ZoneOffset.UTC).toLocalDate()
+        return date.atTime(hour, minute).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    }
 
     LaunchedEffect(group.id, currentUid) {
         if (group.members.none { it.uid == payerId }) {
@@ -75,7 +97,7 @@ fun AddExpenseSection(
         Text("New expense", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("Add the details and choose how to split the cost.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
 
-        GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(18.dp), tintColor = Color(0xFF477BE8)) {
+        GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(18.dp), tintColor = Color(0xFF477BE8), darkTheme = darkTheme) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("TOTAL AMOUNT", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(
@@ -94,7 +116,7 @@ fun AddExpenseSection(
             }
         }
 
-        GlassCard(modifier = Modifier.fillMaxWidth()) {
+        GlassCard(modifier = Modifier.fillMaxWidth(), darkTheme = darkTheme) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Expense details", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 OutlinedTextField(
@@ -114,9 +136,27 @@ fun AddExpenseSection(
                         }
                     }
                 }
-                OutlinedButton(onClick = { showDatePicker = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Expense date  •  ${dateFormatter.format(Date(expenseDateMillis))}")
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(
+                        onClick = { showDatePicker = true },
+                        modifier = Modifier.weight(1.15f),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp)
+                    ) {
+                        Text("Date\n${dateFormatter.format(Date(expenseDateMillis))}", style = MaterialTheme.typography.labelMedium, maxLines = 2)
+                    }
+                    OutlinedButton(
+                        onClick = { showTimePicker = true },
+                        modifier = Modifier.weight(0.85f),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp)
+                    ) {
+                        Text("Time\n${timeFormatter.format(Date(expenseDateMillis))}", style = MaterialTheme.typography.labelMedium, maxLines = 2)
+                    }
                 }
+                Text(
+                    "The selected date and time will appear in your group history and reports.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
 
@@ -237,7 +277,9 @@ fun AddExpenseSection(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
                 TextButton(onClick = {
-                    pickerState.selectedDateMillis?.let(onExpenseDateChange)
+                    pickerState.selectedDateMillis?.let { selected ->
+                        onExpenseDateChange(combineDateAndTime(selected, expenseLocalTime.hour, expenseLocalTime.minute))
+                    }
                     showDatePicker = false
                 }) { Text("Confirm date") }
             },
