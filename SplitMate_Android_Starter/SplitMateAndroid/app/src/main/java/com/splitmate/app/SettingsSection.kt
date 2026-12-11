@@ -240,23 +240,12 @@ fun SettingsSection(
             }
 
             ProfileSectionHeading("Preferences")
+            ThemeStudioScreen(modifier = Modifier.fillMaxWidth())
             GlassCard(modifier = Modifier.fillMaxWidth(), darkTheme = darkTheme) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ProfileInfoRow(Icons.Outlined.Palette, "Appearance", "Choose your preferred theme")
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("System", "Light", "Dark").forEach { mode ->
-                            FilterChip(
-                                selected = themeMode == mode,
-                                onClick = { onThemeModeChange(mode) },
-                                label = { Text(mode) },
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
-                    Text("Font size and display scaling follow your phone's accessibility settings.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .65f))
                     ProfileInfoRow(Icons.Outlined.CloudSync, "Cloud data", "Your group data is stored securely in Firebase")
                     Text("Currency: Indian Rupee (₹)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Font size and display scaling follow your phone's accessibility settings.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
 
