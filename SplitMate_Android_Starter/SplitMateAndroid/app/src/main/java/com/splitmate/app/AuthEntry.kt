@@ -50,6 +50,7 @@ private fun PanguAuthScreen(onAuthenticated: () -> Unit) {
     var email by remember { mutableStateOf(auth.currentUser?.email.orEmpty()) }
     var password by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
+    var dateOfBirth by remember { mutableStateOf("") }
     var otp by remember { mutableStateOf("000000") }
     var verificationId by remember { mutableStateOf<String?>(null) }
     var awaitingEmailVerification by remember {
@@ -254,6 +255,7 @@ private fun PanguAuthScreen(onAuthenticated: () -> Unit) {
                 Text("Create your Pangu account", style = MaterialTheme.typography.headlineSmall)
                 OutlinedTextField(displayName, { displayName = it }, label = { Text("Full name / display name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(phone, { phone = it }, label = { Text("Mobile number (with country code)") }, placeholder = { Text("+919876543210") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(dateOfBirth, { dateOfBirth = it }, label = { Text("Date of birth (YYYY-MM-DD)") }, placeholder = { Text("1995-08-21") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(email, { email = it }, label = { Text("Email address") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(password, { password = it }, label = { Text("Password (minimum 6 characters)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(
@@ -263,7 +265,7 @@ private fun PanguAuthScreen(onAuthenticated: () -> Unit) {
                 Text("000000 is a temporary onboarding code, not proof of mobile ownership. Email verification is required before accessing groups and expenses.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Button(
                     onClick = { createTemporaryAccount() },
-                    enabled = !busy && displayName.isNotBlank() && phone.startsWith("+") && email.contains("@") && password.length >= 6,
+                    enabled = !busy && displayName.isNotBlank() && phone.startsWith("+") && dateOfBirth.length == 10 && email.contains("@") && password.length >= 6,
                     modifier = Modifier.fillMaxWidth()
                 ) { Text(if (busy) "Creating account…" else "Create account and verify email") }
             } else if (mode == "Email") {
