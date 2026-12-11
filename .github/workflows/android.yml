@@ -70,4 +70,4 @@ jobs:
           name: Pangu Android build ${{ github.run_number }}
           make_latest: true
           files: |
-            undefined
+            SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/main/debug/Pangu.apk
