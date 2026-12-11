@@ -404,7 +404,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
         Column(
             Modifier.fillMaxHeight().widthIn(max = 1120.dp).fillMaxWidth()
                 .align(Alignment.TopCenter)
-                .verticalScroll(rememberScrollState())
+                .then(if (page == Page.DETAILS && groupSection == "Chat") Modifier else Modifier.verticalScroll(rememberScrollState()))
                 .padding(horizontal = 18.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
