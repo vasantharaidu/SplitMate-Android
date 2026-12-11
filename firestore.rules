@@ -226,7 +226,27 @@ service cloud.firestore {
                   && request.resource.data.memberNames is map
                   && request.resource.data.memberNames[request.auth.uid] is string
                   && request.resource.data.memberNames.diff(resource.data.memberNames).affectedKeys().hasOnly([request.auth.uid])
-                : false;
+                : changed.hasOnly(['netBalances', 'totalSpendPaise', 'processedTransactions', 'lastExpenseMessageId'])
+                  ? isGroupMember(groupId)
+                    && request.resource.data.netBalances is map
+                    && request.resource.data.totalSpendPaise is int
+                    && request.resource.data.lastExpenseMessageId is string
+                    && request.resource.data.processedTransactions is map
+                    && request.resource.data.processedTransactions[request.resource.data.lastExpenseMessageId] == true
+                    && !resource.data.processedTransactions.keys().hasAny([request.resource.data.lastExpenseMessageId])
+                    && getAfter(/databases/$(database)/documents/groups/$(groupId)/messages/$(request.resource.data.lastExpenseMessageId)).data.type == 'expense_split'
+                    && getAfter(/databases/$(database)/documents/groups/$(groupId)/messages/$(request.resource.data.lastExpenseMessageId)).data.senderUid == request.auth.uid
+                    && request.resource.data.totalSpendPaise == (('totalSpendPaise' in resource.data) ? resource.data.totalSpendPaise : 0)
+                      + getAfter(/databases/$(database)/documents/groups/$(groupId)/messages/$(request.resource.data.lastExpenseMessageId)).data.totalPaise
+                  : changed.hasOnly(['netBalances', 'processedTransactions', 'lastSettlementMessageId'])
+                    ? isGroupMember(groupId)
+                      && request.resource.data.netBalances is map
+                      && request.resource.data.processedTransactions is map
+                      && request.resource.data.lastSettlementMessageId is string
+                      && getAfter(/databases/$(database)/documents/groups/$(groupId)/messages/$(request.resource.data.lastSettlementMessageId)).data.type == 'settlement_request'
+                      && getAfter(/databases/$(database)/documents/groups/$(groupId)/messages/$(request.resource.data.lastSettlementMessageId)).data.senderUid == request.auth.uid
+                      && request.resource.data.processedTransactions['upi:' + getAfter(/databases/$(database)/documents/groups/$(groupId)/messages/$(request.resource.data.lastSettlementMessageId)).data.transactionReference] == true
+                    : false;
     }
 
     match /groups/{groupId} {
@@ -246,6 +266,66 @@ service cloud.firestore {
       allow update: if signedIn() && canUpdateGroup(groupId);
 
       allow delete: if false;
+
+      // Group chat messages are scoped to current members. Message writes
+      // are bound to the authenticated sender; ledger commits must be paired
+      // atomically with the matching expense/settlement message.
+      match /messages/{messageId} {
+        allow read: if isGroupMember(groupId);
+        allow create: if isGroupMember(groupId)
+          && request.resource.data.id == messageId
+          && request.resource.data.senderUid == request.auth.uid
+          && request.resource.data.senderName is string
+          && request.resource.data.createdAt is int
+          && request.resource.data.isPending is bool
+          && (
+            (request.resource.data.type == 'text'
+              && request.resource.data.keys().hasOnly(['id', 'type', 'senderUid', 'senderName', 'createdAt', 'isPending', 'text'])
+              && request.resource.data.text is string
+              && request.resource.data.text.size() > 0
+              && request.resource.data.text.size() <= 4000
+              && request.resource.data.isPending == true)
+            ||
+            (request.resource.data.type == 'expense_split'
+              && request.resource.data.keys().hasOnly(['id', 'type', 'senderUid', 'senderName', 'createdAt', 'isPending', 'title', 'totalPaise', 'payerUid', 'payerName', 'category', 'items', 'sharesPaise', 'approvalStatus'])
+              && request.resource.data.title is string
+              && request.resource.data.totalPaise is int
+              && request.resource.data.totalPaise > 0
+              && request.resource.data.payerUid in get(groupPath(groupId)).data.memberIds
+              && request.resource.data.payerName is string
+              && request.resource.data.category is string
+              && request.resource.data.items is list
+              && request.resource.data.sharesPaise is map
+              && request.resource.data.sharesPaise.keys().hasOnly(get(groupPath(groupId)).data.memberIds)
+              && request.resource.data.approvalStatus is string
+              && (request.resource.data.isPending == true
+                || (request.resource.data.isPending == false
+                  && getAfter(groupPath(groupId)).data.lastExpenseMessageId == messageId)))
+            ||
+            (request.resource.data.type == 'settlement_request'
+              && request.resource.data.keys().hasOnly(['id', 'type', 'senderUid', 'senderName', 'createdAt', 'isPending', 'payerUid', 'payerName', 'payeeUid', 'payeeName', 'amountPaise', 'status', 'transactionReference', 'payeeUpiId'])
+              && request.resource.data.payerUid == request.auth.uid
+              && request.resource.data.payeeUid in get(groupPath(groupId)).data.memberIds
+              && request.resource.data.payerUid != request.resource.data.payeeUid
+              && request.resource.data.amountPaise is int
+              && request.resource.data.amountPaise > 0
+              && request.resource.data.transactionReference is string
+              && request.resource.data.transactionReference.size() > 0
+              && request.resource.data.isPending == false
+              && getAfter(groupPath(groupId)).data.lastSettlementMessageId == messageId)
+          );
+        allow update: if isGroupMember(groupId)
+          && resource.data.senderUid == request.auth.uid
+          && resource.data.isPending == true
+          && request.resource.data.isPending == false
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isPending'])
+          && (
+            resource.data.type == 'text'
+            || (resource.data.type == 'expense_split'
+              && getAfter(groupPath(groupId)).data.lastExpenseMessageId == messageId)
+          );
+        allow delete: if false;
+      }
 
       match /memberEvents/{eventId} {
         allow read: if isGroupMember(groupId);
