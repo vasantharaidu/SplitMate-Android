@@ -28,6 +28,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.splitmate.app.ui.components.PanguNavItem
 
 @Composable
 fun PanguAdaptiveBottomBar(
@@ -48,7 +49,7 @@ fun PanguAdaptiveBottomBar(
                 NavigationBarItem(
                     selected = currentPage.name == item.route,
                     onClick = { onNavigate(item.route) },
-                    icon = { Icon(if (currentPage.name == item.route) item.selectedIcon else item.icon, contentDescription = item.label) },
+                    icon = { Icon(if (currentPage.name == item.route) item.selectedIcon else item.unselectedIcon, contentDescription = item.label) },
                     label = { Text(item.label) },
                     colors = NavigationBarItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.secondaryContainer)
                 )
