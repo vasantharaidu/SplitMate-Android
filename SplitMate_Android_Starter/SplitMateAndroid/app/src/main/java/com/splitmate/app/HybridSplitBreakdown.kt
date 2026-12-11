@@ -10,6 +10,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -210,6 +211,11 @@ fun HybridSplitBreakdown(
                                 }
                             }
                         }
+                        var amountFocused by remember(member.memberId) { mutableStateOf(false) }
+                        var amountText by remember(member.memberId) { mutableStateOf(SplitCalculator.formatRupees(member.amountPaise)) }
+                        LaunchedEffect(member.amountPaise, amountFocused) {
+                            if (!amountFocused) amountText = SplitCalculator.formatRupees(member.amountPaise)
+                        }
                         Row(Modifier.weight(1.2f), verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.End) {
                             if (member.isCustomAmount) {
@@ -218,9 +224,10 @@ fun HybridSplitBreakdown(
                                         it.copy(isCustomAmount = false) else it }) }) { Text("🔒", color = Color(0xFF087F78)) }
                             }
                             OutlinedTextField(
-                                value = SplitCalculator.formatRupees(member.amountPaise),
+                                value = amountText,
                                 onValueChange = { value ->
                                     if (moneyInputValid(value)) {
+                                        amountText = value
                                         val paise = SplitCalculator.parsePaise(value) ?: 0L
                                         publish(inputs.map { if (it.memberId == member.memberId)
                                             it.copy(amountPaise = paise, isCustomAmount = true) else it })
@@ -230,7 +237,7 @@ fun HybridSplitBreakdown(
                                 singleLine = true,
                                 textStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                modifier = Modifier.width(106.dp),
+                                modifier = Modifier.width(106.dp).onFocusChanged { amountFocused = it.isFocused },
                                 shape = RoundedCornerShape(10.dp)
                             )
                         }
