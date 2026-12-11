@@ -82,6 +82,17 @@ private val baseCategories = listOf("Food & Drinks", "Groceries", "Travel", "Tra
 
 
 
+private fun isVersionNewer(candidate: String, current: String): Boolean {
+    val candidateParts = candidate.removePrefix("v").split(".").map { it.toIntOrNull() ?: 0 }
+    val currentParts = current.removePrefix("v").split(".").map { it.toIntOrNull() ?: 0 }
+    for (index in 0 until maxOf(candidateParts.size, currentParts.size)) {
+        val candidatePart = candidateParts.getOrElse(index) { 0 }
+        val currentPart = currentParts.getOrElse(index) { 0 }
+        if (candidatePart != currentPart) return candidatePart > currentPart
+    }
+    return false
+}
+
 class MainActivity : ComponentActivity() {
     private val invite = MutableStateFlow<String?>(null)
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -1055,7 +1066,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                                 require(tag.isNotBlank() && apkUrl.startsWith("https://")) { "No published Pangu APK was found. Please try again later." }
                                 val installed = context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.0"
                                 latestVersion = tag.removePrefix("v")
-                                updateDownloadUrl = if (latestVersion != installed) apkUrl else ""
+                                updateDownloadUrl = if (isVersionNewer(latestVersion, installed)) apkUrl else ""
                                 updateStatus = if (updateDownloadUrl.isNotBlank()) "Update available: $latestVersion" else "You already have the latest version ($installed)."
                             } catch (e: Exception) {
                                 updateStatus = e.localizedMessage ?: "Could not check for updates. Please try again."
@@ -1376,6 +1387,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
         val expense = dialog.expense
         EditExpenseDialog(
             expense = expense,
+            categories = categories.ifEmpty { baseCategories },
             members = (g?.members.orEmpty() + listOfNotNull(
                 if (g?.members?.none { it.uid == expense.paidBy } == true) Friend(expense.paidBy, expense.paidByName.ifBlank { "Former member" }) else null
             )).distinctBy { it.uid },
