@@ -83,12 +83,20 @@ private fun PanguChatBody(
     var input by remember { mutableStateOf("") }
     var menuExpanded by remember { mutableStateOf(false) }
     var detectedPaise by remember { mutableStateOf<Long?>(null) }
+    var initialPositioned by remember { mutableStateOf(false) }
 
-    LaunchedEffect(listState, messages.size, state.hasMore, state.loadingOlder) {
+    LaunchedEffect(messages.size, state.isLoading) {
+        if (!state.isLoading && messages.isNotEmpty() && !initialPositioned) {
+            listState.scrollToItem(messages.lastIndex)
+            initialPositioned = true
+        }
+    }
+
+    LaunchedEffect(listState, messages.size, state.hasMore, state.loadingOlder, initialPositioned) {
         snapshotFlow { listState.firstVisibleItemIndex }
             .distinctUntilChanged()
             .collectLatest { index ->
-                if (index <= 1 && messages.isNotEmpty() && state.hasMore && !state.loadingOlder) {
+                if (initialPositioned && index <= 1 && messages.isNotEmpty() && state.hasMore && !state.loadingOlder) {
                     viewModel.loadOlderMessages()
                 }
             }
@@ -138,7 +146,7 @@ private fun PanguChatBody(
         if (detectedPaise != null) {
             Row(Modifier.fillMaxWidth().background(t.primary.copy(alpha = .10f)).padding(horizontal = 14.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                Text("₹${money(detectedPaise!!)} detected · split it?", Modifier.weight(1f), color = t.onSurface)
+                Text("₹${money(detectedPaise!!)} detected · split it?", Modifier.weight(1f), color = t.onSurface, style = PanguTabularStyle)
                 TextButton(onClick = { onQuickSplit(); detectedPaise = null }) { Text("Quick split") }
                 TextButton(onClick = { detectedPaise = null }) { Text("×") }
             }
@@ -255,7 +263,7 @@ private fun PanguMessageCard(
             }
         }
         is ChatMessage.AIDiplomatNudge -> {
-            val persona = runCatching { PanguPersona.valueOf(message.persona) }.getOrDefault(LocalPanguPersona.current)
+            val persona = LocalPanguPersona.current
             val heading = when (persona) {
                 PanguPersona.AI_DIPLOMAT -> "🤝 Friendly diplomatic note"
                 PanguPersona.SPACE_BOUNTY -> "🚀 Galactic balance alert"
@@ -278,4 +286,4 @@ private fun PanguMessageCard(
 
 private fun money(paise: Long): String = NumberFormat.getNumberInstance(Locale("en", "IN"))
     .apply { minimumFractionDigits = 2; maximumFractionDigits = 2 }
-    .format(paise / 100.0)
+    .format(java.math.BigDecimal.valueOf(paise, 2))
