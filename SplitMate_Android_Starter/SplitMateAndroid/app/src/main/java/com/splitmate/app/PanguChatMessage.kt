@@ -99,7 +99,7 @@ sealed class ChatMessage {
                     id, senderUid, senderName, d["title"] as? String ?: "Expense",
                     number("totalAmount"), d["payerUid"] as? String ?: senderUid,
                     d["payerName"] as? String ?: senderName, d["category"] as? String ?: "Other",
-                    (d["items"] as? List<Map<String, Any>>).orEmpty().mapNotNull(ExpenseLineItem::fromMap),
+                    (d["items"] as? List<Map<String, Any>>).orEmpty().mapNotNull { ExpenseLineItem.fromMap(it) },
                     shares(), d["approvalStatus"] as? String ?: "approved", createdAt
                 )
                 "settlement" -> SettlementRequest(
