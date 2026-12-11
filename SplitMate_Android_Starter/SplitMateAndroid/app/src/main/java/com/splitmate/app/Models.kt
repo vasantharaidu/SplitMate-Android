@@ -48,7 +48,8 @@ data class MemberEvent(
     val actorName: String = "",
     val targetUid: String = "",
     val targetName: String = "",
-    val createdAt: Long = 0L
+    val createdAt: Long = 0L,
+    val reason: String = ""
 )
 
 data class ExpenseEvent(
