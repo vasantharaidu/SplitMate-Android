@@ -465,7 +465,12 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
         } else {
             pendingChatUpiRequest = request
             pendingChatUpiViewModel = viewModel
-            upiPaymentLauncher.launch(intent)
+            runCatching { upiPaymentLauncher.launch(intent) }
+                .onFailure {
+                    pendingChatUpiRequest = null
+                    pendingChatUpiViewModel = null
+                    message = "No compatible UPI app is available on this device."
+                }
         }
     }
 
@@ -483,7 +488,11 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
         } else {
             pendingUpiSuggestion = suggestion
             pendingUpiAmountPaise = amountPaise
-            upiPaymentLauncher.launch(intent)
+            runCatching { upiPaymentLauncher.launch(intent) }
+                .onFailure {
+                    pendingUpiSuggestion = null
+                    message = "No compatible UPI app is available on this device."
+                }
         }
     }
 
@@ -714,6 +723,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                                         }.trim()
                                         if (payeeUpiId.isBlank()) {
                                             upiEntryChatRequest = request
+                                            pendingChatUpiViewModel = chatViewModel
                                             upiEntrySuggestion = null
                                             upiIdEntry = ""
                                         } else launchChatUpiPayment(request, chatViewModel, payeeUpiId)
