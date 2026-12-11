@@ -345,6 +345,60 @@ describe("Pangu Firestore authorization", () => {
     await assertFails(getDoc(doc(db, "users", "another-user")));
   });
 
+
+  it("allows a profile owner to save a valid optional UPI ID", async () => {
+    const db = testEnv.authenticatedContext("upi-owner").firestore();
+    const profile = {
+      uid: "upi-owner",
+      displayName: "UPI Owner",
+      email: "upi@example.com",
+      mobileNumber: "",
+      mobileVerified: false,
+      dateOfBirth: "",
+      upiId: "owner.name@bank",
+      emailVerified: false,
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    };
+    await assertSucceeds(setDoc(doc(db, "users", "upi-owner"), profile));
+  });
+
+  it("allows a profile owner to leave UPI unset or blank", async () => {
+    const db = testEnv.authenticatedContext("no-upi").firestore();
+    const profile = {
+      uid: "no-upi",
+      displayName: "No UPI",
+      email: "no-upi@example.com",
+      mobileNumber: "",
+      mobileVerified: false,
+      dateOfBirth: "",
+      emailVerified: false,
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    };
+    await assertSucceeds(setDoc(doc(db, "users", "no-upi"), profile));
+    await assertSucceeds(setDoc(doc(db, "users", "no-upi"), { upiId: "" }, { merge: true }));
+  });
+
+  it("rejects malformed UPI IDs and prevents another user changing them", async () => {
+    const ownerDb = testEnv.authenticatedContext("upi-guard").firestore();
+    const profile = {
+      uid: "upi-guard",
+      displayName: "UPI Guard",
+      email: "guard@example.com",
+      mobileNumber: "",
+      mobileVerified: false,
+      dateOfBirth: "",
+      upiId: "not-a-valid-handle",
+      emailVerified: false,
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    };
+    await assertFails(setDoc(doc(ownerDb, "users", "upi-guard"), profile));
+    const outsiderDb = testEnv.authenticatedContext("intruder").firestore();
+    await assertFails(setDoc(doc(outsiderDb, "users", "upi-guard"), { upiId: "intruder@bank" }, { merge: true }));
+  });
+
   it("denies creating or reading another user's profile", async () => {
     const db = testEnv.authenticatedContext("profile-outsider").firestore();
     await assertFails(setDoc(doc(db, "users", "profile-owner"), {
