@@ -607,8 +607,36 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                                     }
                                 }
                             },
-                            onQuickSplit = { message = "Quick split is available from Add expense for now." },
-                            onRequestSettlement = { activitySection = "Settle up"; groupSection = "Activity" }
+                            onQuickSplit = {
+                                activitySection = "Expenses"
+                                groupSection = "Activity"
+                                showAddExpenseForm = true
+                            },
+                            onReceiptScan = { extracted ->
+                                message = "Receipt scanned. Review the extracted text in the chat composer and use Quick split to create the expense."
+                            },
+                            onRequestSettlement = {
+                                val request = DebtSimplifier.suggestions(g.members, balances)
+                                    .firstOrNull { it.from.uid == uid }
+                                if (request == null) {
+                                    message = "There is no outstanding amount owed by you to request right now."
+                                } else {
+                                    scope.launch {
+                                        busy = true
+                                        try {
+                                            repository.requestSettlement(g.id, request, uid)
+                                            refreshGroupData(g)
+                                            activitySection = "Settle up"
+                                            groupSection = "Activity"
+                                            message = "Payment request sent to ${request.to.name}. They can confirm after receiving it."
+                                        } catch (e: Exception) {
+                                            message = "Settlement request failed: ${e.localizedMessage ?: "please try again"}"
+                                        } finally {
+                                            busy = false
+                                        }
+                                    }
+                                }
+                            }
                         )
                     }
                     if (groupSection == "Members") {
