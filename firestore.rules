@@ -250,30 +250,20 @@ service cloud.firestore {
       match /memberEvents/{eventId} {
         allow read: if isGroupMember(groupId);
         allow create: if isGroupMember(groupId)
+          && getAfter(groupPath(groupId)).data.lastMembershipEventId == eventId
+          && request.resource.data.keys().hasOnly([
+            'action', 'actorUid', 'actorName',
+            'targetUid', 'targetName', 'createdAt'
+          ])
           && request.resource.data.actorUid == request.auth.uid
           && request.resource.data.actorName is string
-          && request.resource.data.expenseId is string
-          && request.resource.data.action in ["added", "edited", "deleted"]
-          && request.resource.data.expenseTitle is string
-          && request.resource.data.amount is number
-          && request.resource.data.amount > 0
-          && request.resource.data.category is string
-          && request.resource.data.createdAt is int
-          && (
-            (request.resource.data.action in ["added", "deleted"]
-              && request.resource.data.keys().hasOnly([
-                "action", "actorUid", "actorName", "expenseId",
-                "expenseTitle", "amount", "category", "createdAt"
-              ]))
-            ||
-            (request.resource.data.action == "edited"
-              && request.resource.data.keys().hasOnly([
-                "action", "actorUid", "actorName", "expenseId",
-                "expenseTitle", "amount", "category", "before", "after", "createdAt"
-              ])
-              && request.resource.data.before is map
-              && request.resource.data.after is map)
-          );
+          && request.resource.data.targetUid is string
+          && request.resource.data.targetName is string
+          && request.resource.data.action in ['removed', 'rejoined', 'left']
+          && (request.resource.data.action != 'left' || request.resource.data.targetUid == request.auth.uid)
+          && (request.resource.data.action != 'removed' || request.resource.data.targetUid != request.auth.uid)
+          && (request.resource.data.action != 'rejoined' || request.resource.data.targetUid != request.auth.uid)
+          && request.resource.data.createdAt is int;
         allow update, delete: if false;
       }
 
@@ -314,19 +304,30 @@ service cloud.firestore {
       match /expenseEvents/{eventId} {
         allow read: if isGroupMember(groupId);
         allow create: if isGroupMember(groupId)
-          && request.resource.data.keys().hasOnly([
-            "action", "actorUid", "actorName", "expenseId",
-            "expenseTitle", "amount", "category", "createdAt"
-          ])
-          && request.resource.data.action in ["added", "deleted"]
           && request.resource.data.actorUid == request.auth.uid
           && request.resource.data.actorName is string
           && request.resource.data.expenseId is string
+          && request.resource.data.action in ["added", "edited", "deleted"]
           && request.resource.data.expenseTitle is string
           && request.resource.data.amount is number
           && request.resource.data.amount > 0
           && request.resource.data.category is string
-          && request.resource.data.createdAt is int;
+          && request.resource.data.createdAt is int
+          && (
+            (request.resource.data.action in ["added", "deleted"]
+              && request.resource.data.keys().hasOnly([
+                "action", "actorUid", "actorName", "expenseId",
+                "expenseTitle", "amount", "category", "createdAt"
+              ]))
+            ||
+            (request.resource.data.action == "edited"
+              && request.resource.data.keys().hasOnly([
+                "action", "actorUid", "actorName", "expenseId",
+                "expenseTitle", "amount", "category", "before", "after", "createdAt"
+              ])
+              && request.resource.data.before is map
+              && request.resource.data.after is map)
+          );
         allow update, delete: if false;
       }
 
