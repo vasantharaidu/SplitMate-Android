@@ -101,6 +101,7 @@ fun HybridSplitBreakdown(
     totalAmountText: String,
     initialAmounts: Map<String, String> = emptyMap(),
     onAllocationsChanged: (Map<String, String>, Boolean) -> Unit,
+    lockInitialAmounts: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val ids = members.map { it.uid }
@@ -110,8 +111,8 @@ fun HybridSplitBreakdown(
                 memberId = member.uid,
                 name = member.name,
                 share = 1,
-                amountPaise = 0L,
-                isCustomAmount = false
+                amountPaise = SplitCalculator.parsePaise(initialAmounts[member.uid].orEmpty()) ?: 0L,
+                isCustomAmount = lockInitialAmounts
             )
         })
     }
