@@ -19,6 +19,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -136,6 +139,48 @@ private fun studioPalette(skin: PanguSkin): StudioPalette = when (skin) {
     PanguSkin.ORGANIC_SAGE_MINIMAL -> StudioPalette(Color(0xFFEDF1EC), Color(0xFFFAFBF9), Color(0xFF4A6B53), Color(0xFF4A6B53), Color(0xFFC86D51), Color(0xFFDCE5DA), Color(0xFF26352A), 18)
     PanguSkin.PREMIUM_LUXURY_OBSIDIAN -> StudioPalette(Color(0xFF09090B), Color(0xFF121215), Color(0xFFD4AF37), Color(0xFF75B99A), Color(0xFFD58B7C), Color(0xFF5D4B25), Color(0xFFF4EBD0), 14)
     PanguSkin.DYNAMIC_SWIPE_GESTURAL -> StudioPalette(Color(0xFF0D1326), Color(0xFF192544), Color(0xFF35D9F5), Color(0xFF4ADEB0), Color(0xFFFF7A9E), Color(0xFF4F70D8), Color.White, 20, Color(0xFF7549D8))
+}
+
+fun panguMaterialColorScheme(skin: PanguSkin): ColorScheme {
+    val palette = studioPalette(skin)
+    val lightSurface = skin in setOf(
+        PanguSkin.CLEAN_LIGHT_BENTO,
+        PanguSkin.SWISS_EDITORIAL,
+        PanguSkin.SOFT_PASTEL_ELEVATED,
+        PanguSkin.PLAYFUL_NEO_BRUTALIST,
+        PanguSkin.ORGANIC_SAGE_MINIMAL
+    )
+    return if (lightSurface) {
+        lightColorScheme(
+            primary = palette.accent,
+            onPrimary = if (skin == PanguSkin.PLAYFUL_NEO_BRUTALIST) Color(0xFF111827) else Color.White,
+            secondary = palette.owed,
+            tertiary = palette.owe,
+            background = palette.background,
+            surface = palette.card,
+            onBackground = palette.text,
+            onSurface = palette.text,
+            surfaceVariant = palette.background,
+            onSurfaceVariant = palette.text.copy(alpha = 0.72f),
+            outline = palette.border,
+            error = Color(0xFFDC4545)
+        )
+    } else {
+        darkColorScheme(
+            primary = palette.accent,
+            onPrimary = palette.background,
+            secondary = palette.owed,
+            tertiary = palette.owe,
+            background = palette.background,
+            surface = palette.card,
+            onBackground = palette.text,
+            onSurface = palette.text,
+            surfaceVariant = palette.card,
+            onSurfaceVariant = palette.text.copy(alpha = 0.72f),
+            outline = palette.border,
+            error = Color(0xFFFF7777)
+        )
+    }
 }
 
 @Composable
