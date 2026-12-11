@@ -36,11 +36,18 @@ fun GroupActivitySection(
         Card(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f), RoundedCornerShape(18.dp)), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.68f))) {
             Column(Modifier.padding(12.dp)) {
                 Text(
-                    if (event.action == "removed") "${event.targetName} was removed" else "${event.targetName} rejoined",
+                    when (event.action) {
+                        "removed" -> "${event.targetName} was removed"
+                        "left" -> "${event.targetName} left the group"
+                        else -> "${event.targetName} rejoined"
+                    },
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text("By ${event.actorName}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (event.reason.isNotBlank()) {
+                    Text("Reason: ${event.reason}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 Text(
                     SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(event.createdAt)),
                     style = MaterialTheme.typography.bodySmall,
