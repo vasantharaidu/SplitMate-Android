@@ -57,7 +57,7 @@ class PanguChatViewModel(
     private fun observeGroup() {
         viewModelScope.launch {
             repository.observeGroup(groupId)
-                .catch { _uiState.update { it.copy(error = it.error ?: "Group summary unavailable: ${it.message}") } }
+                .catch { failure -> _uiState.update { state -> state.copy(error = state.error ?: "Group summary unavailable: ${failure.message}") } }
                 .collectLatest { _groupFlow.value = it }
         }
     }
