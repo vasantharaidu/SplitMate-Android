@@ -66,6 +66,7 @@ fun GroupMembersSection(
     Text("Members", style = MaterialTheme.typography.titleLarge)
     val memberSettlementSuggestions = DebtSimplifier.suggestions(group.members + formerMembers, balances)
     val themeSettings by PanguThemeSettingsStore.settings(androidx.compose.ui.platform.LocalContext.current).collectAsState(initial = PanguThemeSettings())
+    val activePersona = themeSettings.persona
     Text(
         "Every active member can manage membership in this group.",
         style = MaterialTheme.typography.bodySmall,
@@ -97,11 +98,9 @@ fun GroupMembersSection(
                                     Text("Pay via UPI")
                                 }
                             } else {
-                                androidx.compose.runtime.CompositionLocalProvider(LocalPanguPersona provides themeSettings.persona) {
-                                    OutlinedButton(enabled = !busy, onClick = {
-                                        onWhatsAppNudge(actionSuggestion, LocalPanguPersona.current)
-                                    }) { Text("WhatsApp Nudge") }
-                                }
+                                OutlinedButton(enabled = !busy, onClick = {
+                                    onWhatsAppNudge(actionSuggestion, activePersona)
+                                }) { Text("WhatsApp Nudge") }
                             }
                         }
                     }
