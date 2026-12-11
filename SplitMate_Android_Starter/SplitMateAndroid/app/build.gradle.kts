@@ -14,8 +14,24 @@ android {
         applicationId = "com.splitmate.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 287
+        versionName = "1.0.287"
+    }
+
+    // A side-by-side preview app lets the tester keep the installed v1.0.285
+    // app untouched. It reuses the existing Firebase project configuration;
+    // no second Firebase app registration is created.
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("standard") {
+            dimension = "distribution"
+            applicationId = "com.splitmate.app"
+        }
+        create("preview") {
+            dimension = "distribution"
+            applicationId = "com.pangu.preview"
+            versionName = "1.0.287-preview"
+        }
     }
 
     compileOptions {

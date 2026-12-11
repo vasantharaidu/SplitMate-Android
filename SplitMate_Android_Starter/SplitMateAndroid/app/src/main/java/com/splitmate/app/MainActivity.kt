@@ -137,6 +137,13 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
     var loading by remember { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
     var exitDialog by remember { mutableStateOf(false) }
+    var confirmAddExpense by remember { mutableStateOf(false) }
+    var editingExpense by remember { mutableStateOf<Expense?>(null) }
+    var editTitle by remember { mutableStateOf("") }
+    var editAmount by remember { mutableStateOf("") }
+    var editCategory by remember { mutableStateOf("Other") }
+    var editCategoryMenu by remember { mutableStateOf(false) }
+    var confirmEditExpense by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("Connecting to cloud…") }
 
     suspend fun refreshGroups(): List<Group> {
@@ -225,94 +232,125 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
         net
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF075B46)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+        ) {
             Row(
-                Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
             ) {
-                Image(
-                    painter = painterResource(id = R.drawable.pangu_logo),
-                    contentDescription = "Pangu logo",
-                    modifier = Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)),
-                    contentScale = ContentScale.Crop
-                )
-                Column {
-                    Text("PANGU", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
-                    Text("Shared expenses, settled simply", style = MaterialTheme.typography.bodySmall)
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Image(
+                        painter = painterResource(id = R.drawable.pangu_logo),
+                        contentDescription = "Pangu logo",
+                        modifier = Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)),
+                        contentScale = ContentScale.Crop
+                    )
+                    Column {
+                        Text("PANGU", style = MaterialTheme.typography.titleLarge, color = Color.White)
+                        Text("Shared expenses, simply settled", style = MaterialTheme.typography.labelSmall, color = Color(0xFFD5EEE5))
+                    }
                 }
-            }
-            Box {
-                IconButton(onClick = { menu = true }) { Text("☰", style = MaterialTheme.typography.headlineMedium) }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    @Composable
-                    fun menuItem(label: String, destination: Page) {
-                        DropdownMenuItem(
-                            text = { Text(label) },
-                            onClick = { menu = false; page = destination }
-                        )
+                Box {
+                    IconButton(onClick = { menu = true }) { Text("⋮", style = MaterialTheme.typography.headlineMedium, color = Color.White) }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        @Composable
+                        fun menuItem(label: String, destination: Page) {
+                            DropdownMenuItem(text = { Text(label) }, onClick = { menu = false; page = destination })
+                        }
+                        menuItem("Home", Page.HOME)
+                        menuItem("Groups", Page.GROUPS)
+                        if (g != null) {
+                            menuItem("Group details / members", Page.DETAILS)
+                            menuItem("Categories", Page.CATEGORIES)
+                            menuItem("Charts & reports", Page.CHARTS)
+                            menuItem("Export Excel / PDF", Page.EXPORT)
+                        }
+                        menuItem("Settings", Page.SETTINGS)
+                        DropdownMenuItem(text = { Text("Exit") }, onClick = { menu = false; exitDialog = true })
                     }
-                    menuItem("⌂  Home", Page.HOME)
-                    menuItem("▣  Groups", Page.GROUPS)
-                    if (g != null) {
-                        menuItem("♙  Group details / members", Page.DETAILS)
-                        menuItem("▤  Categories", Page.CATEGORIES)
-                        menuItem("◔  Charts & reports", Page.CHARTS)
-                        menuItem("⇩  Export Excel / PDF", Page.EXPORT)
-                    }
-                    menuItem("⚙  Settings", Page.SETTINGS)
-                    DropdownMenuItem(text = { Text("↪  Exit") }, onClick = { menu = false; exitDialog = true })
                 }
             }
         }
-        Text(message, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            FilterChip(selected = page == Page.HOME, onClick = { page = Page.HOME }, label = { Text("Home") })
+            FilterChip(selected = page == Page.GROUPS, onClick = { page = Page.GROUPS }, label = { Text("Groups") })
+            if (g != null) {
+                FilterChip(selected = page == Page.DETAILS, onClick = { page = Page.DETAILS }, label = { Text("Expenses") })
+                FilterChip(selected = page == Page.CHARTS, onClick = { page = Page.CHARTS }, label = { Text("Reports") })
+            }
+        }
+        if (message.isNotBlank()) {
+            Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF4F0))) {
+                Text(message, Modifier.padding(horizontal = 14.dp, vertical = 10.dp), style = MaterialTheme.typography.bodySmall, color = Color(0xFF075B46))
+            }
+        }
 
         when (page) {
             Page.HOME -> {
                 if (g != null) {
-                    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F5EF))) {
-                        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("YOUR GROUP DASHBOARD", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                            Text(g.name, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
-                            Text("${g.members.size} members  •  Invite code ${g.inviteCode}")
-                            Text("Shared spending at a glance")
+                    Card(
+                        Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(26.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF075B46)),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("GROUP OVERVIEW", style = MaterialTheme.typography.labelMedium, color = Color(0xFFBDE5D7))
+                            Text(g.name, style = MaterialTheme.typography.headlineMedium, color = Color.White)
+                            Text("${g.members.size} members  •  Invite code ${g.inviteCode}", style = MaterialTheme.typography.bodyMedium, color = Color.White)
+                            Text("Your shared spending, all in one place", style = MaterialTheme.typography.bodySmall, color = Color(0xFFD5EEE5))
                         }
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Card(Modifier.weight(1f), colors = CardDefaults.cardColors(containerColor = Color.White)) {
-                            Column(Modifier.padding(14.dp)) {
-                                Text("Total expenses", style = MaterialTheme.typography.labelMedium)
-                                Text("₹${"%.2f".format(expenses.sumOf { it.amount })}", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+                        Card(Modifier.weight(1f), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White), elevation = CardDefaults.cardElevation(2.dp)) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("TOTAL SPENDING", style = MaterialTheme.typography.labelSmall, color = Color(0xFF64748B))
+                                Text("₹${"%.2f".format(expenses.sumOf { it.amount })}", style = MaterialTheme.typography.titleLarge, color = Color(0xFF075B46))
                             }
                         }
-                        Card(Modifier.weight(1f), colors = CardDefaults.cardColors(containerColor = Color.White)) {
-                            Column(Modifier.padding(14.dp)) {
-                                Text("Transactions", style = MaterialTheme.typography.labelMedium)
-                                Text("${expenses.size}", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+                        Card(Modifier.weight(1f), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White), elevation = CardDefaults.cardElevation(2.dp)) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("TRANSACTIONS", style = MaterialTheme.typography.labelSmall, color = Color(0xFF64748B))
+                                Text("${expenses.size}", style = MaterialTheme.typography.titleLarge, color = Color(0xFF075B46))
                             }
                         }
                     }
-                    Text("Quick actions", style = MaterialTheme.typography.titleLarge)
+                    Text("Quick actions", style = MaterialTheme.typography.titleLarge, color = Color(0xFF16352C))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { page = Page.DETAILS }, modifier = Modifier.weight(1f)) { Text("＋ Add expense") }
-                        OutlinedButton(onClick = { page = Page.DETAILS }, modifier = Modifier.weight(1f)) { Text("Group details") }
+                        Button(onClick = { page = Page.DETAILS }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) { Text("＋ Add expense") }
+                        OutlinedButton(onClick = { page = Page.DETAILS }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) { Text("Group details") }
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { page = Page.CHARTS }, modifier = Modifier.weight(1f)) { Text("Reports") }
-                        OutlinedButton(onClick = { share("Join my Pangu group '${g.name}'.\nInvite code: ${g.inviteCode}") }, modifier = Modifier.weight(1f)) { Text("Share group") }
+                        OutlinedButton(onClick = { page = Page.CHARTS }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) { Text("Reports") }
+                        OutlinedButton(onClick = { share("Join my Pangu group '${g.name}'.\nInvite code: ${g.inviteCode}") }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) { Text("Share group") }
                     }
-                    Text("Recent expenses", style = MaterialTheme.typography.titleLarge)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Text("Recent expenses", style = MaterialTheme.typography.titleLarge, color = Color(0xFF16352C))
+                        TextButton(onClick = { page = Page.DETAILS }) { Text("View all") }
+                    }
                     if (expenses.isEmpty()) {
-                        Card(Modifier.fillMaxWidth()) { Text("No expenses yet. Add the first shared expense to get started.", Modifier.padding(16.dp)) }
+                        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                            Text("No expenses yet. Add the first shared expense to get started.", Modifier.padding(18.dp), color = Color(0xFF64748B))
+                        }
                     } else expenses.sortedByDescending { it.createdAt }.take(3).forEach { e ->
-                        Card(Modifier.fillMaxWidth()) {
-                            Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(e.title, style = MaterialTheme.typography.titleMedium)
-                                    Text("${categorySymbol(e.category)} ${e.category} • ${e.paidByName}", style = MaterialTheme.typography.bodySmall)
+                        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White), elevation = CardDefaults.cardElevation(1.dp)) {
+                            Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                        Text(categorySymbol(e.category), style = MaterialTheme.typography.titleLarge)
+                                    }
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Text(e.title, style = MaterialTheme.typography.titleMedium, color = Color(0xFF16352C))
+                                        Text("${e.category} • ${e.paidByName}", style = MaterialTheme.typography.bodySmall, color = Color(0xFF64748B))
+                                    }
                                 }
-                                Text("₹${"%.2f".format(e.amount)}", style = MaterialTheme.typography.titleMedium)
+                                Text("₹${"%.2f".format(e.amount)}", style = MaterialTheme.typography.titleMedium, color = Color(0xFF075B46))
                             }
                         }
                     }
@@ -472,24 +510,32 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                         }
                         Text("Total entered: ${"%.2f".format(entered)} / ${"%.2f".format(expected)}")
                     }
-                    Button(enabled = !busy && title.isNotBlank() && total > 0 && valid && payerId.isNotBlank(), onClick = {
-                        scope.launch {
-                            busy = true
-                            try {
-                                val shares = if (splitMode == "Equal") {
-                                    val each = total / g.members.size
-                                    g.members.mapIndexed { i, m -> m.uid to if (i == g.members.lastIndex) total - each * i else each }.toMap()
-                                } else g.members.map { m ->
-                                    val v = customShares[m.uid]?.toDoubleOrNull() ?: error("Enter ${m.name}'s share")
-                                    m.uid to if (customMode == "Percentage") total * v / 100 else v
-                                }.toMap()
-                                require(abs(shares.values.sum() - total) < .02) { "Shares must equal the expense total." }
-                                db.collection("groups").document(g.id).collection("expenses").add(mapOf("title" to title.trim(), "amount" to total, "paidBy" to payerId, "paidByName" to payerName, "shares" to shares, "category" to category, "createdAt" to System.currentTimeMillis())).await()
-                                title = ""; amountText = ""; customShares = emptyMap(); refreshGroupData(g); message = "Expense saved"
-                            } catch (e: Exception) { message = "Save failed: ${e.localizedMessage}" }
-                            busy = false
-                        }
-                    }, modifier = Modifier.fillMaxWidth()) { Text("＋ Add expense") }
+                    Button(enabled = !busy && title.isNotBlank() && total > 0 && valid && payerId.isNotBlank(), onClick = { confirmAddExpense = true }, modifier = Modifier.fillMaxWidth()) { Text("＋ Add expense") }
+                    if (confirmAddExpense) AlertDialog(
+                        onDismissRequest = { confirmAddExpense = false },
+                        title = { Text("Confirm expense") },
+                        text = { Text("Add ${title.trim()} for ₹${"%.2f".format(total)} paid by $payerName?") },
+                        confirmButton = { TextButton(onClick = {
+                            confirmAddExpense = false
+                            scope.launch {
+                                busy = true
+                                try {
+                                    val shares = if (splitMode == "Equal") {
+                                        val each = total / g.members.size
+                                        g.members.mapIndexed { i, m -> m.uid to if (i == g.members.lastIndex) total - each * i else each }.toMap()
+                                    } else g.members.map { m ->
+                                        val v = customShares[m.uid]?.toDoubleOrNull() ?: error("Enter ${m.name}'s share")
+                                        m.uid to if (customMode == "Percentage") total * v / 100 else v
+                                    }.toMap()
+                                    require(abs(shares.values.sum() - total) < .02) { "Shares must equal the expense total." }
+                                    db.collection("groups").document(g.id).collection("expenses").add(mapOf("title" to title.trim(), "amount" to total, "paidBy" to payerId, "paidByName" to payerName, "shares" to shares, "category" to category, "createdAt" to System.currentTimeMillis())).await()
+                                    title = ""; amountText = ""; customShares = emptyMap(); refreshGroupData(g); message = "Expense saved"
+                                } catch (e: Exception) { message = "Save failed: ${e.localizedMessage}" }
+                                busy = false
+                            }
+                        }) { Text("Confirm add") } },
+                        dismissButton = { TextButton(onClick = { confirmAddExpense = false }) { Text("Cancel") } }
+                    )
                     Text("Settle up", style = MaterialTheme.typography.titleLarge)
                     val suggestions = settleSuggestions(g.members, balances)
                     if (suggestions.isEmpty()) Text("All balances are settled.")
@@ -518,9 +564,69 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                                 Text("₹${"%.2f".format(e.amount)} • ${categorySymbol(e.category)} ${e.category} • paid by ${e.paidByName}")
                                 Text(SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(e.createdAt)))
                                 e.shares.forEach { (id, value) -> Text("${g.members.firstOrNull { it.uid == id }?.name ?: "Former member"}: ₹${"%.2f".format(value)}", style = MaterialTheme.typography.bodySmall) }
+                                TextButton(enabled = !busy, onClick = {
+                                    editingExpense = e
+                                    editTitle = e.title
+                                    editAmount = e.amount.toString()
+                                    editCategory = e.category
+                                }) { Text("Edit expense") }
                             }
                         }
                     }
+                    if (editingExpense != null && !confirmEditExpense) AlertDialog(
+                        onDismissRequest = { if (!busy) { editingExpense = null; editCategoryMenu = false } },
+                        title = { Text("Edit expense") },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                OutlinedTextField(editTitle, { editTitle = it }, label = { Text("Expense description") }, modifier = Modifier.fillMaxWidth())
+                                OutlinedTextField(editAmount, { v -> editAmount = v.filter { it.isDigit() || it == '.' } }, label = { Text("Amount (₹)") }, modifier = Modifier.fillMaxWidth())
+                                ExposedDropdownMenuBox(expanded = editCategoryMenu, onExpandedChange = { editCategoryMenu = it }) {
+                                    OutlinedTextField(editCategory, {}, readOnly = true, label = { Text("Category") }, modifier = Modifier.menuAnchor().fillMaxWidth())
+                                    ExposedDropdownMenu(expanded = editCategoryMenu, onDismissRequest = { editCategoryMenu = false }) {
+                                        categories.forEach { c -> DropdownMenuItem(text = { Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { Text(categorySymbol(c)); Text(c) } }, onClick = { editCategory = c; editCategoryMenu = false }) }
+                                    }
+                                }
+                                Text("Payer and member shares are preserved when editing.", style = MaterialTheme.typography.bodySmall)
+                            }
+                        },
+                        confirmButton = { TextButton(enabled = !busy && editTitle.isNotBlank() && (editAmount.toDoubleOrNull() ?: 0.0) > 0, onClick = { confirmEditExpense = true }) { Text("Save changes") } },
+                        dismissButton = { TextButton(enabled = !busy, onClick = { editingExpense = null; editCategoryMenu = false }) { Text("Cancel") } }
+                    )
+                    if (confirmEditExpense) AlertDialog(
+                        onDismissRequest = { confirmEditExpense = false },
+                        title = { Text("Confirm changes") },
+                        text = { Text("Update '${editTitle.trim()}' to ₹${"%.2f".format(editAmount.toDoubleOrNull() ?: 0.0)} in $editCategory?") },
+                        confirmButton = { TextButton(onClick = {
+                            confirmEditExpense = false
+                            val original = editingExpense
+                            val newAmount = editAmount.toDoubleOrNull() ?: 0.0
+                            if (original != null) scope.launch {
+                                busy = true
+                                try {
+                                    val group = selected ?: error("No group selected")
+                                    require(newAmount.isFinite() && newAmount > 0.0) { "Enter a valid amount greater than zero." }
+                                    require(editTitle.isNotBlank()) { "Enter an expense description." }
+                                    require(editCategory in categories) { "Choose a valid category." }
+                                    require(original.amount > 0.0 && original.shares.isNotEmpty()) { "This expense has no valid member split to update." }
+                                    val entries = original.shares.entries.toList()
+                                    val updatedShares = entries.mapIndexed { index, entry ->
+                                        entry.key to if (index == entries.lastIndex) {
+                                            newAmount - entries.dropLast(1).sumOf { it.value * newAmount / original.amount }
+                                        } else entry.value * newAmount / original.amount
+                                    }.toMap()
+                                    require(updatedShares.values.all { it.isFinite() && it >= 0.0 }) { "The updated member shares are invalid." }
+                                    require(abs(updatedShares.values.sum() - newAmount) < 0.000001) { "The updated member shares do not equal the expense amount." }
+                                    db.collection("groups").document(group.id).collection("expenses").document(original.id).update(mapOf("title" to editTitle.trim(), "amount" to newAmount, "category" to editCategory, "shares" to updatedShares)).await()
+                                    refreshGroupData(group)
+                                    editingExpense = null
+                                    editCategoryMenu = false
+                                    message = "Expense updated"
+                                } catch (e: Exception) { message = "Update failed: ${e.localizedMessage}" }
+                                busy = false
+                            }
+                        }) { Text("Confirm update") } },
+                        dismissButton = { TextButton(onClick = { confirmEditExpense = false }) { Text("Cancel") } }
+                    )
                     Text("Settlement history (${settlements.size})", style = MaterialTheme.typography.titleLarge)
                     settlements.sortedByDescending { it.createdAt }.forEach { s -> Text("${s.fromName} paid ${s.toName} ₹${"%.2f".format(s.amount)}") }
                 }

@@ -71,7 +71,22 @@ service cloud.firestore {
           && request.resource.data.shares.keys().hasOnly(get(/databases/$(database)/documents/groups/$(groupId)).data.memberIds)
           && request.resource.data.shares.keys().hasAll(get(/databases/$(database)/documents/groups/$(groupId)).data.memberIds);
 
-        allow update, delete: if false;
+        // Group members may edit descriptive/financial fields, but cannot rewrite
+        // who originally paid or when the expense was created. Share membership
+        // keys must remain unchanged so former-member history is preserved.
+        allow update: if isGroupMember(groupId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'amount', 'category', 'shares'])
+          && request.resource.data.title is string
+          && request.resource.data.title.size() > 0
+          && request.resource.data.amount is number
+          && request.resource.data.amount > 0
+          && request.resource.data.category is string
+          && request.resource.data.category.size() > 0
+          && request.resource.data.shares is map
+          && request.resource.data.shares.keys().hasAll(resource.data.shares.keys())
+          && resource.data.shares.keys().hasAll(request.resource.data.shares.keys());
+
+        allow delete: if false;
       }
 
       match /settlements/{settlementId} {
