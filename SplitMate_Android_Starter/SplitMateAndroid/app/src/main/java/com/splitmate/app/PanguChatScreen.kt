@@ -95,10 +95,7 @@ private fun PanguChatBody(
             }
     }
 
-    val myBalance = group?.netBalances?.values?.let { balances ->
-        group?.netBalances?.getOrDefault("", 0L)
-    }
-    val currentBalance = group?.netBalances?.entries?.firstOrNull { it.key.isNotBlank() }
+    val myBalancePaise = group?.netBalances?.get(viewModel.currentUid) ?: 0L
     Column(modifier.fillMaxSize().background(t.background)) {
         Row(Modifier.fillMaxWidth().background(t.surface).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -106,6 +103,9 @@ private fun PanguChatBody(
                     style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text("${group?.members?.size ?: 0} members  ·  ${if (state.isOnline) "Online" else "Offline · changes will sync"}",
                     color = t.muted, style = MaterialTheme.typography.labelSmall)
+                Text(when { myBalancePaise > 0L -> "Net: You are owed ₹${money(myBalancePaise)}"; myBalancePaise < 0L -> "Net: You owe ₹${money(-myBalancePaise)}"; else -> "Net: All settled" },
+                    color = if (myBalancePaise >= 0L) t.creditor else t.debtor,
+                    style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace)
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text("GROUP SPEND", color = t.muted, style = MaterialTheme.typography.labelSmall)
@@ -132,7 +132,7 @@ private fun PanguChatBody(
                     }
                 }
                 items(messages, key = { it.id }) { message ->
-                    PanguMessageCard(message, onUpiPayment, onExpenseDetails)
+                    PanguMessageCard(message, viewModel.currentUid, onUpiPayment, onExpenseDetails)
                 }
             }
         }
@@ -180,13 +180,14 @@ private fun PanguChatBody(
 @Composable
 private fun PanguMessageCard(
     message: ChatMessage,
+    currentUid: String,
     onPay: (ChatMessage.SettlementRequest) -> Unit,
     onDetails: (ChatMessage.ExpenseCard) -> Unit
 ) {
     val t = LocalPanguTokens.current
     when (message) {
         is ChatMessage.Text -> {
-            val mine = message.senderUid == "me"
+            val mine = message.senderUid == currentUid
             Column(Modifier.fillMaxWidth(), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
                 if (!mine) Text(message.senderName, color = t.muted, style = MaterialTheme.typography.labelSmall)
                 Surface(color = if (mine) t.primary.copy(alpha = .16f) else t.surface,
