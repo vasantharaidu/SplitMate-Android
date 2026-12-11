@@ -234,13 +234,14 @@ fun HybridSplitBreakdown(
         }
         Surface(Modifier.fillMaxWidth(), color = statusColor.copy(alpha = 0.08f),
             shape = RoundedCornerShape(12.dp)) {
-            Text(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), text = when {
+            Text(text = when {
                 allocation.remainingPaise == 0L ->
                     "Balanced · ₹${SplitCalculator.formatRupees(allocation.allocatedPaise)} allocated"
                 allocation.remainingPaise < 0L ->
                     "Over by ₹${SplitCalculator.formatRupees(-allocation.remainingPaise)}"
                 else -> "₹${SplitCalculator.formatRupees(allocation.remainingPaise)} remaining"
-            }, color = statusColor, style = MaterialTheme.typography.labelLarge,
+            }, modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                color = statusColor, style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold)
         }
     }
