@@ -3,6 +3,7 @@ package com.splitmate.app
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import kotlinx.coroutines.tasks.await
+import java.security.MessageDigest
 import kotlin.math.abs
 
 /**
@@ -275,6 +276,45 @@ class FirestoreRepository(
             "status" to "pending",
             "createdAt" to System.currentTimeMillis()
         )).await()
+    }
+
+    /**
+     * Idempotently records a UPI-reported payment as awaiting recipient confirmation.
+     * A UPI app response is not bank-verified proof; balances are only cleared by confirmSettlement.
+     */
+    suspend fun processSettlement(
+        groupId: String,
+        suggestion: SettlementSuggestion,
+        requestedByUid: String,
+        amountPaise: Long,
+        upiTxId: String
+    ) {
+        require(amountPaise > 0L && upiTxId.isNotBlank()) { "A valid UPI transaction reference is required." }
+        require(suggestion.from.uid == requestedByUid) { "Only the paying member can submit this settlement." }
+        require(suggestion.to.uid.isNotBlank() && suggestion.from.uid != suggestion.to.uid) { "Invalid settlement recipient." }
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(upiTxId.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        val settlementRef = firestore.collection("groups").document(groupId)
+            .collection("settlements").document("upi_$digest")
+        firestore.runTransaction { transaction ->
+            val existing = transaction.get(settlementRef)
+            if (!existing.exists()) {
+                transaction.set(settlementRef, mapOf(
+                    "fromUid" to suggestion.from.uid,
+                    "fromName" to suggestion.from.name,
+                    "toUid" to suggestion.to.uid,
+                    "toName" to suggestion.to.name,
+                    "amount" to amountPaise / 100.0,
+                    "upiTxnId" to upiTxId,
+                    "recordedBy" to requestedByUid,
+                    "requestedByUid" to requestedByUid,
+                    "status" to "pending",
+                    "createdAt" to System.currentTimeMillis()
+                ))
+            }
+            true
+        }.await()
     }
 
     suspend fun confirmSettlement(groupId: String, settlement: Settlement, confirmedByUid: String) {
