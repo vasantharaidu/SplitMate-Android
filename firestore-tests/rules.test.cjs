@@ -327,6 +327,44 @@ describe("Pangu Firestore authorization", () => {
     }));
   });
 
+  it("allows current group members to send and read chat text", async () => {
+    const db = testEnv.authenticatedContext("member").firestore();
+    const message = {
+      id: "chat-text-1", type: "text", senderUid: "member",
+      senderName: "Member", createdAt: Date.now(), isPending: true,
+      text: "Hello group"
+    };
+    await assertSucceeds(setDoc(doc(db, "groups", GROUP_ID, "messages", "chat-text-1"), message));
+  });
+
+  it("denies outsiders from sending group chat messages", async () => {
+    const db = testEnv.authenticatedContext("outsider").firestore();
+    await assertFails(setDoc(doc(db, "groups", GROUP_ID, "messages", "chat-outside"), {
+      id: "chat-outside", type: "text", senderUid: "outsider",
+      senderName: "Outsider", createdAt: Date.now(), isPending: true,
+      text: "Not a member"
+    }));
+  });
+
+  it("allows an expense chat message only with its atomic group ledger update", async () => {
+    const db = testEnv.authenticatedContext("member").firestore();
+    const batch = writeBatch(db);
+    batch.update(groupRef(db), {
+      netBalances: { owner: 5000, member: -5000 },
+      totalSpendPaise: 10000,
+      processedTransactions: { "chat-expense-1": true },
+      lastExpenseMessageId: "chat-expense-1"
+    });
+    batch.set(doc(db, "groups", GROUP_ID, "messages", "chat-expense-1"), {
+      id: "chat-expense-1", type: "expense_split", senderUid: "member",
+      senderName: "Member", createdAt: Date.now(), isPending: false,
+      title: "Dinner", totalPaise: 10000, payerUid: "member",
+      payerName: "Member", category: "Food", items: [],
+      sharesPaise: { owner: 5000, member: 5000 }, approvalStatus: "approved"
+    });
+    await assertSucceeds(batch.commit());
+  });
+
   it("allows a user to create and read only their own profile", async () => {
     const db = testEnv.authenticatedContext("profile-owner").firestore();
     const profile = {
