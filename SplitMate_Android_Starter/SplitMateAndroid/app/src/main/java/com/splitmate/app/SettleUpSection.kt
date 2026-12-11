@@ -25,7 +25,9 @@ fun SettleUpSection(
     settlements: List<Settlement>,
     busy: Boolean,
     currentMemberName: (String, String) -> String,
-    onRecordSettlement: (SettlementSuggestion) -> Unit
+    currentUid: String,
+    onRecordSettlement: (SettlementSuggestion) -> Unit,
+    onConfirmSettlement: (Settlement) -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
     val suggestions = DebtSimplifier.suggestions(group.members, balances)
@@ -56,9 +58,26 @@ fun SettleUpSection(
                     }
                 }
             }
+            val pending = settlements.filter { it.status == "pending" }.sortedByDescending { it.createdAt }
+            if (pending.isNotEmpty()) {
+                Text("Payment confirmations", style = MaterialTheme.typography.titleLarge, color = colors.onSurface)
+                pending.forEach { settlement ->
+                    Card(Modifier.fillMaxWidth(), shape = cardShape, colors = CardDefaults.cardColors(containerColor = colors.tertiaryContainer.copy(alpha = 0.45f))) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("${settlement.fromName} requested ₹${"%.2f".format(settlement.amount)} from ${settlement.toName}", color = colors.onSurface)
+                            Text(if (settlement.toUid == currentUid) "Confirm only after the money has reached your account." else "Waiting for recipient confirmation.", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                            if (settlement.toUid == currentUid) {
+                                Button(enabled = !busy, onClick = { onConfirmSettlement(settlement) }, modifier = Modifier.fillMaxWidth()) {
+                                    Text("Confirm received")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             Text("Settlement history (${settlements.size})", style = MaterialTheme.typography.titleLarge, color = colors.onSurface)
             if (settlements.isEmpty()) Text("No payments recorded yet.", color = colors.onSurfaceVariant)
-            settlements.sortedByDescending { it.createdAt }.forEach { settlement ->
+            settlements.filter { it.status == "confirmed" }.sortedByDescending { it.createdAt }.forEach { settlement ->
                 Card(Modifier.fillMaxWidth(), shape = cardShape, colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant.copy(alpha = 0.42f))) {
                     Row(Modifier.fillMaxWidth().padding(12.dp)) {
                         Text("${currentMemberName(settlement.fromUid, settlement.fromName)} paid ${currentMemberName(settlement.toUid, settlement.toName)}", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = colors.onSurface)
