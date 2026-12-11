@@ -83,12 +83,12 @@ class PanguChatRepository(private val db: FirebaseFirestore = FirebaseFirestore.
                 "Expense ID already exists and is not an offline draft."
             }
             val delta = expenseDeltas(expense)
-            check(delta.values.sum() == 0L) { "Expense deltas must sum to exactly zero paise." }
+            check(delta.values.fold(0L) { sum, value -> Math.addExact(sum, value) } == 0L) { "Expense deltas must sum to exactly zero paise." }
             val balances = readLongMap(groupSnapshot, "netBalances")
             delta.forEach { (uid, value) ->
                 balances[uid] = Math.addExact(balances[uid] ?: 0L, value)
             }
-            check(balances.values.sum() == 0L) {
+            check(balances.values.fold(0L) { sum, value -> Math.addExact(sum, value) } == 0L) {
                 "Existing group balances are inconsistent; refusing to corrupt the ledger."
             }
             val totalSpend = Math.addExact(groupSnapshot.getLong("totalSpendPaise") ?: 0L, expense.totalPaise)
@@ -166,10 +166,10 @@ class PanguChatRepository(private val db: FirebaseFirestore = FirebaseFirestore.
         require(expense.sharesPaise.isNotEmpty())
         require(expense.sharesPaise.keys.all { it.isNotBlank() })
         require(expense.sharesPaise.values.all { it >= 0L })
-        require(expense.sharesPaise.values.fold(0L, Math::addExact) == expense.totalPaise) {
+        require(expense.sharesPaise.values.fold(0L) { sum, value -> Math.addExact(sum, value) } == expense.totalPaise) {
             "Member shares must add up to the total exactly in paise."
         }
-        require(expenseDeltas(expense).values.sum() == 0L) {
+        require(expenseDeltas(expense).values.fold(0L) { sum, value -> Math.addExact(sum, value) } == 0L) {
             "Double-entry expense deltas do not balance to zero."
         }
     }
