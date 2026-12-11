@@ -115,7 +115,9 @@ class MainActivity : ComponentActivity() {
                 PanguSkin.SWISS_EDITORIAL,
                 PanguSkin.SOFT_PASTEL_ELEVATED,
                 PanguSkin.PLAYFUL_NEO_BRUTALIST,
-                PanguSkin.ORGANIC_SAGE_MINIMAL
+                PanguSkin.ORGANIC_SAGE_MINIMAL,
+                PanguSkin.EDITORIAL_LEDGER,
+                PanguSkin.FRIENDLY_CANVAS
             )
             SideEffect {
                 window.statusBarColor = if (darkTheme) android.graphics.Color.rgb(16, 23, 20) else android.graphics.Color.rgb(240, 247, 243)
