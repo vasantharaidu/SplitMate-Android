@@ -253,13 +253,17 @@ service cloud.firestore {
           && getAfter(groupPath(groupId)).data.lastMembershipEventId == eventId
           && request.resource.data.keys().hasOnly([
             'action', 'actorUid', 'actorName',
-            'targetUid', 'targetName', 'createdAt'
+            'targetUid', 'targetName', 'reason', 'createdAt'
           ])
           && request.resource.data.actorUid == request.auth.uid
           && request.resource.data.actorName is string
           && request.resource.data.targetUid is string
           && request.resource.data.targetName is string
           && request.resource.data.action in ['removed', 'rejoined', 'left']
+          && (request.resource.data.action == 'rejoined'
+            || (request.resource.data.reason is string
+              && request.resource.data.reason.size() > 0
+              && request.resource.data.reason.size() <= 240))
           && (request.resource.data.action != 'left' || request.resource.data.targetUid == request.auth.uid)
           && (request.resource.data.action != 'removed' || request.resource.data.targetUid != request.auth.uid)
           && (request.resource.data.action != 'rejoined' || request.resource.data.targetUid != request.auth.uid)
