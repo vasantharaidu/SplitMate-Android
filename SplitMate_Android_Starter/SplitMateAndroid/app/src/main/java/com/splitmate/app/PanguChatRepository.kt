@@ -112,7 +112,7 @@ class PanguChatRepository(private val db: FirebaseFirestore = FirebaseFirestore.
         require(upiTxId.isNotBlank())
         require(payerUid.isNotBlank() && recipientId.isNotBlank() && payerUid != recipientId)
         val group = groupRef(groupId)
-        val messageId = "settlement_" + upiTxId.hashCode().toUInt().toString(16)
+        val messageId = "settlement_" + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(upiTxId.trim().toByteArray(Charsets.UTF_8))
         val messageRef = messagesRef(groupId).document(messageId)
         val settlement = ChatMessage.SettlementRequest(
             id = messageId, senderUid = senderUid, senderName = payerName,
@@ -121,12 +121,21 @@ class PanguChatRepository(private val db: FirebaseFirestore = FirebaseFirestore.
             amountPaise = amountPaise, status = "settled",
             transactionReference = upiTxId.trim()
         )
-        db.runTransaction { tx ->
+        val newlyCommitted = db.runTransaction { tx ->
             val groupSnapshot = tx.get(group)
+            val existingMessage = tx.get(messageRef)
             check(groupSnapshot.exists()) { "Group no longer exists." }
             val processed = readBooleanMap(groupSnapshot, "processedTransactions")
             val transactionKey = "upi:" + upiTxId.trim()
-            if (processed[transactionKey] == true) return@runTransaction null
+            if (processed[transactionKey] == true) {
+                check(existingMessage.exists()) { "UPI transaction was already processed, but its chat record is missing." }
+                check(existingMessage.getString("payerUid") == payerUid &&
+                    existingMessage.getString("payeeUid") == recipientId &&
+                    existingMessage.getLong("amountPaise") == amountPaise) {
+                    "This UPI reference was already used for a different settlement."
+                }
+                return@runTransaction false
+            }
             val balances = readLongMap(groupSnapshot, "netBalances")
             val payerBalance = balances[payerUid] ?: 0L
             val recipientBalance = balances[recipientId] ?: 0L
@@ -141,8 +150,13 @@ class PanguChatRepository(private val db: FirebaseFirestore = FirebaseFirestore.
                 "netBalances" to balances,
                 "processedTransactions" to (processed + (transactionKey to true))
             ))
-            null
+            true
         }.await()
+        if (!newlyCommitted) {
+            val existing = messageRef.get(Source.SERVER).await()
+            return ChatMessage.fromDocument(existing) as? ChatMessage.SettlementRequest
+                ?: error("Processed settlement record could not be decoded.")
+        }
         return settlement
     }
 
@@ -171,7 +185,7 @@ class PanguChatRepository(private val db: FirebaseFirestore = FirebaseFirestore.
 
     private fun readLongMap(snapshot: DocumentSnapshot, key: String): MutableMap<String, Long> =
         (snapshot.get(key) as? Map<*, *>)?.mapNotNull { (k, v) ->
-            if (k is String && v is Number) k to v.toLong() else null
+            if (k is String && v is Number) k to if (v is Double || v is Float) (v.toDouble() * 100.0).toLong() else v.toLong() else null
         }?.toMap()?.toMutableMap() ?: mutableMapOf()
 
     private fun readBooleanMap(snapshot: DocumentSnapshot, key: String): Map<String, Boolean> =
