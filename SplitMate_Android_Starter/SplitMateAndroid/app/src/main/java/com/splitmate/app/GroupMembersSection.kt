@@ -20,6 +20,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
@@ -63,6 +65,7 @@ fun GroupMembersSection(
     }
     Text("Members", style = MaterialTheme.typography.titleLarge)
     val memberSettlementSuggestions = DebtSimplifier.suggestions(group.members + formerMembers, balances)
+    val themeSettings by PanguThemeSettingsStore.settings(androidx.compose.ui.platform.LocalContext.current).collectAsState(initial = PanguThemeSettings())
     Text(
         "Every active member can manage membership in this group.",
         style = MaterialTheme.typography.bodySmall,
@@ -94,9 +97,11 @@ fun GroupMembersSection(
                                     Text("Pay via UPI")
                                 }
                             } else {
-                                OutlinedButton(enabled = !busy, onClick = {
-                                    onWhatsAppNudge(actionSuggestion, LocalPanguPersona.current)
-                                }) { Text("WhatsApp Nudge") }
+                                androidx.compose.runtime.CompositionLocalProvider(LocalPanguPersona provides themeSettings.persona) {
+                                    OutlinedButton(enabled = !busy, onClick = {
+                                        onWhatsAppNudge(actionSuggestion, LocalPanguPersona.current)
+                                    }) { Text("WhatsApp Nudge") }
+                                }
                             }
                         }
                     }
