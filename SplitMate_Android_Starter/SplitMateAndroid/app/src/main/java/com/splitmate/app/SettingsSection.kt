@@ -77,6 +77,8 @@ fun SettingsSection(
     profilePhotoUri: String?,
     mobileNumber: String,
     dateOfBirth: String,
+    upiId: String,
+    onUpiIdChange: (String) -> Unit,
     onMobileNumberChange: (String) -> Unit,
     onDateOfBirthChange: (String) -> Unit,
     onChoosePhoto: () -> Unit,
@@ -174,6 +176,14 @@ fun SettingsSection(
                             modifier = Modifier.fillMaxWidth()
                         )
                         OutlinedTextField(
+                            value = upiId,
+                            onValueChange = onUpiIdChange,
+                            label = { Text("Personal UPI ID") },
+                            supportingText = { Text("Example: name@bank. Used to prepare payment requests; Pangu does not verify bank transfers.") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
                             value = displayName,
                             onValueChange = onDisplayNameChange,
                             label = { Text("Display name") },
@@ -211,6 +221,8 @@ fun SettingsSection(
                     ProfileInfoRow(Icons.Outlined.Phone, "Mobile number", if (mobileNumber.isBlank()) "Not added" else "$mobileNumber · Not SMS-verified")
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .65f))
                     ProfileInfoRow(Icons.Outlined.CalendarToday, "Date of birth", dateOfBirth.ifBlank { "Not added" })
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .65f))
+                    ProfileInfoRow(Icons.Outlined.Payments, "Personal UPI ID", upiId.ifBlank { "Not added" })
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .65f))
                     ProfileInfoRow(Icons.Outlined.Security, "Sign-in method", if (isAnonymous) "Guest account — not yet secured" else accountLabel)
                     if (isAnonymous) {
