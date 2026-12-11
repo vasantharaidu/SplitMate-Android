@@ -118,16 +118,56 @@ fun HybridSplitBreakdown(
         )
     }
 
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        val customCount = allocation.members.count { it.isCustomAmount }
+        val automaticCount = allocation.members.size - customCount
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("Split breakdown", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text("Edit an amount for a custom split, or adjust shares for an automatic split.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    "Set a fixed amount or let shares divide the balance.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
-            if (inputs.any { it.isCustomAmount }) {
-                TextButton(onClick = { publish(inputs.map { it.copy(isCustomAmount = false) }) },
-                    contentPadding = PaddingValues(horizontal = 8.dp)) { Text("Reset") }
+            if (customCount > 0) {
+                TextButton(
+                    onClick = { publish(inputs.map { it.copy(isCustomAmount = false) }) },
+                    contentPadding = PaddingValues(horizontal = 8.dp)
+                ) { Text("Reset all") }
+            }
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f))
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("TOTAL TO SPLIT", style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer)
+                    Text("₹${SplitCalculator.formatRupees(totalPaise)}",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer)
+                }
+                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)) {
+                    Column(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(customCount.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("Fixed", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)) {
+                    Column(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(automaticCount.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("By shares", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
             }
         }
 
@@ -145,87 +185,119 @@ fun HybridSplitBreakdown(
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
             ) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 11.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
                         val initials = member.name.split(" ").filter { it.isNotBlank() }
                             .take(2).joinToString("") { it.first().uppercase() }
-                        Box(Modifier.size(38.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
-                            contentAlignment = Alignment.Center) {
+                            .ifBlank { "?" }
+                        Box(
+                            Modifier.size(40.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
                             Text(initials, color = MaterialTheme.colorScheme.onSecondaryContainer,
                                 style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                         }
-                        Spacer(Modifier.width(10.dp))
-                        Column(Modifier.weight(1f)) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(member.name, style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(if (member.isCustomAmount) "Custom amount" else "Share-based amount",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Surface(
+                                color = if (member.isCustomAmount) MaterialTheme.colorScheme.primaryContainer
+                                    else MaterialTheme.colorScheme.surfaceVariant,
+                                shape = RoundedCornerShape(50)
+                            ) {
+                                Text(
+                                    if (member.isCustomAmount) "FIXED AMOUNT" else "SHARE BASED",
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (member.isCustomAmount) MaterialTheme.colorScheme.onPrimaryContainer
+                                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
                         }
-                    }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Amount", modifier = Modifier.width(56.dp),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(Modifier.width(8.dp))
                         OutlinedTextField(
                             value = amountText,
                             onValueChange = { value ->
                                 if (moneyInputValid(value)) {
                                     amountText = value
                                     val paise = if (value.isBlank()) 0L else SplitCalculator.parsePaise(value)
-                                    if (paise != null) publish(inputs.map {
-                                        if (it.memberId == member.memberId)
-                                            it.copy(amountPaise = paise, isCustomAmount = true) else it
+                                    if (paise != null) publish(inputs.map { current ->
+                                        if (current.memberId == member.memberId)
+                                            current.copy(amountPaise = paise, isCustomAmount = true) else current
                                     })
                                 }
                             },
-                            prefix = { Text("₹") }, singleLine = true,
-                            textStyle = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                            prefix = { Text("₹") },
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.End
+                            ),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            modifier = Modifier.weight(1f).onFocusChanged { amountFocused = it.isFocused },
+                            modifier = Modifier.width(132.dp).onFocusChanged { amountFocused = it.isFocused },
                             shape = RoundedCornerShape(12.dp)
                         )
                     }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Text("Shares", style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.width(8.dp))
-                        Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(10.dp)) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                TextButton(enabled = member.share > 0, onClick = {
-                                    publish(inputs.map { if (it.memberId == member.memberId)
-                                        it.copy(share = (it.share - 1).coerceAtLeast(0), isCustomAmount = false)
-                                    else it })
-                                }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp)) {
-                                    Text("−", style = MaterialTheme.typography.titleMedium)
-                                }
+                                TextButton(
+                                    enabled = member.share > 0,
+                                    onClick = { publish(inputs.map { current ->
+                                        if (current.memberId == member.memberId)
+                                            current.copy(share = (current.share - 1).coerceAtLeast(0), isCustomAmount = false)
+                                        else current
+                                    }) },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
+                                ) { Text("−", style = MaterialTheme.typography.titleMedium) }
                                 Text(member.share.toString(), style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Bold)
-                                TextButton(onClick = {
-                                    publish(inputs.map { if (it.memberId == member.memberId)
-                                        it.copy(share = it.share + 1, isCustomAmount = false) else it })
-                                }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp)) {
-                                    Text("+", style = MaterialTheme.typography.titleMedium)
-                                }
+                                TextButton(
+                                    enabled = member.share < Int.MAX_VALUE,
+                                    onClick = { publish(inputs.map { current ->
+                                        if (current.memberId == member.memberId)
+                                            current.copy(share = current.share + 1, isCustomAmount = false)
+                                        else current
+                                    }) },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
+                                ) { Text("+", style = MaterialTheme.typography.titleMedium) }
                             }
                         }
                         Spacer(Modifier.weight(1f))
                         if (member.isCustomAmount) {
-                            TextButton(onClick = {
-                                publish(inputs.map { if (it.memberId == member.memberId)
-                                    it.copy(isCustomAmount = false) else it })
-                            }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)) {
-                                Text("Use shares")
-                            }
+                            TextButton(
+                                onClick = { publish(inputs.map { current ->
+                                    if (current.memberId == member.memberId) current.copy(isCustomAmount = false) else current
+                                }) },
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
+                            ) { Text("Use shares") }
                         } else {
                             val percent = if (unlockedShares > 0)
                                 member.share.toFloat() * 100f / unlockedShares else 0f
-                            Text(if (unlockedShares > 0)
-                                "${String.format(Locale.getDefault(), "%.0f", percent)}% of auto split"
-                            else "No shares", style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                if (unlockedShares > 0) "${String.format(Locale.getDefault(), "%.0f", percent)}% of balance" else "No shares",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }
@@ -233,21 +305,48 @@ fun HybridSplitBreakdown(
         }
 
         val statusColor = when {
-            allocation.remainingPaise == 0L -> Color(0xFF18764B)
+            allocation.remainingPaise == 0L -> MaterialTheme.colorScheme.primary
             allocation.remainingPaise < 0L -> MaterialTheme.colorScheme.error
-            else -> Color(0xFF9A6500)
+            else -> MaterialTheme.colorScheme.tertiary
         }
-        Surface(Modifier.fillMaxWidth(), color = statusColor.copy(alpha = 0.08f),
-            shape = RoundedCornerShape(12.dp)) {
-            Text(text = when {
-                allocation.remainingPaise == 0L ->
-                    "Balanced · ₹${SplitCalculator.formatRupees(allocation.allocatedPaise)} allocated"
-                allocation.remainingPaise < 0L ->
-                    "Over by ₹${SplitCalculator.formatRupees(-allocation.remainingPaise)}"
-                else -> "₹${SplitCalculator.formatRupees(allocation.remainingPaise)} remaining"
-            }, modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                color = statusColor, style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold)
+        Surface(
+            Modifier.fillMaxWidth(),
+            color = statusColor.copy(alpha = 0.09f),
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        when {
+                            allocation.remainingPaise == 0L -> "All settled"
+                            allocation.remainingPaise < 0L -> "Amount exceeds total"
+                            else -> "Amount still to allocate"
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = statusColor
+                    )
+                    Text(
+                        when {
+                            allocation.remainingPaise == 0L -> "Every member's amount adds up correctly."
+                            allocation.remainingPaise < 0L -> "Reduce a fixed amount to balance this expense."
+                            else -> "The remaining amount will be divided by shares."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Text(
+                    "₹${SplitCalculator.formatRupees(kotlin.math.abs(allocation.remainingPaise))}",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = statusColor
+                )
+            }
         }
     }
+}
 }
