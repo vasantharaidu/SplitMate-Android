@@ -30,6 +30,7 @@ function eventData(action, actorUid, targetUid, eventId) {
     actorName: actorUid === "owner" ? "Owner" : "Member",
     targetUid,
     targetName: targetUid === "member" ? "Member" : targetUid,
+    ...(action === "rejoined" ? {} : { reason: "Approved membership change" }),
     createdAt: Date.now()
   };
 }
