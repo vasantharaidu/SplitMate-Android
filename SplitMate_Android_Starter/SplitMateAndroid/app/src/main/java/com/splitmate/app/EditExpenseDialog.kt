@@ -11,6 +11,9 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenu
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -38,6 +41,7 @@ import java.util.Locale
 fun EditExpenseDialog(
     expense: Expense,
     members: List<Friend>,
+    categories: List<String>,
     title: String,
     amount: String,
     category: String,
@@ -57,6 +61,7 @@ fun EditExpenseDialog(
     onDismiss: () -> Unit
 ) {
     var payerMenu by remember { mutableStateOf(false) }
+    var categoryMenu by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
     var showSaveConfirmation by remember { mutableStateOf(false) }
@@ -85,7 +90,19 @@ fun EditExpenseDialog(
                 Text("EXPENSE DETAILS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                 OutlinedTextField(value = title, onValueChange = onTitleChange, label = { Text("Description") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = amount, onValueChange = onAmountChange, label = { Text("Total amount (₹)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = category, onValueChange = onCategoryChange, label = { Text("Category") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                ExposedDropdownMenuBox(expanded = categoryMenu, onExpandedChange = { categoryMenu = it }) {
+                    OutlinedTextField(
+                        value = category, onValueChange = {}, readOnly = true,
+                        label = { Text("Category") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(categoryMenu) },
+                        modifier = Modifier.menuAnchor().fillMaxWidth()
+                    )
+                    ExposedDropdownMenu(expanded = categoryMenu, onDismissRequest = { categoryMenu = false }) {
+                        categories.distinct().forEach { item ->
+                            DropdownMenuItem(text = { Text(item) }, onClick = { onCategoryChange(item); categoryMenu = false })
+                        }
+                    }
+                }
                 Text("Expense date", style = MaterialTheme.typography.labelMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     Button(onClick = { showDatePicker = true }, enabled = !busy, modifier = Modifier.weight(1.1f)) {
