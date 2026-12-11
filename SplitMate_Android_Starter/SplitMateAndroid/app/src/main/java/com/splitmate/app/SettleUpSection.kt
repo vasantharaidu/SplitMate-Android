@@ -96,7 +96,11 @@ fun SettleUpSection(
             settlements.filter { it.status == "confirmed" }.sortedByDescending { it.createdAt }.forEach { settlement ->
                 Card(Modifier.fillMaxWidth(), shape = cardShape, colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant.copy(alpha = 0.42f))) {
                     Row(Modifier.fillMaxWidth().padding(12.dp)) {
-                        Text("${currentMemberName(settlement.fromUid, settlement.fromName)} paid ${currentMemberName(settlement.toUid, settlement.toName)}", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = colors.onSurface)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("${currentMemberName(settlement.fromUid, settlement.fromName)} paid ${currentMemberName(settlement.toUid, settlement.toName)}", style = MaterialTheme.typography.bodyMedium, color = colors.onSurface)
+                            Text("✓ PANGU RECEIPT • ${settlement.id.removePrefix("receipt_").take(10).uppercase()}", style = MaterialTheme.typography.labelSmall, color = colors.secondary)
+                            Text("Confirmed by recipient", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+                        }
                         Text("₹${"%.2f".format(settlement.amount)}", style = MaterialTheme.typography.titleSmall, color = colors.primary)
                     }
                 }
