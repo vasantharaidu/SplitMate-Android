@@ -220,13 +220,24 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
     var pendingUpiAmountPaise by remember { mutableStateOf(0L) }
     var upiEntrySuggestion by remember { mutableStateOf<SettlementSuggestion?>(null) }
     var upiIdEntry by remember { mutableStateOf("") }
+    var upiEntryChatRequest by remember { mutableStateOf<ChatMessage.SettlementRequest?>(null) }
+    var pendingChatUpiRequest by remember { mutableStateOf<ChatMessage.SettlementRequest?>(null) }
+    var pendingChatUpiViewModel by remember { mutableStateOf<PanguChatViewModel?>(null) }
     val panguSettings by PanguThemeSettingsStore.settings(context).collectAsState(initial = PanguThemeSettings())
     val upiPaymentLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val response = result.data?.getStringExtra("response") ?: result.data?.data?.encodedQuery
         when (val parsed = PanguIntentHelper.parseUpiResponse(response)) {
             is UpiResult.Success -> {
-                val suggestion = pendingUpiSuggestion
-                if (suggestion != null) scope.launch {
+                val chatRequest = pendingChatUpiRequest
+                val chatViewModel = pendingChatUpiViewModel
+                if (chatRequest != null && chatViewModel != null) {
+                    chatViewModel.settleUp(chatRequest.payeeUid, chatRequest.amountPaise, parsed.upiTxnId)
+                    pendingChatUpiRequest = null
+                    pendingChatUpiViewModel = null
+                    message = "UPI payment response received. Pangu is recording the settlement in group chat."
+                } else {
+                    val suggestion = pendingUpiSuggestion
+                    if (suggestion != null) scope.launch {
                     busy = true
                     try {
                         val groupId = selected?.id ?: error("Open the group again before completing settlement.")
@@ -236,11 +247,27 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                     } catch (e: Exception) {
                         message = "Could not record the UPI settlement request: ${e.localizedMessage}"
                     } finally { busy = false; pendingUpiSuggestion = null }
+                    }
                 }
             }
-            is UpiResult.Pending -> message = "UPI payment is pending. Pangu has not changed your balance."
-            is UpiResult.Failed -> message = "UPI payment was not confirmed (${parsed.errorCode}). No balance was changed."
-            UpiResult.Cancelled -> message = "UPI payment cancelled. No balance was changed."
+            is UpiResult.Pending -> {
+                pendingChatUpiRequest = null
+                pendingChatUpiViewModel = null
+                pendingUpiSuggestion = null
+                message = "UPI payment is pending. Pangu has not changed your balance."
+            }
+            is UpiResult.Failed -> {
+                pendingChatUpiRequest = null
+                pendingChatUpiViewModel = null
+                pendingUpiSuggestion = null
+                message = "UPI payment was not confirmed (${parsed.errorCode}). No balance was changed."
+            }
+            UpiResult.Cancelled -> {
+                pendingChatUpiRequest = null
+                pendingChatUpiViewModel = null
+                pendingUpiSuggestion = null
+                message = "UPI payment cancelled. No balance was changed."
+            }
         }
     }
 
@@ -419,6 +446,27 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
             net[settlement.toUid] = (net[settlement.toUid] ?: 0.0) - settlement.amount
         }
         net
+    }
+
+    fun launchChatUpiPayment(
+        request: ChatMessage.SettlementRequest,
+        viewModel: PanguChatViewModel,
+        payeeUpiId: String
+    ) {
+        val intent = PanguIntentHelper.buildUpiPayIntent(
+            payeeUpiId = payeeUpiId,
+            payeeName = request.payeeName,
+            amountPaise = request.amountPaise,
+            note = "Pangu group settlement",
+            transactionRefId = "PANGU-${UUID.randomUUID()}"
+        )
+        if (intent == null) {
+            message = "Enter a valid UPI ID and settlement amount before continuing."
+        } else {
+            pendingChatUpiRequest = request
+            pendingChatUpiViewModel = viewModel
+            upiPaymentLauncher.launch(intent)
+        }
     }
 
     fun launchUpiPayment(suggestion: SettlementSuggestion, payeeUpiId: String) {
@@ -658,19 +706,19 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                         PanguChatScreen(
                             viewModel = chatViewModel,
                             onUpiPayment = { request ->
-                                if (request.payeeUpiId.isBlank()) {
-                                    message = "This member has not added a UPI ID yet."
-                                } else {
-                                    val uri = Uri.parse(
-                                        "upi://pay?pa=${Uri.encode(request.payeeUpiId)}" +
-                                            "&pn=${Uri.encode(request.payeeName)}" +
-                                            "&am=${request.amountPaise / 100.0}" +
-                                            "&cu=INR&tn=${Uri.encode("Pangu group settlement")}"
-                                    )
+                                scope.launch {
                                     try {
-                                        context.startActivity(Intent(Intent.ACTION_VIEW, uri))
-                                    } catch (_: Exception) {
-                                        message = "No UPI app is available on this device."
+                                        val profile = db.collection("users").document(request.payeeUid).get().await()
+                                        val payeeUpiId = request.payeeUpiId.ifBlank {
+                                            profile.getString("upiId").orEmpty()
+                                        }.trim()
+                                        if (payeeUpiId.isBlank()) {
+                                            upiEntryChatRequest = request
+                                            upiEntrySuggestion = null
+                                            upiIdEntry = ""
+                                        } else launchChatUpiPayment(request, chatViewModel, payeeUpiId)
+                                    } catch (e: Exception) {
+                                        message = "Could not load the recipient's UPI details: ${e.localizedMessage}"
                                     }
                                 }
                             },
@@ -1377,7 +1425,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
 
     if (upiEntrySuggestion != null) {
         AlertDialog(
-            onDismissRequest = { upiEntrySuggestion = null },
+            onDismissRequest = { upiEntrySuggestion = null; upiEntryChatRequest = null },
             title = { Text("Enter recipient UPI ID") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1393,12 +1441,22 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
             },
             confirmButton = {
                 TextButton(enabled = upiIdEntry.contains("@"), onClick = {
-                    val suggestion = upiEntrySuggestion
-                    if (suggestion != null) launchUpiPayment(suggestion, upiIdEntry)
+                    val chatRequest = upiEntryChatRequest
+                    if (chatRequest != null) {
+                        val chatViewModel = pendingChatUpiViewModel
+                        if (chatViewModel != null) launchChatUpiPayment(chatRequest, chatViewModel, upiIdEntry)
+                        else {
+                            message = "Reopen the group chat and try the UPI payment again."
+                        }
+                    } else {
+                        val suggestion = upiEntrySuggestion
+                        if (suggestion != null) launchUpiPayment(suggestion, upiIdEntry)
+                    }
                     upiEntrySuggestion = null
+                    upiEntryChatRequest = null
                 }) { Text("Continue to UPI") }
             },
-            dismissButton = { TextButton(onClick = { upiEntrySuggestion = null }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { upiEntrySuggestion = null; upiEntryChatRequest = null }) { Text("Cancel") } }
         )
     }
 
