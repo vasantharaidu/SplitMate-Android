@@ -179,74 +179,18 @@ fun AddExpenseSection(
             }
         }
 
-        GlassCard(modifier = Modifier.fillMaxWidth(), darkTheme = darkTheme) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Split method", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = splitMode == "Equal", onClick = { onSplitModeChange("Equal") }, label = { Text("Equally") })
-                    FilterChip(selected = splitMode == "Custom", onClick = { onSplitModeChange("Custom") }, label = { Text("Custom") })
+        HybridSplitBreakdown(
+            members = group.members.filter { it.uid in selectedMemberIds },
+            totalAmountText = amountText,
+            initialAmounts = customShares,
+            onAllocationsChanged = { allocations, balanced ->
+                allocations.forEach { (memberId, value) ->
+                    if (customShares[memberId] != value) onCustomShareChange(memberId, value)
                 }
-                if (splitMode == "Custom") {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(selected = customMode == "Amount", onClick = { onCustomModeChange("Amount") }, label = { Text("Amounts ₹") })
-                        FilterChip(selected = customMode == "Percentage", onClick = { onCustomModeChange("Percentage") }, label = { Text("%") })
-                        FilterChip(selected = customMode == "Shares", onClick = { onCustomModeChange("Shares") }, label = { Text("Shares") })
-                    }
-                    group.members.filter { it.uid in selectedMemberIds }.forEach { member ->
-                        OutlinedTextField(
-                            value = customShares[member.uid].orEmpty(),
-                            onValueChange = { value ->
-                                if (isValidDecimalInput(value)) onCustomShareChange(member.uid, value)
-                            },
-                            label = { Text("${member.name} • ${when (customMode) { "Percentage" -> "%"; "Shares" -> "shares"; else -> "₹" }}") },
-                            modifier = Modifier.fillMaxWidth(), singleLine = true
-                        )
-                    }
-                    val remaining = expected - entered
-                    Text(
-                        if (customMode == "Shares") "Total weight: ${"%.2f".format(entered)}"
-                        else "Remaining: ${if (customMode == "Percentage") "" else "₹"}${"%.2f".format(remaining)}${if (customMode == "Percentage") "%" else ""}",
-                        color = if (kotlin.math.abs(remaining) < .01 || customMode == "Shares" && entered > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                    if (customMode != "Shares" && remaining > .009) {
-                        val unassigned = group.members.filter { member ->
-                            member.uid in selectedMemberIds && (customShares[member.uid].isNullOrBlank() || (customShares[member.uid]?.toDoubleOrNull() ?: 0.0) == 0.0)
-                        }
-                        if (unassigned.isNotEmpty()) {
-                            OutlinedButton(onClick = {
-                                val each = remaining / unassigned.size
-                                unassigned.forEachIndexed { index, member ->
-                                    val allocation = if (index == unassigned.lastIndex) remaining - each * index else each
-                                    onCustomShareChange(member.uid, "%.2f".format(java.util.Locale.US, allocation))
-                                }
-                            }, modifier = Modifier.fillMaxWidth()) {
-                                Text("Allocate remaining equally to ${unassigned.size} member${if (unassigned.size == 1) "" else "s"}")
-                            }
-                        }
-                    }
-                }
-                val total = amountText.toDoubleOrNull() ?: 0.0
-                val selectedMembers = group.members.filter { it.uid in selectedMemberIds }
-                if (selectedMembers.isNotEmpty() && total > 0) {
-                    Divider()
-                    Text("Share preview", style = MaterialTheme.typography.labelLarge)
-                    selectedMembers.forEachIndexed { index, member ->
-                        val raw = customShares[member.uid]?.toDoubleOrNull() ?: 0.0
-                        val share = when {
-                            splitMode == "Equal" -> if (index == selectedMembers.lastIndex) total - (total / selectedMembers.size) * index else total / selectedMembers.size
-                            customMode == "Percentage" -> total * raw / 100.0
-                            customMode == "Shares" -> if (entered > 0) total * raw / entered else 0.0
-                            else -> raw
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(member.name, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("₹${"%.2f".format(share)}", fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                }
+                if (splitMode != "Custom") onSplitModeChange("Custom")
+                if (customMode != "Amount") onCustomModeChange("Amount")
             }
-        }
+        )
 
         Button(
             enabled = !busy && canSubmit,
