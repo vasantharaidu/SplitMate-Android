@@ -41,7 +41,7 @@ val LocalPanguExperience = staticCompositionLocalOf {
             20f, false, Color(0xFF22D3EE), Color.White
         ),
         typography = Typography(defaultFontFamily = FontFamily.SansSerif),
-        persona = PanguPersona.STANDARD
+        persona = PanguPersona.PROFESSIONAL_STANDARD
     )
 }
 
@@ -96,7 +96,7 @@ fun panguExperienceFor(settings: PanguThemeSettings): PanguExperience {
         PanguPersona.SPACE_BOUNTY -> PanguPersona.SPACE_BOUNTY
         PanguPersona.ZERO_CLICK_AUTOPILOT -> PanguPersona.ZERO_CLICK_AUTOPILOT
         PanguPersona.FRIENDSHIP_SHIELD -> PanguPersona.FRIENDSHIP_SHIELD
-        else -> PanguPersona.STANDARD
+        else -> PanguPersona.PROFESSIONAL_STANDARD
     }
     val gradient = Brush.linearGradient(listOf(palette[0], palette[2], palette[0]))
     return PanguExperience(
