@@ -81,6 +81,7 @@ service cloud.firestore {
           && request.resource.data.amount is number
           && request.resource.data.amount > 0
           && request.resource.data.category is string
+          && request.resource.data.category.size() > 0
           && request.resource.data.shares is map
           && request.resource.data.shares.keys().hasAll(resource.data.shares.keys())
           && resource.data.shares.keys().hasAll(request.resource.data.shares.keys());
