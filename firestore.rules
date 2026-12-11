@@ -374,7 +374,16 @@ service cloud.firestore {
           && request.resource.data.amount > 0
           && request.resource.data.recordedBy == request.auth.uid
           && request.resource.data.createdAt is int;
-        allow update, delete: if false;
+        allow update: if isGroupMember(groupId)
+          && resource.data.status == 'pending'
+          && request.auth.uid == resource.data.toUid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'status', 'confirmedByUid', 'confirmedAt'
+          ])
+          && request.resource.data.status == 'confirmed'
+          && request.resource.data.confirmedByUid == request.auth.uid
+          && request.resource.data.confirmedAt is int;
+        allow delete: if false;
       }
     }
 
