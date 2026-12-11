@@ -50,10 +50,19 @@ class PanguChatRepository(private val db: FirebaseFirestore = FirebaseFirestore.
     }
 
     /** Firestore's local persistence queues this write while offline. UI optimism is owned by ViewModel. */
-    fun enqueueTextMessage(groupId: String, message: ChatMessage.Text) {
+    fun enqueueTextMessage(
+        groupId: String,
+        message: ChatMessage.Text,
+        onSynced: () -> Unit = {},
+        onFailure: (Exception) -> Unit = {}
+    ) {
         val ref = messagesRef(groupId).document(message.id)
         ref.set(message.copy(isPending = true).toHashMap())
-            .addOnSuccessListener { ref.update("isPending", false) }
+            .addOnSuccessListener {
+                ref.update("isPending", false).addOnSuccessListener { onSynced() }
+                    .addOnFailureListener { onFailure(it) }
+            }
+            .addOnFailureListener { onFailure(it) }
     }
 
     fun enqueueExpenseDraft(groupId: String, expense: ChatMessage.ExpenseCard) {
