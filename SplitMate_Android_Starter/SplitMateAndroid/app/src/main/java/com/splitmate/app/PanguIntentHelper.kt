@@ -1,0 +1,147 @@
+package com.splitmate.app
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import java.net.URLDecoder
+import java.nio.charset.StandardCharsets
+import java.util.Locale
+
+sealed interface UpiResult {
+    data class Success(val upiTxnId: String) : UpiResult
+    data class Pending(val upiTxnId: String) : UpiResult
+    data class Failed(val errorCode: String) : UpiResult
+    data object Cancelled : UpiResult
+}
+
+object PanguIntentHelper {
+    fun buildUpiPayIntent(
+        payeeUpiId: String,
+        payeeName: String,
+        amountPaise: Long,
+        note: String,
+        transactionRefId: String
+    ): Intent? {
+        if (payeeUpiId.isBlank() || amountPaise <= 0L) return null
+        return runCatching {
+            val amount = String.format(Locale.US, "%.2f", amountPaise / 100.0)
+            val uri = Uri.Builder()
+                .scheme("upi")
+                .authority("pay")
+                .appendQueryParameter("pa", payeeUpiId.trim())
+                .appendQueryParameter("pn", payeeName.trim().ifBlank { "Pangu member" })
+                .appendQueryParameter("tr", transactionRefId.take(64))
+                .appendQueryParameter("tn", note.take(50))
+                .appendQueryParameter("am", amount)
+                .appendQueryParameter("cu", "INR")
+                .build()
+            Intent.createChooser(Intent(Intent.ACTION_VIEW, uri), "Pay with UPI")
+        }.getOrNull()
+    }
+
+    fun parseUpiResponse(responseData: String?): UpiResult {
+        if (responseData.isNullOrBlank()) return UpiResult.Cancelled
+        val values = responseData.substringAfter('?', responseData)
+            .split('&')
+            .mapNotNull { part ->
+                val index = part.indexOf('=')
+                if (index <= 0) null else {
+                    val key = URLDecoder.decode(part.substring(0, index), StandardCharsets.UTF_8.name())
+                    val value = URLDecoder.decode(part.substring(index + 1), StandardCharsets.UTF_8.name())
+                    key.lowercase(Locale.ROOT) to value
+                }
+            }.toMap()
+        val status = values["status"].orEmpty().trim().uppercase(Locale.ROOT)
+        val txnId = values["txnid"]?.takeIf { it.isNotBlank() }
+            ?: values["approvalrefno"]?.takeIf { it.isNotBlank() }
+            ?: values["txnref"]?.takeIf { it.isNotBlank() }.orEmpty()
+        return when (status) {
+            "SUCCESS" -> if (txnId.isNotBlank()) UpiResult.Success(txnId) else UpiResult.Failed("MISSING_TXN_ID")
+            "SUBMITTED", "PENDING" -> UpiResult.Pending(txnId)
+            "FAILURE", "FAILED" -> UpiResult.Failed(values["responsecode"] ?: values["code"] ?: "PAYMENT_FAILED")
+            "CANCELLED", "CANCELED" -> UpiResult.Cancelled
+            else -> UpiResult.Failed(values["responsecode"] ?: "UNKNOWN_UPI_RESPONSE")
+        }
+    }
+
+    fun shareToWhatsApp(context: Context, message: String) {
+        val appIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, message)
+            setPackage("com.whatsapp")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        try {
+            context.startActivity(appIntent)
+            return
+        } catch (_: ActivityNotFoundException) {
+            // Try WhatsApp Business, then the Android share sheet.
+        } catch (_: SecurityException) {
+            // Continue to the next supported share target.
+        }
+        val businessIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, message)
+            setPackage("com.whatsapp.w4b")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        try {
+            context.startActivity(businessIntent)
+        } catch (_: ActivityNotFoundException) {
+            val chooser = Intent.createChooser(
+                Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, message)
+                },
+                "Share with"
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            runCatching { context.startActivity(chooser) }
+                .onFailure { Toast.makeText(context, "No app is available to share this message.", Toast.LENGTH_LONG).show() }
+        } catch (_: SecurityException) {
+            Toast.makeText(context, "WhatsApp could not be opened.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    fun nudgeMemberOnWhatsApp(context: Context, phoneWithCountryCode: String, message: String) {
+        val digits = phoneWithCountryCode.filter(Char::isDigit)
+        if (digits.isBlank()) {
+            shareToWhatsApp(context, message)
+            return
+        }
+        val uri = Uri.parse("https://wa.me/$digits?text=${Uri.encode(message)}")
+        val intent = Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            context.startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(context, "No browser or WhatsApp app can open this reminder.", Toast.LENGTH_LONG).show()
+        } catch (_: SecurityException) {
+            Toast.makeText(context, "Could not open the WhatsApp reminder.", Toast.LENGTH_LONG).show()
+        }
+    }
+}
+
+fun PanguPersona.formatNudgeText(
+    recipientName: String,
+    senderName: String,
+    amountPaise: Long,
+    payeeUpiId: String
+): String {
+    val amount = String.format(Locale.US, "%.2f", amountPaise / 100.0)
+    val upiLine = payeeUpiId.takeIf { it.isNotBlank() }?.let { "\nUPI ID: $it" }.orEmpty()
+    val greeting = recipientName.ifBlank { "there" }
+    val sender = senderName.ifBlank { "your group member" }
+    return when (this) {
+        PanguPersona.PROFESSIONAL_STANDARD ->
+            "Hi $greeting, a friendly Pangu reminder: ₹$amount is pending to $sender.$upiLine\nPlease review and settle when convenient."
+        PanguPersona.AI_DIPLOMAT ->
+            "Hello $greeting, just a gentle reminder that ₹$amount is pending with $sender. No rush—please settle when convenient.$upiLine"
+        PanguPersona.SPACE_BOUNTY ->
+            "🚀 Pangu settlement ping: ₹$amount is waiting for $sender. Clear this mission when ready.$upiLine"
+        PanguPersona.ZERO_CLICK_AUTOPILOT ->
+            "Pangu reminder: ₹$amount is pending to $sender. Open the group to review and settle.$upiLine"
+        PanguPersona.FRIENDSHIP_SHIELD ->
+            "Hey $greeting! Tiny money reminder, zero friendship pressure 😊 ₹$amount is pending to $sender.$upiLine"
+    }
+}
