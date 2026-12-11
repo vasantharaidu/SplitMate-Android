@@ -72,7 +72,8 @@ fun panguExperienceFor(settings: PanguThemeSettings): PanguExperience {
     val light = skin in setOf(
         PanguSkin.CLEAN_LIGHT_BENTO, PanguSkin.SWISS_EDITORIAL,
         PanguSkin.SOFT_PASTEL_ELEVATED, PanguSkin.PLAYFUL_NEO_BRUTALIST,
-        PanguSkin.ORGANIC_SAGE_MINIMAL
+        PanguSkin.ORGANIC_SAGE_MINIMAL, PanguSkin.EDITORIAL_LEDGER,
+        PanguSkin.FRIENDLY_CANVAS
     )
     val palette = when (skin) {
         PanguSkin.CLEAN_LIGHT_BENTO -> listOf(Color(0xFFF8FAFC), Color.White, Color(0xFF269B78), Color(0xFFE8EDF1))
@@ -127,8 +128,8 @@ fun panguExperienceFor(settings: PanguThemeSettings): PanguExperience {
         layout, motion, nav,
         PanguDesignTokens(
             Brush.verticalGradient(listOf(palette[0], palette[1], palette[0])),
-            palette[1], if (skin == PanguSkin.SWISS_EDITORIAL || skin == PanguSkin.ORGANIC_SAGE_MINIMAL) 1f else 1.25f,
-            Brush.linearGradient(listOf(palette[3], palette[2])), if (skin == PanguSkin.SWISS_EDITORIAL) 4f else 20f,
+            palette[1], if (skin in setOf(PanguSkin.SWISS_EDITORIAL, PanguSkin.EDITORIAL_LEDGER, PanguSkin.ORGANIC_SAGE_MINIMAL)) 1f else 1.25f,
+            Brush.linearGradient(listOf(palette[3], palette[2])), if (skin in setOf(PanguSkin.SWISS_EDITORIAL, PanguSkin.EDITORIAL_LEDGER)) 4f else if (skin == PanguSkin.PLAYFUL_NEO_BRUTALIST) 10f else 20f,
             skin == PanguSkin.PLAYFUL_NEO_BRUTALIST, palette[2], if (light) Color(0xFF18212B) else Color.White
         ),
         panguTypography(font),
