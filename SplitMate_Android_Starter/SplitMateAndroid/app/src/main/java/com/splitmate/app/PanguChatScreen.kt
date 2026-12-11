@@ -8,6 +8,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
@@ -46,7 +51,7 @@ private val PanguTabularStyle = TextStyle(fontFeatureSettings = "tnum")
 fun PanguChatScreen(
     viewModel: PanguChatViewModel,
     onUpiPayment: (ChatMessage.SettlementRequest) -> Unit,
-    onReceiptScan: () -> Unit = {},
+    onReceiptScan: (String) -> Unit = {},
     onQuickSplit: () -> Unit = {},
     onRequestSettlement: () -> Unit = {},
     onExpenseDetails: (ChatMessage.ExpenseCard) -> Unit = {},
@@ -69,13 +74,14 @@ fun PanguChatScreen(
 private fun PanguChatBody(
     viewModel: PanguChatViewModel,
     onUpiPayment: (ChatMessage.SettlementRequest) -> Unit,
-    onReceiptScan: () -> Unit,
+    onReceiptScan: (String) -> Unit,
     onQuickSplit: () -> Unit,
     onRequestSettlement: () -> Unit,
     onExpenseDetails: (ChatMessage.ExpenseCard) -> Unit,
     modifier: Modifier
 ) {
     val t = LocalPanguTokens.current
+    val context = androidx.compose.ui.platform.LocalContext.current
     val messages by viewModel.messagesFlow.collectAsState()
     val group by viewModel.groupFlow.collectAsState()
     val state by viewModel.uiState.collectAsState()
@@ -83,7 +89,35 @@ private fun PanguChatBody(
     var input by remember { mutableStateOf("") }
     var menuExpanded by remember { mutableStateOf(false) }
     var detectedPaise by remember { mutableStateOf<Long?>(null) }
+    var scanStatus by remember { mutableStateOf<String?>(null) }
     var initialPositioned by remember { mutableStateOf(false) }
+
+    val receiptPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            scanStatus = "Reading receipt…"
+            runCatching { InputImage.fromFilePath(context, uri) }
+                .onSuccess { image ->
+                    TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS).process(image)
+                        .addOnSuccessListener { result ->
+                            val extracted = result.text.trim()
+                            if (extracted.isBlank()) {
+                                scanStatus = "No readable text found. Try a clearer, well-lit receipt photo."
+                            } else {
+                                input = extracted
+                                detectedPaise = Regex("(?:₹|Rs\\.?\\s*)([0-9,]+(?:\\.[0-9]{1,2})?)", RegexOption.IGNORE_CASE)
+                                    .find(extracted)?.groupValues?.getOrNull(1)?.replace(",", "")?.toBigDecimalOrNull()
+                                    ?.movePointRight(2)?.toLong()
+                                scanStatus = "Receipt text extracted. Review it, then use Quick split or send."
+                                onReceiptScan(extracted)
+                            }
+                        }
+                        .addOnFailureListener { error ->
+                            scanStatus = "Receipt scan failed: ${error.localizedMessage ?: "try another image"}"
+                        }
+                }
+                .onFailure { error -> scanStatus = "Could not open receipt image: ${error.localizedMessage ?: "unsupported image"}" }
+        }
+    }
 
     LaunchedEffect(messages.size, state.isLoading) {
         if (!state.isLoading && messages.isNotEmpty() && !initialPositioned) {
@@ -143,6 +177,10 @@ private fun PanguChatBody(
                 }
             }
         }
+        if (scanStatus != null) {
+            Text(scanStatus!!, Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
+                color = t.muted, style = MaterialTheme.typography.bodySmall)
+        }
         if (detectedPaise != null) {
             Row(Modifier.fillMaxWidth().background(t.primary.copy(alpha = .10f)).padding(horizontal = 14.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically) {
@@ -156,7 +194,7 @@ private fun PanguChatBody(
                 IconButton(onClick = { menuExpanded = true }) { Icon(Icons.Default.Add, "More actions", tint = t.primary) }
                 DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                     DropdownMenuItem(text = { Text("Receipt scan") }, leadingIcon = { Icon(Icons.Default.ReceiptLong, null) },
-                        onClick = { menuExpanded = false; onReceiptScan() })
+                        onClick = { menuExpanded = false; receiptPicker.launch("image/*") })
                     DropdownMenuItem(text = { Text("Quick split") }, leadingIcon = { Icon(Icons.Default.CallSplit, null) },
                         onClick = { menuExpanded = false; onQuickSplit() })
                     DropdownMenuItem(text = { Text("Request settlement") }, leadingIcon = { Icon(Icons.Default.Payments, null) },
