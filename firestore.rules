@@ -318,11 +318,19 @@ service cloud.firestore {
           && request.resource.data.category is string
           && request.resource.data.createdAt is int
           && (
-            (request.resource.data.action in ["added", "deleted"]
+            (request.resource.data.action == "added"
               && request.resource.data.keys().hasOnly([
                 "action", "actorUid", "actorName", "expenseId",
-                "expenseTitle", "amount", "category", "createdAt"
-              ]))
+                "expenseTitle", "amount", "category", "after", "createdAt"
+              ])
+              && request.resource.data.after is map)
+            ||
+            (request.resource.data.action == "deleted"
+              && request.resource.data.keys().hasOnly([
+                "action", "actorUid", "actorName", "expenseId",
+                "expenseTitle", "amount", "category", "before", "createdAt"
+              ])
+              && request.resource.data.before is map)
             ||
             (request.resource.data.action == "edited"
               && request.resource.data.keys().hasOnly([
