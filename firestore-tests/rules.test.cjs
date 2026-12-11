@@ -395,6 +395,19 @@ describe("Pangu Firestore authorization", () => {
       updatedAt: Date.now()
     };
     await assertFails(setDoc(doc(ownerDb, "users", "upi-guard"), profile));
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), "users", "upi-guard"), {
+        uid: "upi-guard",
+        displayName: "UPI Guard",
+        email: "guard@example.com",
+        mobileNumber: "",
+        mobileVerified: false,
+        dateOfBirth: "",
+        emailVerified: false,
+        createdAt: Date.now(),
+        updatedAt: Date.now()
+      });
+    });
     const outsiderDb = testEnv.authenticatedContext("intruder").firestore();
     await assertFails(setDoc(doc(outsiderDb, "users", "upi-guard"), { upiId: "intruder@bank" }, { merge: true }));
   });
