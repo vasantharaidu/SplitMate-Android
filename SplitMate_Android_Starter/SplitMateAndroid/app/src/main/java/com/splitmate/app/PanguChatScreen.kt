@@ -52,7 +52,7 @@ fun PanguChatScreen(
     viewModel: PanguChatViewModel,
     onUpiPayment: (ChatMessage.SettlementRequest) -> Unit,
     onReceiptScan: (String) -> Unit = {},
-    onQuickSplit: () -> Unit = {},
+    onQuickSplit: (Long?, String) -> Unit = { _, _ -> },
     onRequestSettlement: () -> Unit = {},
     onExpenseDetails: (ChatMessage.ExpenseCard) -> Unit = {},
     modifier: Modifier = Modifier
@@ -75,7 +75,7 @@ private fun PanguChatBody(
     viewModel: PanguChatViewModel,
     onUpiPayment: (ChatMessage.SettlementRequest) -> Unit,
     onReceiptScan: (String) -> Unit,
-    onQuickSplit: () -> Unit,
+    onQuickSplit: (Long?, String) -> Unit,
     onRequestSettlement: () -> Unit,
     onExpenseDetails: (ChatMessage.ExpenseCard) -> Unit,
     modifier: Modifier
@@ -185,7 +185,7 @@ private fun PanguChatBody(
             Row(Modifier.fillMaxWidth().background(t.primary.copy(alpha = .10f)).padding(horizontal = 14.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Text("₹${money(detectedPaise!!)} detected · split it?", Modifier.weight(1f), color = t.onSurface, style = PanguTabularStyle)
-                TextButton(onClick = { onQuickSplit(); detectedPaise = null }) { Text("Quick split") }
+                TextButton(onClick = { onQuickSplit(detectedPaise, input); detectedPaise = null }) { Text("Quick split") }
                 TextButton(onClick = { detectedPaise = null }) { Text("×") }
             }
         }
@@ -196,7 +196,7 @@ private fun PanguChatBody(
                     DropdownMenuItem(text = { Text("Receipt scan") }, leadingIcon = { Icon(Icons.Default.ReceiptLong, null) },
                         onClick = { menuExpanded = false; receiptPicker.launch("image/*") })
                     DropdownMenuItem(text = { Text("Quick split") }, leadingIcon = { Icon(Icons.Default.CallSplit, null) },
-                        onClick = { menuExpanded = false; onQuickSplit() })
+                        onClick = { menuExpanded = false; onQuickSplit(detectedPaise, input) })
                     DropdownMenuItem(text = { Text("Request settlement") }, leadingIcon = { Icon(Icons.Default.Payments, null) },
                         onClick = { menuExpanded = false; onRequestSettlement() })
                 }
