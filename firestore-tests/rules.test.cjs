@@ -11,6 +11,8 @@ const {
   getDoc,
   getDocs,
   setDoc,
+  updateDoc,
+  deleteDoc,
   writeBatch
 } = require("firebase/firestore");
 
@@ -289,7 +291,7 @@ describe("Pangu Firestore authorization", () => {
     const editedAt = 1700000000000 + 86400000;
     const batch = writeBatch(db);
     batch.update(expenseRef, {
-      title: "Dinner", amount: 100, paidBy: "owner", paidByName: "Owner",
+      title: "Dinner", amount: 100, paidBy: "member", paidByName: "Member",
       shares: { owner: 50, member: 50 }, category: "Food", createdAt: editedAt
     });
     batch.set(doc(db, "groups", GROUP_ID, "expenseEvents", "expense-edit-event"), {
@@ -299,6 +301,38 @@ describe("Pangu Firestore authorization", () => {
       after: { createdAt: editedAt }, createdAt: Date.now()
     });
     await assertSucceeds(batch.commit());
+  });
+
+  it("denies a member from changing the original payer while editing an expense", async () => {
+    const db = testEnv.authenticatedContext("member").firestore();
+    const expenseRef = doc(db, "groups", GROUP_ID, "expenses", "expense-payer-guard");
+    await assertSucceeds(setDoc(expenseRef, {
+      title: "Dinner", amount: 100, paidBy: "member", paidByName: "Member",
+      shares: { owner: 50, member: 50 }, category: "Food", createdAt: 1700000000000
+    }));
+    await assertFails(updateDoc(expenseRef, { paidBy: "owner", paidByName: "Owner" }));
+  });
+
+  it("denies a regular member from deleting an expense", async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), "groups", GROUP_ID, "expenses", "expense-delete-guard"), {
+        title: "Dinner", amount: 100, paidBy: "member", paidByName: "Member",
+        shares: { owner: 50, member: 50 }, category: "Food", createdAt: Date.now()
+      });
+    });
+    const db = testEnv.authenticatedContext("member").firestore();
+    await assertFails(deleteDoc(doc(db, "groups", GROUP_ID, "expenses", "expense-delete-guard")));
+  });
+
+  it("allows the current group owner to delete an expense", async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), "groups", GROUP_ID, "expenses", "expense-owner-delete"), {
+        title: "Dinner", amount: 100, paidBy: "member", paidByName: "Member",
+        shares: { owner: 50, member: 50 }, category: "Food", createdAt: Date.now()
+      });
+    });
+    const db = testEnv.authenticatedContext("owner").firestore();
+    await assertSucceeds(deleteDoc(doc(db, "groups", GROUP_ID, "expenses", "expense-owner-delete")));
   });
 
   it("denies an expense containing a non-member share", async () => {
