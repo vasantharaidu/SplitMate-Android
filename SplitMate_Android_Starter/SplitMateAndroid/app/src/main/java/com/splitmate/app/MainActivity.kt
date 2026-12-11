@@ -374,7 +374,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                 net[memberId] = (net[memberId] ?: 0.0) - share
             }
         }
-        settlements.forEach { settlement ->
+        settlements.filter { it.status == "confirmed" }.forEach { settlement ->
             net[settlement.fromUid] = (net[settlement.fromUid] ?: 0.0) + settlement.amount
             net[settlement.toUid] = (net[settlement.toUid] ?: 0.0) - settlement.amount
         }
@@ -636,15 +636,29 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                             settlements = settlements,
                             busy = busy,
                             currentMemberName = ::currentMemberName,
+                            currentUid = uid,
                             onRecordSettlement = { suggestion ->
                                 scope.launch {
                                     busy = true
                                     try {
-                                        repository.recordSettlement(g.id, suggestion, uid)
+                                        repository.requestSettlement(g.id, suggestion, uid)
                                         refreshGroupData(g)
-                                        message = "Payment recorded"
+                                        message = "Payment request sent. The recipient must confirm receipt."
                                     } catch (e: Exception) {
                                         message = "Payment failed: ${e.localizedMessage}"
+                                    }
+                                    busy = false
+                                }
+                            },
+                            onConfirmSettlement = { settlement ->
+                                scope.launch {
+                                    busy = true
+                                    try {
+                                        repository.confirmSettlement(g.id, settlement, uid)
+                                        refreshGroupData(g)
+                                        message = "Payment confirmed. Group balances updated."
+                                    } catch (e: Exception) {
+                                        message = "Confirmation failed: ${e.localizedMessage}"
                                     }
                                     busy = false
                                 }
