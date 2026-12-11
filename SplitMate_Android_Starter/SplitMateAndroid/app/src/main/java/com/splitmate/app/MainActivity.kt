@@ -137,6 +137,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
     var loading by remember { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
     var exitDialog by remember { mutableStateOf(false) }
+    var confirmAddExpense by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("Connecting to cloud…") }
 
     suspend fun refreshGroups(): List<Group> {
@@ -470,10 +471,14 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                         g.members.forEach { m ->
                             OutlinedTextField(customShares[m.uid].orEmpty(), { v -> if (v.isEmpty() || v.matches(Regex("^[0-9]*(\\.[0-9]{0,2})?$"))) customShares = customShares + (m.uid to v) }, label = { Text("${m.name} • ${if (customMode == "Percentage") "%" else "₹"}") }, modifier = Modifier.fillMaxWidth())
                         }
-                        Text("Total entered: ${"%.2f".format(entered)} / ${"%.2f".format(expected)}")
-                    }
-                    Button(enabled = !busy && title.isNotBlank() && total > 0 && valid && payerId.isNotBlank(), onClick = {
-                        scope.launch {
+                        Text("Total entered: ${"%.2f".format                    Button(enabled = !busy && title.isNotBlank() && total > 0 && valid && payerId.isNotBlank(), onClick = { confirmAddExpense = true }, modifier = Modifier.fillMaxWidth()) { Text("＋ Add expense") }
+                    if (confirmAddExpense) AlertDialog(
+                        onDismissRequest = { confirmAddExpense = false },
+                        title = { Text("Confirm expense") },
+                        text = { Text("Add ${title.trim()} for ₹${"%.2f".format(total)} paid by $payerName?") },
+                        confirmButton = { TextButton(onClick = {
+                            confirmAddExpense = false
+                            scope.launch {
                             busy = true
                             try {
                                 val shares = if (splitMode == "Equal") {
@@ -488,8 +493,11 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                                 title = ""; amountText = ""; customShares = emptyMap(); refreshGroupData(g); message = "Expense saved"
                             } catch (e: Exception) { message = "Save failed: ${e.localizedMessage}" }
                             busy = false
-                        }
-                    }, modifier = Modifier.fillMaxWidth()) { Text("＋ Add expense") }
+                            }
+                        }) { Text("Confirm add") } },
+                        dismissButton = { TextButton(onClick = { confirmAddExpense = false }) { Text("Cancel") } }
+                    )
+, modifier = Modifier.fillMaxWidth()) { Text("＋ Add expense") }
                     Text("Settle up", style = MaterialTheme.typography.titleLarge)
                     val suggestions = settleSuggestions(g.members, balances)
                     if (suggestions.isEmpty()) Text("All balances are settled.")
