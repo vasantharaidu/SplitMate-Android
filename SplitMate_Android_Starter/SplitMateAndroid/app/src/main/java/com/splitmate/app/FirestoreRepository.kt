@@ -332,8 +332,8 @@ class FirestoreRepository(
         val expenseData = mapOf(
             "title" to title,
             "amount" to amount,
-            "paidBy" to expense.paidBy,
-            "paidByName" to expense.paidByName,
+            "paidBy" to paidBy,
+            "paidByName" to paidByName,
             "shares" to shares,
             "category" to category,
             "createdAt" to createdAt
