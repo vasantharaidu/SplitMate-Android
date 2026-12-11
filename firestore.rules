@@ -233,7 +233,7 @@ service cloud.firestore {
                     && request.resource.data.lastExpenseMessageId is string
                     && request.resource.data.processedTransactions is map
                     && request.resource.data.processedTransactions[request.resource.data.lastExpenseMessageId] == true
-                    && (!(resource.data.processedTransactions is map) || !resource.data.processedTransactions.keys().hasAny([request.resource.data.lastExpenseMessageId]))
+                    && (!('processedTransactions' in resource.data) || !resource.data.processedTransactions.keys().hasAny([request.resource.data.lastExpenseMessageId]))
                     && getAfter(/databases/$(database)/documents/groups/$(groupId)/messages/$(request.resource.data.lastExpenseMessageId)).data.type == 'expense_split'
                     && getAfter(/databases/$(database)/documents/groups/$(groupId)/messages/$(request.resource.data.lastExpenseMessageId)).data.senderUid == request.auth.uid
                     && request.resource.data.totalSpendPaise == (('totalSpendPaise' in resource.data) ? resource.data.totalSpendPaise : 0)
