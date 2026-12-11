@@ -138,6 +138,12 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
     var busy by remember { mutableStateOf(false) }
     var exitDialog by remember { mutableStateOf(false) }
     var confirmAddExpense by remember { mutableStateOf(false) }
+    var editingExpense by remember { mutableStateOf<Expense?>(null) }
+    var editTitle by remember { mutableStateOf("") }
+    var editAmount by remember { mutableStateOf("") }
+    var editCategory by remember { mutableStateOf("Other") }
+    var editCategoryMenu by remember { mutableStateOf(false) }
+    var confirmEditExpense by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("Connecting to cloud…") }
 
     suspend fun refreshGroups(): List<Group> {
@@ -527,9 +533,60 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                                 Text("₹${"%.2f".format(e.amount)} • ${categorySymbol(e.category)} ${e.category} • paid by ${e.paidByName}")
                                 Text(SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(e.createdAt)))
                                 e.shares.forEach { (id, value) -> Text("${g.members.firstOrNull { it.uid == id }?.name ?: "Former member"}: ₹${"%.2f".format(value)}", style = MaterialTheme.typography.bodySmall) }
+                                TextButton(enabled = !busy, onClick = {
+                                    editingExpense = e
+                                    editTitle = e.title
+                                    editAmount = e.amount.toString()
+                                    editCategory = e.category
+                                }) { Text("Edit expense") }
                             }
                         }
                     }
+                    if (editingExpense != null) AlertDialog(
+                        onDismissRequest = { if (!busy) editingExpense = null },
+                        title = { Text("Edit expense") },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                OutlinedTextField(editTitle, { editTitle = it }, label = { Text("Expense description") }, modifier = Modifier.fillMaxWidth())
+                                OutlinedTextField(editAmount, { v -> editAmount = v.filter { it.isDigit() || it == '.' } }, label = { Text("Amount (₹)") }, modifier = Modifier.fillMaxWidth())
+                                ExposedDropdownMenuBox(expanded = editCategoryMenu, onExpandedChange = { editCategoryMenu = it }) {
+                                    OutlinedTextField(editCategory, {}, readOnly = true, label = { Text("Category") }, modifier = Modifier.menuAnchor().fillMaxWidth())
+                                    ExposedDropdownMenu(expanded = editCategoryMenu, onDismissRequest = { editCategoryMenu = false }) {
+                                        categories.forEach { c -> DropdownMenuItem(text = { Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { Text(categorySymbol(c)); Text(c) } }, onClick = { editCategory = c; editCategoryMenu = false }) }
+                                    }
+                                }
+                                Text("Payer and member shares are preserved when editing.", style = MaterialTheme.typography.bodySmall)
+                            }
+                        },
+                        confirmButton = { TextButton(enabled = !busy && editTitle.isNotBlank() && (editAmount.toDoubleOrNull() ?: 0.0) > 0, onClick = { confirmEditExpense = true }) { Text("Save changes") } },
+                        dismissButton = { TextButton(enabled = !busy, onClick = { editingExpense = null }) { Text("Cancel") } }
+                    )
+                    if (confirmEditExpense) AlertDialog(
+                        onDismissRequest = { confirmEditExpense = false },
+                        title = { Text("Confirm changes") },
+                        text = { Text("Update '${editTitle.trim()}' to ₹${"%.2f".format(editAmount.toDoubleOrNull() ?: 0.0)} in $editCategory?") },
+                        confirmButton = { TextButton(onClick = {
+                            confirmEditExpense = false
+                            val original = editingExpense
+                            val newAmount = editAmount.toDoubleOrNull() ?: 0.0
+                            if (original != null) scope.launch {
+                                busy = true
+                                try {
+                                    val oldAmount = original.amount
+                                    val updatedShares = if (oldAmount > 0.0) {
+                                        val entries = original.shares.entries.toList()
+                                        entries.mapIndexed { index, entry -> entry.key to if (index == entries.lastIndex) newAmount - entries.dropLast(1).sumOf { it.value * newAmount / oldAmount } else entry.value * newAmount / oldAmount }.toMap()
+                                    } else original.shares
+                                    db.collection("groups").document(g!!.id).collection("expenses").document(original.id).update(mapOf("title" to editTitle.trim(), "amount" to newAmount, "category" to editCategory, "shares" to updatedShares)).await()
+                                    refreshGroupData(g)
+                                    editingExpense = null
+                                    message = "Expense updated"
+                                } catch (e: Exception) { message = "Update failed: ${e.localizedMessage}" }
+                                busy = false
+                            }
+                        }) { Text("Confirm update") } },
+                        dismissButton = { TextButton(onClick = { confirmEditExpense = false }) { Text("Cancel") } }
+                    )
                     Text("Settlement history (${settlements.size})", style = MaterialTheme.typography.titleLarge)
                     settlements.sortedByDescending { it.createdAt }.forEach { s -> Text("${s.fromName} paid ${s.toName} ₹${"%.2f".format(s.amount)}") }
                 }
