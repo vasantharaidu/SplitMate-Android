@@ -278,6 +278,28 @@ describe("Pangu Firestore authorization", () => {
     }));
   });
 
+  it("allows a member to edit an expense date and write an immutable edit event", async () => {
+    const db = testEnv.authenticatedContext("member").firestore();
+    const expenseRef = doc(db, "groups", GROUP_ID, "expenses", "expense-edit");
+    await assertSucceeds(setDoc(expenseRef, {
+      title: "Dinner", amount: 100, paidBy: "member", paidByName: "Member",
+      shares: { owner: 50, member: 50 }, category: "Food", createdAt: 1700000000000
+    }));
+    const editedAt = 1700000000000 + 86400000;
+    const batch = writeBatch(db);
+    batch.update(expenseRef, {
+      title: "Dinner", amount: 100, paidBy: "owner", paidByName: "Owner",
+      shares: { owner: 50, member: 50 }, category: "Food", createdAt: editedAt
+    });
+    batch.set(doc(db, "groups", GROUP_ID, "expenseEvents", "expense-edit-event"), {
+      action: "edited", actorUid: "member", actorName: "Member",
+      expenseId: "expense-edit", expenseTitle: "Dinner", amount: 100,
+      category: "Food", before: { createdAt: 1700000000000 },
+      after: { createdAt: editedAt }, createdAt: Date.now()
+    });
+    await assertSucceeds(batch.commit());
+  });
+
   it("denies an expense containing a non-member share", async () => {
     const db = testEnv.authenticatedContext("member").firestore();
     await assertFails(setDoc(doc(db, "groups", GROUP_ID, "expenses", "expense-bad"), {
