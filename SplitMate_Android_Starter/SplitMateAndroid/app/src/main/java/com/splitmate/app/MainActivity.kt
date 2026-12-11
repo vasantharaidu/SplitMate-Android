@@ -149,7 +149,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
     var uid by remember { mutableStateOf(auth.currentUser?.uid.orEmpty()) }
     var signedIn by remember { mutableStateOf(auth.currentUser != null) }
     var showAccountAuth by remember { mutableStateOf(false) }
-    var myName by remember { mutableStateOf((prefs.getString("display_name", "") ?: "").ifBlank { auth.currentUser?.displayName.orEmpty() }) }
+    var myName by remember { mutableStateOf(auth.currentUser?.displayName.orEmpty()) }
     var setupName by remember { mutableStateOf(auth.currentUser?.displayName.orEmpty()) }
     var profileMobile by remember { mutableStateOf(auth.currentUser?.phoneNumber.orEmpty()) }
     var profileDob by remember { mutableStateOf("") }
@@ -314,7 +314,14 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
         if (signedIn) {
             try {
                 uid = auth.currentUser?.uid ?: error("No signed-in account")
-                profileMobile = auth.currentUser?.phoneNumber.orEmpty()
+                val signedInUser = auth.currentUser
+                val userProfilePrefs = prefs.getString("display_name_$uid", "").orEmpty()
+                myName = signedInUser?.displayName?.takeIf { it.isNotBlank() }
+                    ?: userProfilePrefs.takeIf { it.isNotBlank() }
+                    ?: ""
+                setupName = myName
+                showNameSetup = myName.isBlank()
+                profileMobile = signedInUser?.phoneNumber.orEmpty()
                 profileDob = ""
                 profilePhotoUri = prefs.getString("profile_photo_uri_$uid", "").orEmpty()
                 try {
@@ -915,7 +922,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                                 auth.currentUser?.updateProfile(
                                     UserProfileChangeRequest.Builder().setDisplayName(updatedName).build()
                                 )?.await()
-                                prefs.edit().putString("display_name", updatedName).apply()
+                                prefs.edit().putString("display_name_$uid", updatedName).apply()
                                 myName = updatedName
                                 val refreshed = refreshGroups()
                                 val refreshedSelected = refreshed.firstOrNull { it.id == selected?.id }
@@ -935,6 +942,9 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                         profileMobile = ""
                         profileDob = ""
                         profilePhotoUri = ""
+                        myName = ""
+                        setupName = ""
+                        showNameSetup = false
                         uid = ""
                         signedIn = false
                         showAccountAuth = false
@@ -960,7 +970,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                                 db.collection("users").document(uid).delete().await()
                                 prefs.edit().remove("profile_photo_uri_$uid").remove("profile_mobile_$uid").remove("profile_dob_$uid").apply()
                                 user.delete().await()
-                                prefs.edit().clear().apply()
+                                prefs.edit().remove("display_name_$uid").remove("profile_photo_uri_$uid").remove("profile_mobile_$uid").remove("profile_dob_$uid").apply()
                                 uid = ""
                                 signedIn = false
                                 showAccountAuth = false
@@ -1154,7 +1164,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                                 auth.currentUser?.updateProfile(
                                     UserProfileChangeRequest.Builder().setDisplayName(name).build()
                                 )?.await()
-                                prefs.edit().putString("display_name", name).apply()
+                                prefs.edit().putString("display_name_$uid", name).apply()
                                 myName = name
                                 showNameSetup = false
                                 message = "Pangu profile set up."
