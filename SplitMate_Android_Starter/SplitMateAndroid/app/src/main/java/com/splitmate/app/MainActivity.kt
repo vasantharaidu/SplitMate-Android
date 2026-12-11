@@ -798,6 +798,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                         group = g,
                         expenses = expenses,
                         busy = busy,
+                        canDeleteExpenses = g.ownerUid == uid,
                         currentMemberName = ::currentMemberName,
                         onEditExpense = { expense ->
                             activeDialog = PanguDialogState.EditExpense(expense)

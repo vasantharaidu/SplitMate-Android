@@ -37,6 +37,7 @@ fun ExpenseHistorySection(
     group: Group,
     expenses: List<Expense>,
     busy: Boolean,
+    canDeleteExpenses: Boolean,
     currentMemberName: (String, String) -> String,
     onEditExpense: (Expense) -> Unit,
     onDeleteExpense: (Expense) -> Unit
@@ -128,10 +129,12 @@ fun ExpenseHistorySection(
                                     Spacer(Modifier.width(5.dp))
                                     Text("Edit")
                                 }
-                                TextButton(enabled = !busy, onClick = { onDeleteExpense(expense) }) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Delete expense", tint = Color(0xFFDC2626), modifier = Modifier.size(17.dp))
-                                    Spacer(Modifier.width(5.dp))
-                                    Text("Delete", color = Color(0xFFDC2626))
+                                if (canDeleteExpenses) {
+                                    TextButton(enabled = !busy, onClick = { onDeleteExpense(expense) }) {
+                                        Icon(Icons.Default.Delete, contentDescription = "Delete expense", tint = Color(0xFFDC2626), modifier = Modifier.size(17.dp))
+                                        Spacer(Modifier.width(5.dp))
+                                        Text("Delete", color = Color(0xFFDC2626))
+                                    }
                                 }
                             }
                         }

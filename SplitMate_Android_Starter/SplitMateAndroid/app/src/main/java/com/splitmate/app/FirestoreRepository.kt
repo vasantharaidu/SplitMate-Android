@@ -368,6 +368,9 @@ class FirestoreRepository(
         actorName: String
     ) {
         require(expense.id.isNotBlank()) { "Expense reference is missing." }
+        require(paidBy == expense.paidBy && paidByName == expense.paidByName) {
+            "The original payer cannot be changed when editing an expense."
+        }
         require(title.isNotBlank() && amount > 0.0) { "Enter a valid description and amount." }
         require(shares.values.all { it >= 0.0 } && abs(shares.values.sum() - amount) < 0.01) {
             "Member shares must equal the expense total."

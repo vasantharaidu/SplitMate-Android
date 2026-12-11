@@ -5,6 +5,7 @@ on:
   pull_request:
     branches:
       - main
+      - feat/pangu-product-redesign
   push:
     branches:
       - main
@@ -119,3 +120,25 @@ jobs:
           files: |
             SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/release/Pangu-v1.0.${{ github.run_number }}.apk
             SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/release/Pangu.apk
+
+  firestore-rules-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Java 21 for Firebase Emulator
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install Firestore rules test dependencies
+        working-directory: firestore-tests
+        run: npm install --no-audit --no-fund
+      - name: Run Firestore emulator security tests
+        working-directory: firestore-tests
+        run: npm run test:rules

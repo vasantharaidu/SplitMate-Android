@@ -104,19 +104,18 @@ service cloud.firestore {
           && request.resource.data.shares.keys().hasOnly(get(/databases/$(database)/documents/groups/$(groupId)).data.memberIds)
           && request.resource.data.shares.keys().hasAll(get(/databases/$(database)/documents/groups/$(groupId)).data.memberIds);
 
-        // Current group members may edit expense details and split values,
-        // but cannot change the original payer, membership keys, or delete records.
+        // Members may correct expense details and shares, but the original payer
+        // is immutable so edits cannot rewrite who actually paid.
         allow update: if isGroupMember(groupId)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'title', 'amount', 'paidBy', 'paidByName', 'category', 'shares', 'createdAt'
+            'title', 'amount', 'category', 'shares', 'createdAt'
           ])
           && request.resource.data.title is string
           && request.resource.data.title.size() > 0
           && request.resource.data.amount is number
           && request.resource.data.amount > 0
-          && request.resource.data.paidBy is string
-          && request.resource.data.paidBy in get(/databases/$(database)/documents/groups/$(groupId)).data.memberIds
-          && request.resource.data.paidByName is string
+          && request.resource.data.paidBy == resource.data.paidBy
+          && request.resource.data.paidByName == resource.data.paidByName
           && request.resource.data.category is string
           && request.resource.data.shares is map
           && request.resource.data.shares.keys().hasOnly(get(/databases/$(database)/documents/groups/$(groupId)).data.memberIds)
@@ -124,7 +123,9 @@ service cloud.firestore {
           && resource.data.shares.keys().hasAll(request.resource.data.shares.keys())
           && request.resource.data.createdAt is int;
 
-        allow delete: if isGroupMember(groupId);
+        // Only the current group owner may delete an expense.
+        allow delete: if signedIn()
+          && request.auth.uid == get(/databases/$(database)/documents/groups/$(groupId)).data.ownerUid;
       }
 
       // Immutable audit trail for expense additions and deletions.

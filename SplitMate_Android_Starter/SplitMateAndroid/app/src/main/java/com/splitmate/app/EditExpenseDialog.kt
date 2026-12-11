@@ -95,17 +95,16 @@ fun EditExpenseDialog(
                         Text("Time\n${timeFormat.format(Date(expenseDateMillis))}", style = MaterialTheme.typography.labelMedium)
                     }
                 }
-                Text("Paid by", style = MaterialTheme.typography.labelMedium)
-                Column {
-                    Button(onClick = { payerMenu = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                        Text(memberDisplayName(paidByUid))
-                    }
-                    DropdownMenu(expanded = payerMenu, onDismissRequest = { payerMenu = false }) {
-                        members.forEach { member ->
-                            DropdownMenuItem(text = { Text(member.name) }, onClick = { onPayerChange(member.uid); payerMenu = false })
-                        }
-                    }
-                }
+                Text("Original payer", style = MaterialTheme.typography.labelMedium)
+                Text(
+                    memberDisplayName(expense.paidBy),
+                    style = MaterialTheme.typography.bodyLarge
+                )
+                Text(
+                    "The original payer is kept in the expense history and cannot be changed during an edit.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 Text("MEMBER SHARES", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                 memberIds.forEach { memberUid ->
                     OutlinedTextField(
