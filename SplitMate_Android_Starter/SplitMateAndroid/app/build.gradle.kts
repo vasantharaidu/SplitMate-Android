@@ -14,8 +14,8 @@ android {
         applicationId = "com.splitmate.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 286
+        versionName = "1.0.286"
     }
 
     compileOptions {
