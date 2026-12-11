@@ -169,10 +169,13 @@ class PanguChatViewModel(
         )
         _messagesFlow.update { it + expense }
         pendingExpenseIds += expense.id
-        repository.enqueueExpenseDraft(groupId, expense)
         _uiState.update { it.copy(isPosting = true, error = null) }
-        if (_uiState.value.isOnline) commitPendingExpense(expense)
-        else _uiState.update { it.copy(isPosting = false, error = "Saved as a pending expense. It will sync when you're online.") }
+        if (_uiState.value.isOnline) {
+            commitPendingExpense(expense)
+        } else {
+            repository.enqueueExpenseDraft(groupId, expense)
+            _uiState.update { it.copy(isPosting = false, error = "Saved as a pending expense. It will sync when you're online.") }
+        }
     }
 
     private fun validateShares(totalPaise: Long, paidById: String, shares: Map<String, Long>): String? {
