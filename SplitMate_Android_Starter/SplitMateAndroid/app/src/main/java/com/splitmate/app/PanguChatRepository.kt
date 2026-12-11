@@ -4,155 +4,174 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.PersistentCacheSettings
 import com.google.firebase.firestore.Query
-import com.google.firebase.firestore.SetOptions
-import com.google.firebase.firestore.Transaction
+import com.google.firebase.firestore.Source
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
-import java.math.BigDecimal
-import java.math.RoundingMode
 
 data class ChatMessagePage(
     val messages: List<ChatMessage>,
     val lastDocument: DocumentSnapshot?,
-    val hasMore: Boolean
+    val hasMore: Boolean,
+    val servedFromCache: Boolean
 )
 
-/**
- * Offline-first chat persistence. Message pages are bounded; group totals are
- * denormalized on /groups/{groupId}. Firestore transactions are online-only.
- */
 class PanguChatRepository(private val db: FirebaseFirestore = FirebaseFirestore.getInstance()) {
-
     private fun groupRef(groupId: String) = db.collection("groups").document(groupId)
     private fun messagesRef(groupId: String) = groupRef(groupId).collection("messages")
 
+    fun observeGroup(groupId: String): Flow<PanguGroupDoc> = callbackFlow {
+        val registration = groupRef(groupId).addSnapshotListener { snapshot, error ->
+            if (error != null) { close(error); return@addSnapshotListener }
+            if (snapshot != null && snapshot.exists()) trySend(PanguGroupDoc.fromDocument(snapshot))
+        }
+        awaitClose { registration.remove() }
+    }
+
     suspend fun getMessagesPaginated(
-        groupId: String,
-        limit: Long = 20L,
-        lastDocument: DocumentSnapshot? = null
+        groupId: String, limit: Long = 20L, lastDocument: DocumentSnapshot? = null
     ): ChatMessagePage {
         require(limit in 1L..50L) { "Page size must be between 1 and 50." }
         var query: Query = messagesRef(groupId)
-            .orderBy("createdAt", Query.Direction.DESCENDING)
-            .limit(limit)
+            .orderBy("createdAt", Query.Direction.DESCENDING).limit(limit)
         if (lastDocument != null) query = query.startAfter(lastDocument)
-        val snapshot = query.get().await()
+        val snapshot = try {
+            query.get(Source.DEFAULT).await()
+        } catch (networkFailure: Exception) {
+            query.get(Source.CACHE).await()
+        }
         val docs = snapshot.documents
         return ChatMessagePage(
             messages = docs.mapNotNull(ChatMessage::fromDocument).asReversed(),
-            lastDocument = docs.lastOrNull(),
-            hasMore = docs.size.toLong() == limit
+            lastDocument = docs.lastOrNull(), hasMore = docs.size.toLong() == limit,
+            servedFromCache = snapshot.metadata.isFromCache
         )
     }
 
-    suspend fun sendChatMessage(groupId: String, message: ChatMessage) {
-        require(groupId.isNotBlank())
-        require(message !is ChatMessage.ExpenseCard) {
-            "Use addExpenseToChat so the group balance is updated atomically."
-        }
-        messagesRef(groupId).document(message.id).set(message.toHashMap()).await()
+    /** Firestore's local persistence queues this write while offline. UI optimism is owned by ViewModel. */
+    fun enqueueTextMessage(groupId: String, message: ChatMessage.Text) {
+        val ref = messagesRef(groupId).document(message.id)
+        ref.set(message.copy(isPending = true).toHashMap())
+            .addOnSuccessListener { ref.update("isPending", false) }
     }
 
-    suspend fun addExpenseToChat(groupId: String, expense: ChatMessage.ExpenseCard) {
-        require(expense.totalAmount > 0.0 && expense.shares.isNotEmpty())
-        require(expense.shares.values.all { it >= 0.0 })
-        val shareTotal = expense.shares.values.sum()
-        require(kotlin.math.abs(shareTotal - expense.totalAmount) < 0.011) {
-            "Member shares must add up to the expense total."
-        }
-        require(expense.payerUid.isNotBlank())
+    fun enqueueExpenseDraft(groupId: String, expense: ChatMessage.ExpenseCard) {
+        messagesRef(groupId).document(expense.id).set(expense.copy(isPending = true).toHashMap())
+    }
+
+    suspend fun commitExpense(groupId: String, expense: ChatMessage.ExpenseCard) {
+        validateExpense(expense)
         val group = groupRef(groupId)
         val message = messagesRef(groupId).document(expense.id)
         db.runTransaction { tx ->
             val groupSnapshot = tx.get(group)
-            val existingMessage = tx.get(message)
-            check(!existingMessage.exists()) { "This expense has already been posted." }
+            val messageSnapshot = tx.get(message)
             check(groupSnapshot.exists()) { "Group no longer exists." }
-            val balances = readBalances(groupSnapshot)
-            val delta = expenseBalanceDelta(expense)
-            delta.forEach { (uid, amount) ->
-                balances[uid] = paiseToRupees(rupeesToPaise(balances[uid] ?: 0.0) + rupeesToPaise(amount))
+            val processed = readBooleanMap(groupSnapshot, "processedTransactions")
+            if (processed[expense.id] == true) return@runTransaction null
+            check(!messageSnapshot.exists() || messageSnapshot.getBoolean("isPending") == true) {
+                "Expense ID already exists and is not an offline draft."
             }
-            val currentSpend = groupSnapshot.getDouble("totalSpend") ?: 0.0
-            tx.set(message, expense.toHashMap())
+            val delta = expenseDeltas(expense)
+            check(delta.values.sum() == 0L) { "Expense deltas must sum to exactly zero paise." }
+            val balances = readLongMap(groupSnapshot, "netBalances")
+            delta.forEach { (uid, value) ->
+                balances[uid] = Math.addExact(balances[uid] ?: 0L, value)
+            }
+            check(balances.values.sum() == 0L) {
+                "Existing group balances are inconsistent; refusing to corrupt the ledger."
+            }
+            val totalSpend = Math.addExact(groupSnapshot.getLong("totalSpendPaise") ?: 0L, expense.totalPaise)
+            val processedNext = processed + (expense.id to true)
+            tx.set(message, expense.copy(isPending = false).toHashMap())
             tx.update(group, mapOf(
                 "netBalances" to balances,
-                "totalSpend" to paiseToRupees(rupeesToPaise(currentSpend) + rupeesToPaise(expense.totalAmount))
+                "totalSpendPaise" to totalSpend,
+                "processedTransactions" to processedNext
             ))
             null
         }.await()
     }
 
-    /**
-     * settlementId is the chat message document ID. The payer is the debtor
-     * and payee is the creditor. Repeated confirmation is rejected/idempotent.
-     */
-    suspend fun markAsSettled(groupId: String, settlementId: String, upiTxId: String) {
-        require(upiTxId.isNotBlank()) { "Enter the UPI transaction reference." }
+    suspend fun commitSettlement(
+        groupId: String, payerUid: String, payerName: String,
+        recipientId: String, recipientName: String, amountPaise: Long,
+        upiTxId: String, senderUid: String
+    ): ChatMessage.SettlementRequest {
+        require(amountPaise > 0L)
+        require(upiTxId.isNotBlank())
+        require(payerUid.isNotBlank() && recipientId.isNotBlank() && payerUid != recipientId)
         val group = groupRef(groupId)
-        val message = messagesRef(groupId).document(settlementId)
+        val messageId = "settlement_" + upiTxId.hashCode().toUInt().toString(16)
+        val messageRef = messagesRef(groupId).document(messageId)
+        val settlement = ChatMessage.SettlementRequest(
+            id = messageId, senderUid = senderUid, senderName = payerName,
+            payerUid = payerUid, payerName = payerName,
+            payeeUid = recipientId, payeeName = recipientName,
+            amountPaise = amountPaise, status = "settled",
+            transactionReference = upiTxId.trim()
+        )
         db.runTransaction { tx ->
             val groupSnapshot = tx.get(group)
-            val messageSnapshot = tx.get(message)
-            check(groupSnapshot.exists() && messageSnapshot.exists()) { "Settlement not found." }
-            val data = messageSnapshot.data ?: error("Settlement data is missing.")
-            check(data["type"] == "settlement") { "This message is not a settlement request." }
-            val status = data["status"] as? String ?: "pending"
-            if (status == "settled") {
-                check((data["transactionReference"] as? String) == upiTxId) {
-                    "This settlement was already confirmed with another reference."
-                }
-                return@runTransaction null
+            check(groupSnapshot.exists()) { "Group no longer exists." }
+            val processed = readBooleanMap(groupSnapshot, "processedTransactions")
+            val transactionKey = "upi:" + upiTxId.trim()
+            if (processed[transactionKey] == true) return@runTransaction null
+            val balances = readLongMap(groupSnapshot, "netBalances")
+            val payerBalance = balances[payerUid] ?: 0L
+            val recipientBalance = balances[recipientId] ?: 0L
+            check(payerBalance <= -amountPaise && recipientBalance >= amountPaise) {
+                "Settlement exceeds the current debtor or creditor balance."
             }
-            check(status == "pending") { "This settlement is not pending." }
-            val payer = data["payerUid"] as? String ?: error("Payer is missing.")
-            val payee = data["payeeUid"] as? String ?: error("Payee is missing.")
-            val amount = (data["amount"] as? Number)?.toDouble() ?: 0.0
-            require(payer.isNotBlank() && payee.isNotBlank() && payer != payee && amount > 0.0)
-            val balances = readBalances(groupSnapshot)
-            val cents = rupeesToPaise(amount)
-            val payerBalance = rupeesToPaise(balances[payer] ?: 0.0)
-            val payeeBalance = rupeesToPaise(balances[payee] ?: 0.0)
-            check(payerBalance <= -cents && payeeBalance >= cents) {
-                "The current group balances no longer support this settlement amount."
-            }
-            balances[payer] = paiseToRupees(payerBalance + cents)
-            balances[payee] = paiseToRupees(payeeBalance - cents)
-            tx.update(group, "netBalances", balances)
-            tx.update(message, mapOf(
-                "status" to "settled",
-                "transactionReference" to upiTxId.trim(),
-                "settledAt" to System.currentTimeMillis()
+            balances[payerUid] = Math.addExact(payerBalance, amountPaise)
+            balances[recipientId] = Math.subtractExact(recipientBalance, amountPaise)
+            check(balances.values.sum() == 0L) { "Settlement must preserve zero-sum group balances." }
+            tx.set(messageRef, settlement.toHashMap())
+            tx.update(group, mapOf(
+                "netBalances" to balances,
+                "processedTransactions" to (processed + (transactionKey to true))
             ))
             null
         }.await()
+        return settlement
     }
 
-    private fun readBalances(snapshot: DocumentSnapshot): MutableMap<String, Double> {
-        val raw = snapshot.get("netBalances") as? Map<String, Number> ?: emptyMap()
-        return raw.mapValuesTo(mutableMapOf()) { it.value.toDouble() }
-    }
-
-    private fun expenseBalanceDelta(expense: ChatMessage.ExpenseCard): Map<String, Double> {
-        val cents = mutableMapOf<String, Long>()
-        cents[expense.payerUid] = rupeesToPaise(expense.totalAmount)
-        expense.shares.forEach { (uid, share) ->
-            cents[uid] = (cents[uid] ?: 0L) - rupeesToPaise(share)
+    private fun validateExpense(expense: ChatMessage.ExpenseCard) {
+        require(expense.totalPaise > 0L) { "Expense amount must be positive." }
+        require(expense.payerUid.isNotBlank())
+        require(expense.sharesPaise.isNotEmpty())
+        require(expense.sharesPaise.keys.all { it.isNotBlank() })
+        require(expense.sharesPaise.values.all { it >= 0L })
+        require(expense.sharesPaise.values.fold(0L, Math::addExact) == expense.totalPaise) {
+            "Member shares must add up to the total exactly in paise."
         }
-        return cents.mapValues { paiseToRupees(it.value) }
+        require(expenseDeltas(expense).values.sum() == 0L) {
+            "Double-entry expense deltas do not balance to zero."
+        }
     }
 
-    private fun rupeesToPaise(value: Double): Long =
-        BigDecimal.valueOf(value).setScale(2, RoundingMode.HALF_UP)
-            .movePointRight(2).longValueExact()
+    private fun expenseDeltas(expense: ChatMessage.ExpenseCard): Map<String, Long> {
+        val result = mutableMapOf<String, Long>()
+        result[expense.payerUid] = expense.totalPaise
+        expense.sharesPaise.forEach { (uid, share) ->
+            result[uid] = Math.subtractExact(result[uid] ?: 0L, share)
+        }
+        return result
+    }
 
-    private fun paiseToRupees(value: Long): Double =
-        BigDecimal.valueOf(value, 2).toDouble()
+    private fun readLongMap(snapshot: DocumentSnapshot, key: String): MutableMap<String, Long> =
+        (snapshot.get(key) as? Map<*, *>)?.mapNotNull { (k, v) ->
+            if (k is String && v is Number) k to v.toLong() else null
+        }?.toMap()?.toMutableMap() ?: mutableMapOf()
+
+    private fun readBooleanMap(snapshot: DocumentSnapshot, key: String): Map<String, Boolean> =
+        (snapshot.get(key) as? Map<*, *>)?.mapNotNull { (k, v) ->
+            if (k is String && v is Boolean) k to v else null
+        }?.toMap() ?: emptyMap()
 
     companion object {
-        /**
-         * Call once after FirebaseApp.initializeApp and before any code obtains
-         * FirebaseFirestore. Firestore's persistent cache is device-local.
-         */
+        /** Invoke once after FirebaseApp.initializeApp and before any Firestore instance is used. */
         fun configurePersistentCache() {
             val firestore = FirebaseFirestore.getInstance()
             firestore.firestoreSettings = com.google.firebase.firestore.FirebaseFirestoreSettings.Builder()
