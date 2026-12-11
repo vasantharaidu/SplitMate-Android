@@ -77,6 +77,22 @@ fun GroupActivitySection(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                if (event.action != "edited") {
+                    val snapshot = if (event.action == "added") event.after else event.before
+                    if (snapshot.isNotEmpty()) {
+                        val payer = snapshot["paidByName"] ?: snapshot["paidBy"] ?: "—"
+                        val expenseDate = (snapshot["createdAt"] as? Number)?.toLong()
+                        val dateText = expenseDate?.let {
+                            SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(it))
+                        } ?: "—"
+                        Text("Payer: $payer", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Expense date: $dateText", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        val shares = snapshot["shares"] as? Map<*, *>
+                        shares?.forEach { (member, share) ->
+                            Text("Share • $member: ₹${"%.2f".format((share as? Number)?.toDouble() ?: 0.0)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
                 if (event.action == "edited" && event.before.isNotEmpty()) {
                     val changedFields = listOf(
                         Triple("Description", event.before["title"], event.after["title"]),
