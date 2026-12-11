@@ -1,5 +1,17 @@
 package com.splitmate.app
 
+import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import androidx.compose.material.icons.outlined.Phone
+import androidx.compose.material.icons.outlined.CalendarToday
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -62,6 +74,12 @@ fun SettingsSection(
     busy: Boolean,
     isAnonymous: Boolean,
     accountLabel: String,
+    profilePhotoUri: String?,
+    mobileNumber: String,
+    dateOfBirth: String,
+    onMobileNumberChange: (String) -> Unit,
+    onDateOfBirthChange: (String) -> Unit,
+    onChoosePhoto: () -> Unit,
     onDisplayNameChange: (String) -> Unit,
     onSaveSettings: () -> Unit,
     onSecureAccount: () -> Unit,
@@ -82,6 +100,16 @@ fun SettingsSection(
     val darkTheme = MaterialTheme.colorScheme.background.red < 0.2f
     val name = displayName.trim().ifBlank { "Pangu Member" }
     val initials = name.split(" ").filter { it.isNotBlank() }.take(2).mapNotNull { it.firstOrNull()?.uppercaseChar() }.joinToString("").ifBlank { "P" }
+    val context = LocalContext.current
+    val profileBitmap by produceState<android.graphics.Bitmap?>(initialValue = null, key1 = profilePhotoUri) {
+        value = if (profilePhotoUri.isNullOrBlank()) null else withContext(Dispatchers.IO) {
+            runCatching {
+                context.contentResolver.openInputStream(Uri.parse(profilePhotoUri))?.use { stream ->
+                    BitmapFactory.decodeStream(stream, null, BitmapFactory.Options().apply { inSampleSize = 4 })
+                }
+            }.getOrNull()
+        }
+    }
 
     CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
         Column(
@@ -108,7 +136,16 @@ fun SettingsSection(
                                 .border(2.dp, Color.White.copy(alpha = .75f), CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(initials, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                            if (profileBitmap != null) {
+                                Image(
+                                    bitmap = profileBitmap!!.asImageBitmap(),
+                                    contentDescription = "Profile photo",
+                                    modifier = Modifier.size(68.dp),
+                                    contentScale = ContentScale.Crop
+                                )
+                            } else {
+                                Text(initials, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                            }
                         }
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2)
@@ -116,7 +153,26 @@ fun SettingsSection(
                             Text(if (isAnonymous) "Guest account" else "Pangu account", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                         }
                     }
+                    TextButton(onClick = onChoosePhoto, enabled = !busy) {
+                        Text(if (profilePhotoUri.isNullOrBlank()) "Add profile photo" else "Change profile photo")
+                    }
+                    Text("Profile photo is saved on this device. Cloud photo sync can be enabled later if you choose Firebase Storage billing.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (editingProfile) {
+                        OutlinedTextField(
+                            value = mobileNumber,
+                            onValueChange = onMobileNumberChange,
+                            label = { Text("Mobile number") },
+                            supportingText = { Text("This number is not SMS-verified yet.") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = dateOfBirth,
+                            onValueChange = onDateOfBirthChange,
+                            label = { Text("Date of birth (YYYY-MM-DD)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                         OutlinedTextField(
                             value = displayName,
                             onValueChange = onDisplayNameChange,
@@ -151,6 +207,10 @@ fun SettingsSection(
             GlassCard(modifier = Modifier.fillMaxWidth(), darkTheme = darkTheme) {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     ProfileInfoRow(Icons.Outlined.Person, "Display name", name)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .65f))
+                    ProfileInfoRow(Icons.Outlined.Phone, "Mobile number", if (mobileNumber.isBlank()) "Not added" else "$mobileNumber · Not SMS-verified")
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .65f))
+                    ProfileInfoRow(Icons.Outlined.CalendarToday, "Date of birth", dateOfBirth.ifBlank { "Not added" })
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .65f))
                     ProfileInfoRow(Icons.Outlined.Security, "Sign-in method", if (isAnonymous) "Guest account — not yet secured" else accountLabel)
                     if (isAnonymous) {

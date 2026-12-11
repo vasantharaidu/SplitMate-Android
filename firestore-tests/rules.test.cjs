@@ -301,4 +301,38 @@ describe("Pangu Firestore authorization", () => {
       amount: 25, recordedBy: "owner", createdAt: Date.now()
     }));
   });
+
+  it("allows a user to create and read only their own profile", async () => {
+    const db = testEnv.authenticatedContext("profile-owner").firestore();
+    const profile = {
+      uid: "profile-owner",
+      displayName: "Profile Owner",
+      email: "owner@example.com",
+      mobileNumber: "+919876543210",
+      mobileVerified: false,
+      dateOfBirth: "1995-08-21",
+      emailVerified: false,
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    };
+    await assertSucceeds(setDoc(doc(db, "users", "profile-owner"), profile));
+    await assertSucceeds(getDoc(doc(db, "users", "profile-owner")));
+    await assertFails(getDoc(doc(db, "users", "another-user")));
+  });
+
+  it("denies creating or reading another user's profile", async () => {
+    const db = testEnv.authenticatedContext("profile-outsider").firestore();
+    await assertFails(setDoc(doc(db, "users", "profile-owner"), {
+      uid: "profile-owner",
+      displayName: "Spoofed",
+      email: "owner@example.com",
+      mobileNumber: "",
+      mobileVerified: false,
+      dateOfBirth: "",
+      emailVerified: false,
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    }));
+    await assertFails(getDoc(doc(db, "users", "profile-owner")));
+  });
 });

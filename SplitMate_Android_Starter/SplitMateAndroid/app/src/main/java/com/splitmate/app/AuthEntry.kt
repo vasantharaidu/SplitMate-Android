@@ -22,7 +22,8 @@ import kotlinx.coroutines.tasks.await
 import java.util.concurrent.TimeUnit
 
 private fun canOpenPangu(user: com.google.firebase.auth.FirebaseUser?): Boolean {
-    if (user == null || user.isAnonymous) return false
+    if (user == null) return false
+    if (user.isAnonymous) return true
     val hasEmailPassword = user.providerData.any { it.providerId == "password" }
     return !hasEmailPassword || user.isEmailVerified
 }

@@ -59,6 +59,7 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.UserProfileChangeRequest
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
@@ -150,6 +151,9 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
     var showAccountAuth by remember { mutableStateOf(false) }
     var myName by remember { mutableStateOf((prefs.getString("display_name", "") ?: "").ifBlank { auth.currentUser?.displayName.orEmpty() }) }
     var setupName by remember { mutableStateOf(auth.currentUser?.displayName.orEmpty()) }
+    var profileMobile by remember { mutableStateOf(auth.currentUser?.phoneNumber.orEmpty()) }
+    var profileDob by remember { mutableStateOf("") }
+    var profilePhotoUri by remember { mutableStateOf(prefs.getString("profile_photo_uri_${auth.currentUser?.uid.orEmpty()}", "").orEmpty()) }
     var showNameSetup by remember { mutableStateOf(auth.currentUser != null && auth.currentUser?.displayName.isNullOrBlank() && prefs.getString("display_name", "").isNullOrBlank()) }
     var groups by remember { mutableStateOf(listOf<Group>()) }
     var selected by remember { mutableStateOf<Group?>(null) }
@@ -298,10 +302,30 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
         } catch (e: Exception) { message = "PDF export failed: ${e.localizedMessage}" } }
     }
 
+    val profilePhotoLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            profilePhotoUri = uri.toString()
+            prefs.edit().putString("profile_photo_uri_$uid", uri.toString()).apply()
+        }
+    }
+
     LaunchedEffect(signedIn) {
         if (signedIn) {
             try {
                 uid = auth.currentUser?.uid ?: error("No signed-in account")
+                profileMobile = auth.currentUser?.phoneNumber.orEmpty()
+                profileDob = ""
+                profilePhotoUri = prefs.getString("profile_photo_uri_$uid", "").orEmpty()
+                try {
+                    val profile = db.collection("users").document(uid).get().await()
+                    if (profile.exists()) {
+                        profileMobile = profile.getString("mobileNumber") ?: profileMobile
+                        profileDob = profile.getString("dateOfBirth").orEmpty()
+                    }
+                } catch (_: Exception) {
+                    // Profile metadata is optional for legacy accounts and must not block group loading.
+                }
                 val list = refreshGroups()
                 if (pendingInvite) {
                     selected = null
@@ -854,6 +878,12 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                     busy = busy,
                     isAnonymous = auth.currentUser?.isAnonymous == true,
                     accountLabel = auth.currentUser?.email ?: auth.currentUser?.phoneNumber ?: "Signed in",
+                    profilePhotoUri = profilePhotoUri,
+                    mobileNumber = profileMobile,
+                    dateOfBirth = profileDob,
+                    onMobileNumberChange = { profileMobile = it },
+                    onDateOfBirthChange = { profileDob = it },
+                    onChoosePhoto = { profilePhotoLauncher.launch(arrayOf("image/*")) },
                     onDisplayNameChange = { myName = it },
                     onSaveSettings = {
                         val updatedName = myName.trim()
@@ -861,6 +891,27 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                             busy = true
                             try {
                                 repository.updateMemberDisplayName(uid, updatedName)
+                                val profileRef = db.collection("users").document(uid)
+                                val existingProfile = profileRef.get().await()
+                                val profileNow = System.currentTimeMillis()
+                                profileRef.set(
+                                    mapOf(
+                                        "uid" to uid,
+                                        "displayName" to updatedName,
+                                        "email" to auth.currentUser?.email.orEmpty(),
+                                        "mobileNumber" to profileMobile.trim(),
+                                        "mobileVerified" to (profileMobile.isNotBlank() && auth.currentUser?.phoneNumber == profileMobile.trim()),
+                                        "dateOfBirth" to profileDob.trim(),
+                                        "emailVerified" to (auth.currentUser?.isEmailVerified == true),
+                                        "createdAt" to (existingProfile.getLong("createdAt") ?: profileNow),
+                                        "updatedAt" to profileNow
+                                    ),
+                                    SetOptions.merge()
+                                ).await()
+                                prefs.edit()
+                                    .putString("profile_mobile_$uid", profileMobile.trim())
+                                    .putString("profile_dob_$uid", profileDob.trim())
+                                    .apply()
                                 auth.currentUser?.updateProfile(
                                     UserProfileChangeRequest.Builder().setDisplayName(updatedName).build()
                                 )?.await()
@@ -881,6 +932,9 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                     onSecureAccount = { showAccountAuth = true },
                     onSignOut = {
                         auth.signOut()
+                        profileMobile = ""
+                        profileDob = ""
+                        profilePhotoUri = ""
                         uid = ""
                         signedIn = false
                         showAccountAuth = false
@@ -903,6 +957,8 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                                     "Leave all groups first. Settle every balance and transfer group ownership before deleting your account."
                                 }
                                 val user = auth.currentUser ?: error("You are already signed out.")
+                                db.collection("users").document(uid).delete().await()
+                                prefs.edit().remove("profile_photo_uri_$uid").remove("profile_mobile_$uid").remove("profile_dob_$uid").apply()
                                 user.delete().await()
                                 prefs.edit().clear().apply()
                                 uid = ""
