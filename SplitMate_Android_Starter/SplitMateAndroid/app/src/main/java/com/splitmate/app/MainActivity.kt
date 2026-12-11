@@ -763,7 +763,42 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                                         refreshGroupData(updated)
                                         message = "${former.name} re-added. Previous transactions remain linked."                                    } catch (e: Exception) { message = "Re-add failed: ${e.localizedMessage}" }
                                     busy = false                                }
-                            }                        )
+                            },
+                            onPayViaUpi = { suggestion ->
+                                if (suggestion.from.uid == uid) scope.launch {
+                                    try {
+                                        val profile = db.collection("users").document(suggestion.to.uid).get().await()
+                                        val savedUpiId = profile.getString("upiId").orEmpty().trim()
+                                        if (savedUpiId.isBlank()) {
+                                            upiEntrySuggestion = suggestion
+                                            upiIdEntry = ""
+                                        } else launchUpiPayment(suggestion, savedUpiId)
+                                    } catch (e: Exception) {
+                                        message = "Could not load the recipient's UPI details: ${e.localizedMessage}"
+                                    }
+                                }
+                            },
+                            onWhatsAppNudge = { suggestion, persona ->
+                                scope.launch {
+                                    try {
+                                        val debtorProfile = db.collection("users").document(suggestion.from.uid).get().await()
+                                        val payeeProfile = db.collection("users").document(suggestion.to.uid).get().await()
+                                        val phone = debtorProfile.getString("mobileNumber")
+                                            ?: debtorProfile.getString("phoneNumber").orEmpty()
+                                        val nudge = persona.formatNudgeText(
+                                            recipientName = suggestion.from.name,
+                                            senderName = suggestion.to.name,
+                                            amountPaise = kotlin.math.round(suggestion.amount * 100.0).toLong(),
+                                            payeeUpiId = payeeProfile.getString("upiId").orEmpty()
+                                        )
+                                        if (phone.isBlank()) PanguIntentHelper.shareToWhatsApp(context, nudge)
+                                        else PanguIntentHelper.nudgeMemberOnWhatsApp(context, phone, nudge)
+                                    } catch (e: Exception) {
+                                        message = "Could not prepare WhatsApp reminder: ${e.localizedMessage}"
+                                    }
+                                }
+                            }
+                        )
                     }
                     if (groupSection == "Activity" && activitySection == "All activity") {
                         GroupActivitySection(
@@ -825,7 +860,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                                     }
                                 }
                             },
-                            onWhatsAppNudge = { suggestion ->
+                            onWhatsAppNudge = { suggestion, persona ->
                                 scope.launch {
                                     try {
                                         val debtor = suggestion.from
@@ -836,7 +871,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                                             ?: debtorProfile.getString("phoneNumber").orEmpty()
                                         val upiId = payeeProfile.getString("upiId").orEmpty()
                                         val amountPaise = kotlin.math.round(suggestion.amount * 100.0).toLong()
-                                        val nudge = panguSettings.persona.formatNudgeText(
+                                        val nudge = persona.formatNudgeText(
                                             recipientName = debtor.name,
                                             senderName = payee.name,
                                             amountPaise = amountPaise,
