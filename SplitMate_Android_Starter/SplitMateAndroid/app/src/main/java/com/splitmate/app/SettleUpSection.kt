@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
@@ -36,6 +37,7 @@ fun SettleUpSection(
 ) {
     val colors = MaterialTheme.colorScheme
     val themeSettings by PanguThemeSettingsStore.settings(androidx.compose.ui.platform.LocalContext.current).collectAsState(initial = PanguThemeSettings())
+    val activePersona = themeSettings.persona
     val suggestions = DebtSimplifier.suggestions(members, balances)
     val cardShape = RoundedCornerShape(18.dp)
     CompositionLocalProvider(LocalPanguPersona provides themeSettings.persona, LocalContentColor provides colors.onSurface) {
@@ -65,7 +67,7 @@ fun SettleUpSection(
                                 Text("Pay ₹${"%.2f".format(suggestion.amount)} via UPI")
                             }
                         }
-                        OutlinedButton(enabled = !busy, onClick = { onWhatsAppNudge(suggestion, LocalPanguPersona.current) }, modifier = Modifier.fillMaxWidth(), shape = cardShape) {
+                        OutlinedButton(enabled = !busy, onClick = { onWhatsAppNudge(suggestion, activePersona) }, modifier = Modifier.fillMaxWidth(), shape = cardShape) {
                             Text("WhatsApp Nudge")
                         }
                         Button(enabled = !busy, onClick = { onRecordSettlement(suggestion) }, modifier = Modifier.fillMaxWidth(), shape = cardShape) { Text("Request / record manually") }
