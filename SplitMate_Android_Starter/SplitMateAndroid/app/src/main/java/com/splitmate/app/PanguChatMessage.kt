@@ -9,13 +9,15 @@ sealed class ChatMessage {
     abstract val senderName: String
     abstract val createdAt: Long
     abstract val type: String
+    abstract val isPending: Boolean
 
     data class Text(
         override val id: String = UUID.randomUUID().toString(),
         override val senderUid: String,
         override val senderName: String,
         val text: String,
-        override val createdAt: Long = System.currentTimeMillis()
+        override val createdAt: Long = System.currentTimeMillis(),
+        override val isPending: Boolean = false
     ) : ChatMessage() { override val type = "text" }
 
     data class ExpenseCard(
@@ -23,15 +25,16 @@ sealed class ChatMessage {
         override val senderUid: String,
         override val senderName: String,
         val title: String,
-        val totalAmount: Double,
+        val totalPaise: Long,
         val payerUid: String,
         val payerName: String,
-        val category: String,
+        val category: String = "Other",
         val items: List<ExpenseLineItem> = emptyList(),
-        val shares: Map<String, Double>,
+        val sharesPaise: Map<String, Long>,
         val approvalStatus: String = "approved",
-        override val createdAt: Long = System.currentTimeMillis()
-    ) : ChatMessage() { override val type = "expense" }
+        override val createdAt: Long = System.currentTimeMillis(),
+        override val isPending: Boolean = false
+    ) : ChatMessage() { override val type = "expense_split" }
 
     data class SettlementRequest(
         override val id: String = UUID.randomUUID().toString(),
@@ -41,12 +44,13 @@ sealed class ChatMessage {
         val payerName: String,
         val payeeUid: String,
         val payeeName: String,
-        val amount: Double,
+        val amountPaise: Long,
         val status: String = "pending",
         val transactionReference: String = "",
         val payeeUpiId: String = "",
-        override val createdAt: Long = System.currentTimeMillis()
-    ) : ChatMessage() { override val type = "settlement" }
+        override val createdAt: Long = System.currentTimeMillis(),
+        override val isPending: Boolean = false
+    ) : ChatMessage() { override val type = "settlement_request" }
 
     data class AIDiplomatNudge(
         override val id: String = UUID.randomUUID().toString(),
@@ -54,30 +58,32 @@ sealed class ChatMessage {
         override val senderName: String = "Pangu",
         val persona: String = PanguPersona.PROFESSIONAL_STANDARD.name,
         val text: String,
-        val relatedAmount: Double = 0.0,
-        override val createdAt: Long = System.currentTimeMillis()
-    ) : ChatMessage() { override val type = "ai_nudge" }
+        val relatedAmountPaise: Long = 0L,
+        override val createdAt: Long = System.currentTimeMillis(),
+        override val isPending: Boolean = false
+    ) : ChatMessage() { override val type = "ai_diplomat_nudge" }
 
     fun toHashMap(): HashMap<String, Any> = hashMapOf(
         "id" to id, "type" to type, "senderUid" to senderUid,
-        "senderName" to senderName, "createdAt" to createdAt
+        "senderName" to senderName, "createdAt" to createdAt,
+        "isPending" to isPending
     ).apply {
         when (this@ChatMessage) {
             is Text -> put("text", text)
             is ExpenseCard -> {
-                put("title", title); put("totalAmount", totalAmount)
+                put("title", title); put("totalPaise", totalPaise)
                 put("payerUid", payerUid); put("payerName", payerName)
                 put("category", category); put("items", items.map { it.toMap() })
-                put("shares", shares); put("approvalStatus", approvalStatus)
+                put("sharesPaise", sharesPaise); put("approvalStatus", approvalStatus)
             }
             is SettlementRequest -> {
                 put("payerUid", payerUid); put("payerName", payerName)
                 put("payeeUid", payeeUid); put("payeeName", payeeName)
-                put("amount", amount); put("status", status)
+                put("amountPaise", amountPaise); put("status", status)
                 put("transactionReference", transactionReference); put("payeeUpiId", payeeUpiId)
             }
             is AIDiplomatNudge -> {
-                put("persona", persona); put("text", text); put("relatedAmount", relatedAmount)
+                put("persona", persona); put("text", text); put("relatedAmountPaise", relatedAmountPaise)
             }
         }
     }
@@ -86,32 +92,43 @@ sealed class ChatMessage {
         fun fromDocument(document: DocumentSnapshot): ChatMessage? {
             if (!document.exists()) return null
             val d = document.data ?: return null
-            val id = document.id
             val senderUid = d["senderUid"] as? String ?: return null
             val senderName = d["senderName"] as? String ?: "Member"
             val createdAt = (d["createdAt"] as? Number)?.toLong() ?: 0L
-            fun number(key: String) = (d[key] as? Number)?.toDouble() ?: 0.0
-            @Suppress("UNCHECKED_CAST")
-            fun shares() = (d["shares"] as? Map<String, Number>)?.mapValues { it.value.toDouble() } ?: emptyMap()
+            val pending = d["isPending"] as? Boolean ?: false
+            fun long(key: String) = (d[key] as? Number)?.toLong() ?: 0L
+            fun shares(): Map<String, Long> =
+                (d["sharesPaise"] as? Map<*, *>)?.mapNotNull { (k, v) ->
+                    if (k is String && v is Number) k to v.toLong() else null
+                }?.toMap() ?: emptyMap()
+            val id = document.id
             return when (d["type"] as? String) {
-                "text" -> Text(id, senderUid, senderName, d["text"] as? String ?: "", createdAt)
-                "expense" -> ExpenseCard(
+                "text" -> Text(id, senderUid, senderName, d["text"] as? String ?: "", createdAt, pending)
+                "expense_split", "expense" -> ExpenseCard(
                     id, senderUid, senderName, d["title"] as? String ?: "Expense",
-                    number("totalAmount"), d["payerUid"] as? String ?: senderUid,
-                    d["payerName"] as? String ?: senderName, d["category"] as? String ?: "Other",
+                    long("totalPaise").takeIf { it != 0L } ?: ((d["totalAmount"] as? Number)?.toDouble()?.times(100)?.toLong() ?: 0L),
+                    d["payerUid"] as? String ?: senderUid, d["payerName"] as? String ?: senderName,
+                    d["category"] as? String ?: "Other",
                     (d["items"] as? List<Map<String, Any>>).orEmpty().mapNotNull { ExpenseLineItem.fromMap(it) },
-                    shares(), d["approvalStatus"] as? String ?: "approved", createdAt
+                    shares().ifEmpty {
+                        (d["shares"] as? Map<*, *>)?.mapNotNull { (k, v) ->
+                            if (k is String && v is Number) k to (v.toDouble() * 100).toLong() else null
+                        }?.toMap() ?: emptyMap()
+                    },
+                    d["approvalStatus"] as? String ?: "approved", createdAt, pending
                 )
-                "settlement" -> SettlementRequest(
+                "settlement_request", "settlement" -> SettlementRequest(
                     id, senderUid, senderName, d["payerUid"] as? String ?: "",
                     d["payerName"] as? String ?: "Member", d["payeeUid"] as? String ?: "",
-                    d["payeeName"] as? String ?: "Member", number("amount"),
+                    d["payeeName"] as? String ?: "Member",
+                    long("amountPaise").takeIf { it != 0L } ?: ((d["amount"] as? Number)?.toDouble()?.times(100)?.toLong() ?: 0L),
                     d["status"] as? String ?: "pending", d["transactionReference"] as? String ?: "",
-                    d["payeeUpiId"] as? String ?: "", createdAt
+                    d["payeeUpiId"] as? String ?: "", createdAt, pending
                 )
-                "ai_nudge" -> AIDiplomatNudge(
-                    id, senderUid, senderName, d["persona"] as? String ?: PanguPersona.PROFESSIONAL_STANDARD.name,
-                    d["text"] as? String ?: "", number("relatedAmount"), createdAt
+                "ai_diplomat_nudge", "ai_nudge" -> AIDiplomatNudge(
+                    id, senderUid, senderName,
+                    d["persona"] as? String ?: PanguPersona.PROFESSIONAL_STANDARD.name,
+                    d["text"] as? String ?: "", long("relatedAmountPaise"), createdAt, pending
                 )
                 else -> null
             }
@@ -120,17 +137,19 @@ sealed class ChatMessage {
 }
 
 data class ExpenseLineItem(
-    val name: String,
-    val quantity: Double = 1.0,
-    val unitAmount: Double,
-    val note: String = ""
+    val name: String, val quantity: Double = 1.0,
+    val unitAmountPaise: Long, val note: String = ""
 ) {
-    fun toMap(): Map<String, Any> = mapOf("name" to name, "quantity" to quantity, "unitAmount" to unitAmount, "note" to note)
+    fun toMap(): Map<String, Any> = mapOf(
+        "name" to name, "quantity" to quantity, "unitAmountPaise" to unitAmountPaise, "note" to note
+    )
     companion object {
         fun fromMap(value: Map<String, Any>): ExpenseLineItem? {
             val name = value["name"] as? String ?: return null
+            val paise = (value["unitAmountPaise"] as? Number)?.toLong()
+                ?: ((value["unitAmount"] as? Number)?.toDouble()?.times(100)?.toLong() ?: 0L)
             return ExpenseLineItem(name, (value["quantity"] as? Number)?.toDouble() ?: 1.0,
-                (value["unitAmount"] as? Number)?.toDouble() ?: 0.0, value["note"] as? String ?: "")
+                paise, value["note"] as? String ?: "")
         }
     }
 }
