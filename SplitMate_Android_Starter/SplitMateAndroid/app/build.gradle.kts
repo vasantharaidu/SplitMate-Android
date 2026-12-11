@@ -92,6 +92,7 @@ dependencies {
     implementation("androidx.documentfile:documentfile:1.0.1")
     // ZXing core generates QR locally; it adds no analytics, network calls, or permissions.
     implementation("com.google.zxing:core:3.5.3")
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.1")
 
     testImplementation("junit:junit:4.13.2")
 
