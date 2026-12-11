@@ -31,7 +31,7 @@ data class PanguChatUiState(
 class PanguChatViewModel(
     context: Context,
     private val groupId: String,
-    private val currentUid: String,
+    val currentUid: String,
     private val currentName: String,
     private val repository: PanguChatRepository = PanguChatRepository()
 ) : ViewModel() {
@@ -136,7 +136,11 @@ class PanguChatViewModel(
         )
         _messagesFlow.update { it + message }
         _uiState.update { it.copy(isPosting = true, error = null) }
-        runCatching { repository.enqueueTextMessage(groupId, message) }
+        runCatching { repository.enqueueTextMessage(groupId, message, onSynced = {
+                _messagesFlow.update { list -> list.map { if (it.id == message.id) message.copy(isPending = false) else it } }
+            }, onFailure = { failure ->
+                _uiState.update { it.copy(error = failure.localizedMessage ?: "Message sync failed; it remains queued.") }
+            }) }
             .onFailure { failure ->
                 _messagesFlow.update { list -> list.filterNot { it.id == message.id } }
                 _uiState.update { it.copy(isPosting = false, error = failure.localizedMessage ?: "Message could not be queued.") }
