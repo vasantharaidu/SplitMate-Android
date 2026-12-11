@@ -118,7 +118,6 @@ private fun PanguAuthScreen(onAuthenticated: () -> Unit) {
         if (!normalizedEmail.contains("@")) { error = "Enter a valid email address."; return }
         if (!dateOfBirth.matches(Regex("^\\d{4}-\\d{2}-\\d{2}$"))) { error = "Enter your date of birth in YYYY-MM-DD format."; return }
         if (password.length < 6) { error = "Password must contain at least 6 characters."; return }
-        if (otp != "000000") { error = "Use the temporary access code 000000."; return }
 
         scope.launch {
             busy = true
@@ -237,12 +236,11 @@ private fun PanguAuthScreen(onAuthenticated: () -> Unit) {
         Spacer(Modifier.height(24.dp))
         Text("PANGU", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary)
         Text("Shared expenses, settled simply", style = MaterialTheme.typography.titleMedium)
-        Text("Create your account with email verification. SMS verification is temporarily paused to avoid SMS charges.")
+        Text("Create your account with your email address and mobile number. No mobile OTP is required during signup.")
 
         if (awaitingEmailVerification) {
             Text("Verify your email", style = MaterialTheme.typography.headlineSmall)
-            Text("Step 1: Your temporary mobile code is for onboarding only; your phone number is not verified.")
-            Text("Step 2: Verify that you own your email address using the link we sent.")
+            Text("Verify that you own your email address using the link we sent. Your mobile number is saved without OTP verification.")
             OutlinedTextField(email, { email = it }, label = { Text("Email address") }, modifier = Modifier.fillMaxWidth(), singleLine = true, readOnly = true)
             Button(onClick = { refreshEmailVerification() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                 Text(if (busy) "Checking…" else "I've verified my email")
@@ -274,11 +272,7 @@ private fun PanguAuthScreen(onAuthenticated: () -> Unit) {
                 OutlinedTextField(dateOfBirth, { dateOfBirth = it }, label = { Text("Date of birth (YYYY-MM-DD)") }, placeholder = { Text("1995-08-21") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(email, { email = it }, label = { Text("Email address") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(password, { password = it }, label = { Text("Password (minimum 6 characters)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                OutlinedTextField(
-                    value = otp, onValueChange = {}, label = { Text("Temporary mobile access code") },
-                    modifier = Modifier.fillMaxWidth(), singleLine = true, readOnly = true
-                )
-                Text("000000 is a temporary onboarding code, not proof of mobile ownership. Email verification is required before accessing groups and expenses.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Your mobile number is saved without SMS verification. Email verification is required before accessing groups and expenses.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Button(
                     onClick = { createTemporaryAccount() },
                     enabled = !busy && displayName.isNotBlank() && phone.startsWith("+") && dateOfBirth.length == 10 && email.contains("@") && password.length >= 6,
@@ -329,7 +323,7 @@ private fun PanguAuthScreen(onAuthenticated: () -> Unit) {
             TextButton(onClick = {
                 registering = !registering
                 verificationId = null
-                otp = if (registering) "000000" else ""
+                otp = ""
                 error = ""
                 info = ""
             }) { Text(if (registering) "Already have an account? Sign in" else "New to Pangu? Create account") }
