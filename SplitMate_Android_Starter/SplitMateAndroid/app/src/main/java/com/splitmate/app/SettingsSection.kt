@@ -180,7 +180,7 @@ fun SettingsSection(
                             value = upiId,
                             onValueChange = onUpiIdChange,
                             label = { Text("Personal UPI ID") },
-                            supportingText = { Text("Example: name@bank. Used to prepare payment requests; Pangu does not verify bank transfers.") },
+                            supportingText = { Text(if (upiId.isBlank() || Regex("^[A-Za-z0-9._-]{2,256}@[A-Za-z0-9.-]{2,64}$").matches(upiId.trim())) "Example: name@bank. Pangu does not verify bank transfers." else "Enter a valid UPI ID such as name@bank.") },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -195,7 +195,8 @@ fun SettingsSection(
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                             Button(
                                 onClick = { onSaveSettings(); editingProfile = false },
-                                enabled = displayName.isNotBlank() && !busy,
+                                enabled = displayName.isNotBlank() && !busy &&
+                                    (upiId.isBlank() || Regex("^[A-Za-z0-9._-]{2,256}@[A-Za-z0-9.-]{2,64}$").matches(upiId.trim())),
                                 modifier = Modifier.weight(1f)
                             ) { Text(if (busy) "Saving…" else "Save changes") }
                             TextButton(onClick = { editingProfile = false }, enabled = !busy) { Text("Cancel") }
