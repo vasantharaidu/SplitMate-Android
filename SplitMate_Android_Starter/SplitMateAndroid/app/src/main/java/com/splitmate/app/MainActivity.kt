@@ -72,6 +72,7 @@ import kotlinx.coroutines.tasks.await
 import java.util.Date
 import java.text.SimpleDateFormat
 import java.util.Locale
+import java.util.UUID
 import java.security.SecureRandom
 import kotlin.math.abs
 import com.splitmate.app.ui.components.GlassMeshBackground
@@ -215,6 +216,33 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
     var updateStatus by remember { mutableStateOf("You are using the installed version.") }
     var latestVersion by remember { mutableStateOf("") }
     var updateDownloadUrl by remember { mutableStateOf("") }
+    var pendingUpiSuggestion by remember { mutableStateOf<SettlementSuggestion?>(null) }
+    var pendingUpiAmountPaise by remember { mutableStateOf(0L) }
+    var upiEntrySuggestion by remember { mutableStateOf<SettlementSuggestion?>(null) }
+    var upiIdEntry by remember { mutableStateOf("") }
+    val panguSettings by PanguThemeSettingsStore.settings(context).collectAsState(initial = PanguThemeSettings())
+    val upiPaymentLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val response = result.data?.getStringExtra("response") ?: result.data?.data?.encodedQuery
+        when (val parsed = PanguIntentHelper.parseUpiResponse(response)) {
+            is UpiResult.Success -> {
+                val suggestion = pendingUpiSuggestion
+                if (suggestion != null) scope.launch {
+                    busy = true
+                    try {
+                        val groupId = selected?.id ?: error("Open the group again before completing settlement.")
+                        repository.processSettlement(groupId, suggestion, uid, pendingUpiAmountPaise, parsed.upiTxnId)
+                        selected?.let { refreshGroupData(it) }
+                        message = "UPI reports success. A settlement confirmation was sent to ${suggestion.to.name}; the recipient must confirm receipt before balances are cleared."
+                    } catch (e: Exception) {
+                        message = "Could not record the UPI settlement request: ${e.localizedMessage}"
+                    } finally { busy = false; pendingUpiSuggestion = null }
+                }
+            }
+            is UpiResult.Pending -> message = "UPI payment is pending. Pangu has not changed your balance."
+            is UpiResult.Failed -> message = "UPI payment was not confirmed (${parsed.errorCode}). No balance was changed."
+            UpiResult.Cancelled -> message = "UPI payment cancelled. No balance was changed."
+        }
+    }
 
     suspend fun refreshGroups(): List<Group> {
         val list = repository.getGroupsForMember(uid)
@@ -393,6 +421,24 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
         net
     }
 
+    fun launchUpiPayment(suggestion: SettlementSuggestion, payeeUpiId: String) {
+        val amountPaise = kotlin.math.round(suggestion.amount * 100.0).toLong()
+        val intent = PanguIntentHelper.buildUpiPayIntent(
+            payeeUpiId = payeeUpiId,
+            payeeName = suggestion.to.name,
+            amountPaise = amountPaise,
+            note = "Pangu group settlement",
+            transactionRefId = "PANGU-${UUID.randomUUID()}"
+        )
+        if (intent == null) {
+            message = "Enter a valid UPI ID and settlement amount before continuing."
+        } else {
+            pendingUpiSuggestion = suggestion
+            pendingUpiAmountPaise = amountPaise
+            upiPaymentLauncher.launch(intent)
+        }
+    }
+
     GlassMeshBackground(
         modifier = Modifier.fillMaxSize(),
         darkTheme = MaterialTheme.colorScheme.background.red < 0.2f
@@ -524,6 +570,23 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                 if (g == null) { Text("Select a group."); Button(onClick = { page = Page.GROUPS }) { Text("Groups") } }
                 else {
                     Text(g.name, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
+                    OutlinedButton(
+                        onClick = {
+                            val debts = DebtSimplifier.suggestions(settlementMembers, balances)
+                            val spendPaise = expenses.sumOf { kotlin.math.round(it.amount * 100.0).toLong() }
+                            val summary = buildString {
+                                append("Pangu group: ${g.name}\n")
+                                append("Total spend: ₹${String.format(Locale.US, "%.2f", spendPaise / 100.0)}\n")
+                                append("Simplified balances:\n")
+                                if (debts.isEmpty()) append("All balances are settled.")
+                                else debts.forEach { debt ->
+                                    append("• ${debt.from.name} pays ${debt.to.name}: ₹${String.format(Locale.US, "%.2f", debt.amount)}\n")
+                                }
+                            }
+                            PanguIntentHelper.shareToWhatsApp(context, summary)
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Share Group Summary on WhatsApp") }
                     OutlinedButton(
                         onClick = { leaveSuccessorUid = ""; activeDialog = PanguDialogState.LeaveGroup },
                         enabled = !busy,
@@ -744,6 +807,46 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                                         message = "Confirmation failed: ${e.localizedMessage}"
                                     }
                                     busy = false
+                                }
+                            },
+                            onPayViaUpi = { suggestion ->
+                                if (suggestion.from.uid != uid) {
+                                    message = "Only the member who owes this amount can initiate its UPI payment."
+                                } else scope.launch {
+                                    try {
+                                        val profile = db.collection("users").document(suggestion.to.uid).get().await()
+                                        val savedUpiId = profile.getString("upiId").orEmpty().trim()
+                                        if (savedUpiId.isBlank()) {
+                                            upiEntrySuggestion = suggestion
+                                            upiIdEntry = ""
+                                        } else launchUpiPayment(suggestion, savedUpiId)
+                                    } catch (e: Exception) {
+                                        message = "Could not load the recipient's UPI details: ${e.localizedMessage}"
+                                    }
+                                }
+                            },
+                            onWhatsAppNudge = { suggestion ->
+                                scope.launch {
+                                    try {
+                                        val debtor = suggestion.from
+                                        val payee = suggestion.to
+                                        val debtorProfile = db.collection("users").document(debtor.uid).get().await()
+                                        val payeeProfile = db.collection("users").document(payee.uid).get().await()
+                                        val phone = debtorProfile.getString("mobileNumber")
+                                            ?: debtorProfile.getString("phoneNumber").orEmpty()
+                                        val upiId = payeeProfile.getString("upiId").orEmpty()
+                                        val amountPaise = kotlin.math.round(suggestion.amount * 100.0).toLong()
+                                        val nudge = panguSettings.persona.formatNudgeText(
+                                            recipientName = debtor.name,
+                                            senderName = payee.name,
+                                            amountPaise = amountPaise,
+                                            payeeUpiId = upiId
+                                        )
+                                        if (phone.isBlank()) PanguIntentHelper.shareToWhatsApp(context, nudge)
+                                        else PanguIntentHelper.nudgeMemberOnWhatsApp(context, phone, nudge)
+                                    } catch (e: Exception) {
+                                        message = "Could not prepare WhatsApp reminder: ${e.localizedMessage}"
+                                    }
                                 }
                             }
                         )
@@ -1234,6 +1337,33 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
             dismissButton = {
                 TextButton(onClick = { showCrashNotice = false }) { Text("Later") }
             }
+        )
+    }
+
+    if (upiEntrySuggestion != null) {
+        AlertDialog(
+            onDismissRequest = { upiEntrySuggestion = null },
+            title = { Text("Enter recipient UPI ID") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("This member has not saved a UPI ID. Enter or paste their VPA to continue.")
+                    OutlinedTextField(
+                        value = upiIdEntry,
+                        onValueChange = { upiIdEntry = it.trim() },
+                        label = { Text("UPI ID (example@bank)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = upiIdEntry.contains("@"), onClick = {
+                    val suggestion = upiEntrySuggestion
+                    if (suggestion != null) launchUpiPayment(suggestion, upiIdEntry)
+                    upiEntrySuggestion = null
+                }) { Text("Continue to UPI") }
+            },
+            dismissButton = { TextButton(onClick = { upiEntrySuggestion = null }) { Text("Cancel") } }
         )
     }
 
