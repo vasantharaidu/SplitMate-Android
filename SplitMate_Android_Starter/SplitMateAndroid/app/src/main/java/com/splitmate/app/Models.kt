@@ -32,7 +32,10 @@ data class Settlement(
     val toUid: String = "",
     val toName: String = "",
     val amount: Double = 0.0,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val status: String = "confirmed",
+    val requestedByUid: String = "",
+    val confirmedAt: Long = 0L
 )
 
 data class SettlementSuggestion(
