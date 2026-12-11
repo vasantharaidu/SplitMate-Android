@@ -542,8 +542,8 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                             }
                         }
                     }
-                    if (editingExpense != null) AlertDialog(
-                        onDismissRequest = { if (!busy) editingExpense = null },
+                    if (editingExpense != null && !confirmEditExpense) AlertDialog(
+                        onDismissRequest = { if (!busy) { editingExpense = null; editCategoryMenu = false } },
                         title = { Text("Edit expense") },
                         text = {
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -559,7 +559,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                             }
                         },
                         confirmButton = { TextButton(enabled = !busy && editTitle.isNotBlank() && (editAmount.toDoubleOrNull() ?: 0.0) > 0, onClick = { confirmEditExpense = true }) { Text("Save changes") } },
-                        dismissButton = { TextButton(enabled = !busy, onClick = { editingExpense = null }) { Text("Cancel") } }
+                        dismissButton = { TextButton(enabled = !busy, onClick = { editingExpense = null; editCategoryMenu = false }) { Text("Cancel") } }
                     )
                     if (confirmEditExpense) AlertDialog(
                         onDismissRequest = { confirmEditExpense = false },
@@ -572,14 +572,23 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                             if (original != null) scope.launch {
                                 busy = true
                                 try {
-                                    val oldAmount = original.amount
-                                    val updatedShares = if (oldAmount > 0.0) {
-                                        val entries = original.shares.entries.toList()
-                                        entries.mapIndexed { index, entry -> entry.key to if (index == entries.lastIndex) newAmount - entries.dropLast(1).sumOf { it.value * newAmount / oldAmount } else entry.value * newAmount / oldAmount }.toMap()
-                                    } else original.shares
-                                    db.collection("groups").document(g!!.id).collection("expenses").document(original.id).update(mapOf("title" to editTitle.trim(), "amount" to newAmount, "category" to editCategory, "shares" to updatedShares)).await()
-                                    refreshGroupData(g)
+                                    val group = selected ?: error("No group selected")
+                                    require(newAmount.isFinite() && newAmount > 0.0) { "Enter a valid amount greater than zero." }
+                                    require(editTitle.isNotBlank()) { "Enter an expense description." }
+                                    require(editCategory in categories) { "Choose a valid category." }
+                                    require(original.amount > 0.0 && original.shares.isNotEmpty()) { "This expense has no valid member split to update." }
+                                    val entries = original.shares.entries.toList()
+                                    val updatedShares = entries.mapIndexed { index, entry ->
+                                        entry.key to if (index == entries.lastIndex) {
+                                            newAmount - entries.dropLast(1).sumOf { it.value * newAmount / original.amount }
+                                        } else entry.value * newAmount / original.amount
+                                    }.toMap()
+                                    require(updatedShares.values.all { it.isFinite() && it >= 0.0 }) { "The updated member shares are invalid." }
+                                    require(abs(updatedShares.values.sum() - newAmount) < 0.000001) { "The updated member shares do not equal the expense amount." }
+                                    db.collection("groups").document(group.id).collection("expenses").document(original.id).update(mapOf("title" to editTitle.trim(), "amount" to newAmount, "category" to editCategory, "shares" to updatedShares)).await()
+                                    refreshGroupData(group)
                                     editingExpense = null
+                                    editCategoryMenu = false
                                     message = "Expense updated"
                                 } catch (e: Exception) { message = "Update failed: ${e.localizedMessage}" }
                                 busy = false
