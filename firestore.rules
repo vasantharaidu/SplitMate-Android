@@ -430,6 +430,31 @@ service cloud.firestore {
       }
     }
 
+    function validOptionalUpi(data) {
+      return !('upiId' in data)
+        || data.upiId == ''
+        || (data.upiId is string
+          && data.upiId.size() >= 3
+          && data.upiId.size() <= 320
+          && data.upiId.matches('^[A-Za-z0-9._-]{2,256}@[A-Za-z0-9.-]{2,64}
+      allow create, update: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.uid == userId
+        && request.resource.data.displayName is string
+        && request.resource.data.email is string
+        && request.resource.data.mobileNumber is string
+        && request.resource.data.mobileVerified is bool
+        && request.resource.data.dateOfBirth is string
+        && request.resource.data.emailVerified is bool
+        && request.resource.data.createdAt is int
+        && request.resource.data.updatedAt is int
+        && validOptionalUpi(request.resource.data);
+      allow delete: if signedIn() && request.auth.uid == userId;
+    }
+  }
+}));
+    }
+
     match /users/{userId} {
       allow read: if signedIn() && request.auth.uid == userId;
       allow create, update: if signedIn()
