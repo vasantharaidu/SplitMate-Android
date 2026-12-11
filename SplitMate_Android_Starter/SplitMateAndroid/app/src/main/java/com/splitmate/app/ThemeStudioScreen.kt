@@ -1,0 +1,418 @@
+package com.splitmate.app
+
+import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+
+private val Context.panguThemeDataStore by preferencesDataStore(name = "pangu_theme_settings")
+
+enum class PanguSkin(val displayName: String, val description: String) {
+    LIQUID_GLASS("Liquid Glass", "Frosted glass · deep obsidian"),
+    CLEAN_LIGHT_BENTO("Clean Light Bento", "Alabaster · crisp white"),
+    NEO_BANK_DARK("Neo Bank Dark", "Matte charcoal · emerald"),
+    VIBRANT_GRADIENT_HERO("Vibrant Gradient", "Indigo · teal hero"),
+    SWISS_EDITORIAL("Swiss Editorial", "Stone · monochrome"),
+    SOFT_PASTEL_ELEVATED("Soft Pastel", "Warm sand · sage"),
+    PLAYFUL_NEO_BRUTALIST("Neo Brutalist", "Cream · bold color"),
+    CYBERPUNK_NEON_TECH("Cyberpunk Neon", "HUD · cyan and magenta"),
+    ORGANIC_SAGE_MINIMAL("Organic Sage", "Earthy · calm minimal"),
+    PREMIUM_LUXURY_OBSIDIAN("Luxury Obsidian", "Black · champagne gold"),
+    DYNAMIC_SWIPE_GESTURAL("Dynamic Swipe", "Midnight · motion glow")
+}
+
+enum class PanguMotionMode(val displayName: String) {
+    STANDARD("Standard"),
+    GESTURAL_SWIPE("Gestural Swipe"),
+    TRAJECTORY_FLOW("Trajectory Flow")
+}
+
+enum class PanguPersona(val displayName: String) {
+    PROFESSIONAL_STANDARD("Standard"),
+    AI_DIPLOMAT("AI Diplomat"),
+    SPACE_BOUNTY("Space-Bounty"),
+    ZERO_CLICK_AUTOPILOT("Auto-Pilot"),
+    FRIENDSHIP_SHIELD("Friendship Shield")
+}
+
+data class PanguThemeSettings(
+    val skin: PanguSkin = PanguSkin.LIQUID_GLASS,
+    val motionMode: PanguMotionMode = PanguMotionMode.STANDARD,
+    val persona: PanguPersona = PanguPersona.PROFESSIONAL_STANDARD
+)
+
+object PanguThemeSettingsStore {
+    private val skinKey = stringPreferencesKey("visual_skin")
+    private val motionKey = stringPreferencesKey("motion_mode")
+    private val personaKey = stringPreferencesKey("copy_persona")
+
+    fun settings(context: Context): Flow<PanguThemeSettings> =
+        context.panguThemeDataStore.data.map { preferences ->
+            PanguThemeSettings(
+                skin = preferences[skinKey]?.let { value ->
+                    PanguSkin.entries.firstOrNull { it.name == value }
+                } ?: PanguSkin.LIQUID_GLASS,
+                motionMode = preferences[motionKey]?.let { value ->
+                    PanguMotionMode.entries.firstOrNull { it.name == value }
+                } ?: PanguMotionMode.STANDARD,
+                persona = preferences[personaKey]?.let { value ->
+                    PanguPersona.entries.firstOrNull { it.name == value }
+                } ?: PanguPersona.PROFESSIONAL_STANDARD
+            )
+        }
+
+    suspend fun saveSkin(context: Context, skin: PanguSkin) {
+        context.panguThemeDataStore.edit { it[skinKey] = skin.name }
+    }
+
+    suspend fun saveMotionMode(context: Context, mode: PanguMotionMode) {
+        context.panguThemeDataStore.edit { it[motionKey] = mode.name }
+    }
+
+    suspend fun savePersona(context: Context, persona: PanguPersona) {
+        context.panguThemeDataStore.edit { it[personaKey] = persona.name }
+    }
+}
+
+private data class StudioPalette(
+    val background: Color,
+    val card: Color,
+    val accent: Color,
+    val owed: Color,
+    val owe: Color,
+    val border: Color,
+    val text: Color,
+    val radius: Int,
+    val gradientEnd: Color = background
+)
+
+private fun studioPalette(skin: PanguSkin): StudioPalette = when (skin) {
+    PanguSkin.LIQUID_GLASS -> StudioPalette(Color(0xFF0B1120), Color(0xFF202D40), Color(0xFF22D3EE), Color(0xFF34D399), Color(0xFFFF7F7F), Color(0x66FFFFFF), Color.White, 18, Color(0xFF0D9488))
+    PanguSkin.CLEAN_LIGHT_BENTO -> StudioPalette(Color(0xFFF8FAFC), Color.White, Color(0xFF269B78), Color(0xFF239B78), Color(0xFFE87979), Color(0xFFE8EDF1), Color(0xFF18212B), 16)
+    PanguSkin.NEO_BANK_DARK -> StudioPalette(Color(0xFF0F1419), Color(0xFF182026), Color(0xFF10B981), Color(0xFF10B981), Color(0xFFA3E635), Color(0xFF29343D), Color.White, 14)
+    PanguSkin.VIBRANT_GRADIENT_HERO -> StudioPalette(Color(0xFF1E1B4B), Color.White, Color(0xFF0D9488), Color(0xFF059669), Color(0xFFEA6B69), Color.Transparent, Color(0xFF17172A), 20, Color(0xFF6366F1))
+    PanguSkin.SWISS_EDITORIAL -> StudioPalette(Color(0xFFF3F2EE), Color(0xFFFAF9F6), Color(0xFF171717), Color(0xFF34765B), Color(0xFFC86D51), Color(0xFF171717), Color(0xFF171717), 3)
+    PanguSkin.SOFT_PASTEL_ELEVATED -> StudioPalette(Color(0xFFF5EFE6), Color(0xFFF9F4EC), Color(0xFF3D5A80), Color(0xFF2A9D8F), Color(0xFFE07A5F), Color(0xFFE7DCCE), Color(0xFF3A3935), 22)
+    PanguSkin.PLAYFUL_NEO_BRUTALIST -> StudioPalette(Color(0xFFFDF8E7), Color.White, Color(0xFFFACC15), Color(0xFF34D399), Color(0xFFFB7185), Color(0xFF111827), Color(0xFF111827), 10)
+    PanguSkin.CYBERPUNK_NEON_TECH -> StudioPalette(Color(0xFF060B14), Color(0xFF111D2B), Color(0xFF00F5D4), Color(0xFF00F5D4), Color(0xFFFF2A85), Color(0xFF00F5D4), Color.White, 12, Color(0xFF4C1D95))
+    PanguSkin.ORGANIC_SAGE_MINIMAL -> StudioPalette(Color(0xFFEDF1EC), Color(0xFFFAFBF9), Color(0xFF4A6B53), Color(0xFF4A6B53), Color(0xFFC86D51), Color(0xFFDCE5DA), Color(0xFF26352A), 18)
+    PanguSkin.PREMIUM_LUXURY_OBSIDIAN -> StudioPalette(Color(0xFF09090B), Color(0xFF121215), Color(0xFFD4AF37), Color(0xFF75B99A), Color(0xFFD58B7C), Color(0xFF5D4B25), Color(0xFFF4EBD0), 14)
+    PanguSkin.DYNAMIC_SWIPE_GESTURAL -> StudioPalette(Color(0xFF0D1326), Color(0xFF192544), Color(0xFF35D9F5), Color(0xFF4ADEB0), Color(0xFFFF7A9E), Color(0xFF4F70D8), Color.White, 20, Color(0xFF7549D8))
+}
+
+@Composable
+fun ThemeStudioScreen(
+    modifier: Modifier = Modifier,
+    onSettingsChanged: (PanguThemeSettings) -> Unit = {}
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    val settings by PanguThemeSettingsStore.settings(context)
+        .collectAsState(initial = PanguThemeSettings())
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Theme Studio", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text(
+                "Make Pangu feel like yours. Visual style, motion and writing tone are independent.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            StudioSectionTitle("Visual skins", "11 styles · tap a phone to preview and apply")
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                PanguSkin.entries.forEach { skin ->
+                    SkinPreviewCard(
+                        skin = skin,
+                        selected = settings.skin == skin,
+                        onClick = {
+                            scope.launch {
+                                PanguThemeSettingsStore.saveSkin(context, skin)
+                                onSettingsChanged(settings.copy(skin = skin))
+                            }
+                        }
+                    )
+                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            StudioSectionTitle("Animation mode", "Choose how cards and flows respond")
+            StudioSegmentedSelector(
+                items = PanguMotionMode.entries,
+                selected = settings.motionMode,
+                label = { it.displayName },
+                onSelected = { mode ->
+                    scope.launch {
+                        PanguThemeSettingsStore.saveMotionMode(context, mode)
+                        onSettingsChanged(settings.copy(motionMode = mode))
+                    }
+                }
+            )
+            Text(
+                when (settings.motionMode) {
+                    PanguMotionMode.STANDARD -> "Crisp transitions and steady balance updates."
+                    PanguMotionMode.GESTURAL_SWIPE -> "Swipe-oriented cards and interactive split gestures."
+                    PanguMotionMode.TRAJECTORY_FLOW -> "Animated debt routes and receipt-to-member flows."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            StudioSectionTitle("AI copy persona", "Change the voice Pangu uses")
+            StudioSegmentedSelector(
+                items = PanguPersona.entries,
+                selected = settings.persona,
+                label = { it.displayName },
+                onSelected = { persona ->
+                    scope.launch {
+                        PanguThemeSettingsStore.savePersona(context, persona)
+                        onSettingsChanged(settings.copy(persona = persona))
+                    }
+                }
+            )
+            ReminderPreviewBubble(persona = settings.persona, palette = studioPalette(settings.skin))
+        }
+    }
+}
+
+@Composable
+private fun StudioSectionTitle(title: String, subtitle: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun SkinPreviewCard(
+    skin: PanguSkin,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val palette = studioPalette(skin)
+    Column(
+        modifier = Modifier
+            .width(174.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.08f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
+            .border(
+                width = if (selected) 2.dp else 1.dp,
+                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                shape = RoundedCornerShape(22.dp)
+            )
+            .clickable(onClick = onClick)
+            .padding(9.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(226.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(Brush.verticalGradient(listOf(palette.gradientEnd, palette.background)))
+                .padding(9.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Pangu", color = palette.text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.weight(1f))
+                    Box(Modifier.size(6.dp).clip(CircleShape).background(palette.accent))
+                }
+                Column(
+                    modifier = Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape((palette.radius / 2).dp))
+                        .background(palette.card)
+                        .padding(9.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text("TOTAL BALANCE", color = palette.text.copy(alpha = .65f), fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                    Text("₹4,850.00", color = palette.text, fontSize = 16.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+                    Text("Across 3 groups", color = palette.text.copy(alpha = .65f), fontSize = 8.sp)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    MiniBalanceTile("OWED", "₹2,400", palette.owed, palette)
+                    MiniBalanceTile("YOU OWE", "₹850", palette.owe, palette)
+                }
+                Column(
+                    modifier = Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape((palette.radius / 2).dp))
+                        .background(palette.card)
+                        .padding(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Text("RECENT ACTIVITY", color = palette.text.copy(alpha = .65f), fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                    repeat(2) { index ->
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Box(Modifier.size(17.dp).clip(CircleShape).background(palette.accent.copy(alpha = .2f)))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(if (index == 0) "Dinner" else "Groceries", color = palette.text, fontSize = 8.sp, maxLines = 1)
+                                Text("Today", color = palette.text.copy(alpha = .6f), fontSize = 6.sp)
+                            }
+                            Text(if (index == 0) "₹650" else "₹420", color = palette.text, fontSize = 8.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+                        }
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                Box(
+                    Modifier.fillMaxWidth().height(22.dp).clip(RoundedCornerShape(8.dp))
+                        .background(palette.accent),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("View group", color = if (skin == PanguSkin.PLAYFUL_NEO_BRUTALIST || skin == PanguSkin.CLEAN_LIGHT_BENTO || skin == PanguSkin.SWISS_EDITORIAL || skin == PanguSkin.SOFT_PASTEL_ELEVATED || skin == PanguSkin.ORGANIC_SAGE_MINIMAL) Color(0xFF101820) else palette.background, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(skin.displayName, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(skin.description, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (selected) {
+                Box(Modifier.size(9.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiniBalanceTile(
+    title: String,
+    amount: String,
+    amountColor: Color,
+    palette: StudioPalette
+) {
+    Column(
+        modifier = Modifier.weight(1f)
+            .clip(RoundedCornerShape(9.dp))
+            .background(palette.card)
+            .padding(7.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        Text(title, color = palette.text.copy(alpha = .6f), fontSize = 6.sp, fontWeight = FontWeight.Bold)
+        Text(amount, color = amountColor, fontSize = 9.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, maxLines = 1)
+    }
+}
+
+@Composable
+private fun <T> StudioSegmentedSelector(
+    items: List<T>,
+    selected: T,
+    label: (T) -> String,
+    onSelected: (T) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .55f))
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        items.forEach { item ->
+            val isSelected = item == selected
+            Box(
+                modifier = Modifier.weight(1f)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent)
+                    .clickable { onSelected(item) }
+                    .padding(horizontal = 5.dp, vertical = 11.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    label(item),
+                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 11.sp,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReminderPreviewBubble(persona: PanguPersona, palette: StudioPalette) {
+    val message = when (persona) {
+        PanguPersona.PROFESSIONAL_STANDARD -> "Hi! A friendly reminder to settle your ₹450 group payment when you get a moment."
+        PanguPersona.AI_DIPLOMAT -> "A gentle diplomatic ping: ₹450 is still pending. Friendship Health Meter: 94%. No pressure!"
+        PanguPersona.SPACE_BOUNTY -> "⚠ Wanted in 3 Sectors. ₹450 Black Hole Debt detected. Deploy Photon Nudge!"
+        PanguPersona.ZERO_CLICK_AUTOPILOT -> "Auto-Pilot Active: ₹450 settlement identified. Tap to complete the UPI transfer."
+        PanguPersona.FRIENDSHIP_SHIELD -> "Tiny ₹450 reminder. Drama Level: 0.0%. Friendship remains fully protected."
+    }
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+        shape = RoundedCornerShape(18.dp)
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("LIVE MESSAGE PREVIEW", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.weight(1f))
+                Text("₹450", style = MaterialTheme.typography.labelLarge, color = palette.accent, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+            }
+            Row(horizontalArrangement = Arrangement.Start) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(0.92f)
+                        .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 16.dp, bottomEnd = 16.dp, bottomStart = 16.dp))
+                        .background(palette.card)
+                        .border(1.dp, palette.border.copy(alpha = .65f), RoundedCornerShape(topStart = 4.dp, topEnd = 16.dp, bottomEnd = 16.dp, bottomStart = 16.dp))
+                        .padding(13.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text("Pangu · UPI reminder", color = palette.accent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                    Text(message, color = palette.text, style = MaterialTheme.typography.bodyMedium)
+                    Text("Preview only · not sent", color = palette.text.copy(alpha = .6f), style = MaterialTheme.typography.labelSmall, fontStyle = FontStyle.Italic)
+                }
+            }
+        }
+    }
+}
