@@ -46,11 +46,23 @@ fun GroupActivitySection(
     memberEvents: List<MemberEvent>,
     expenseEvents: List<ExpenseEvent>,
     customActivityEvents: List<CustomActivityEvent>,
-    settlements: List<Settlement>
+    settlements: List<Settlement>,
+    members: List<Friend>
 ) {
     val dateTimeFormat = remember { SimpleDateFormat("dd MMM yyyy • hh:mm a", Locale.getDefault()) }
     val dateFormat = remember { SimpleDateFormat("dd MMM yyyy", Locale.getDefault()) }
-    val entries = remember(memberEvents, expenseEvents, customActivityEvents, settlements) {
+    val memberNames = remember(members) { members.associate { it.uid to it.name }.filterValues { it.isNotBlank() } }
+    fun displayMember(key: Any?): String {
+        val raw = key?.toString().orEmpty()
+        return memberNames[raw] ?: members.firstOrNull { it.name == raw }?.name ?: raw.ifBlank { "Unknown member" }
+    }
+    fun formatShares(value: Any?): String {
+        val shares = value as? Map<*, *> ?: return value?.toString() ?: "—"
+        return shares.entries.joinToString(", ") { (memberId, share) ->
+            "${displayMember(memberId)}: ₹${"%.2f".format((share as? Number)?.toDouble() ?: 0.0)}"
+        }.ifBlank { "—" }
+    }
+    val entries = remember(memberEvents, expenseEvents, customActivityEvents, settlements, members) {
         buildList {
             memberEvents.forEach { event ->
                 val headline = when (event.action) {
@@ -82,7 +94,7 @@ fun GroupActivitySection(
                     details += "Expense date: ${expenseDate?.let { dateFormat.format(Date(it)) } ?: "—"}"
                     val shares = snapshot["shares"] as? Map<*, *>
                     shares?.forEach { (member, share) ->
-                        details += "Share • $member: ₹${"%.2f".format((share as? Number)?.toDouble() ?: 0.0)}"
+                        details += "Share • ${displayMember(member)}: ₹${"%.2f".format((share as? Number)?.toDouble() ?: 0.0)}"
                     }
                 }
                 if (event.action == "edited" && event.before.isNotEmpty()) {
@@ -98,11 +110,13 @@ fun GroupActivitySection(
                         val oldValue = when (label) {
                             "Amount" -> "₹${"%.2f".format((before as? Number)?.toDouble() ?: 0.0)}"
                             "Date" -> (before as? Number)?.toLong()?.let { dateFormat.format(Date(it)) } ?: "—"
+                            "Member shares" -> formatShares(before)
                             else -> before?.toString() ?: "—"
                         }
                         val newValue = when (label) {
                             "Amount" -> "₹${"%.2f".format((after as? Number)?.toDouble() ?: 0.0)}"
                             "Date" -> (after as? Number)?.toLong()?.let { dateFormat.format(Date(it)) } ?: "—"
+                            "Member shares" -> formatShares(after)
                             else -> after?.toString() ?: "—"
                         }
                         details += "$label: $oldValue → $newValue"
