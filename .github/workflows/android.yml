@@ -46,7 +46,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Pangu-debug-APK
-          path: SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/main/debug/Pangu.apk
+          path: SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/standard/debug/Pangu.apk
           if-no-files-found: error
 
       - name: Build side-by-side preview APK
@@ -70,4 +70,4 @@ jobs:
           name: Pangu Android build ${{ github.run_number }}
           make_latest: true
           files: |
-            SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/main/debug/Pangu.apk
+            SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/standard/debug/Pangu.apk
