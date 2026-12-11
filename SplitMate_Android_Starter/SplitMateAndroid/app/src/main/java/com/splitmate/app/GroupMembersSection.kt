@@ -37,7 +37,9 @@ fun GroupMembersSection(
     onCopyInvite: () -> Unit,
     onAddFromContacts: () -> Unit,
     onRemoveMember: (Friend) -> Unit,
-    onRejoinMember: (Friend) -> Unit
+    onRejoinMember: (Friend) -> Unit,
+    onPayViaUpi: (SettlementSuggestion) -> Unit = {},
+    onWhatsAppNudge: (SettlementSuggestion, PanguPersona) -> Unit = { _, _ -> }
 ) {
     Text("${group.members.size} members • $expenseCount expenses", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
     OutlinedCard(Modifier.fillMaxWidth()) {
@@ -60,12 +62,17 @@ fun GroupMembersSection(
         }
     }
     Text("Members", style = MaterialTheme.typography.titleLarge)
+    val memberSettlementSuggestions = DebtSimplifier.suggestions(group.members + formerMembers, balances)
     Text(
         "Every active member can manage membership in this group.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.secondary
     )
     group.members.forEach { member ->
+        val actionSuggestion = memberSettlementSuggestions.firstOrNull { suggestion ->
+            (suggestion.from.uid == currentUid && suggestion.to.uid == member.uid) ||
+                (suggestion.to.uid == currentUid && suggestion.from.uid == member.uid)
+        }
         Card(Modifier.fillMaxWidth()) {
             Row(
                 Modifier.fillMaxWidth().padding(12.dp),
@@ -80,6 +87,19 @@ fun GroupMembersSection(
                         else if (balance < -.01) "Owes ₹${"%.2f".format(abs(balance))}"
                         else "Settled"
                     )
+                    if (actionSuggestion != null) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (actionSuggestion.from.uid == currentUid) {
+                                OutlinedButton(enabled = !busy, onClick = { onPayViaUpi(actionSuggestion) }) {
+                                    Text("Pay via UPI")
+                                }
+                            } else {
+                                OutlinedButton(enabled = !busy, onClick = {
+                                    onWhatsAppNudge(actionSuggestion, LocalPanguPersona.current)
+                                }) { Text("WhatsApp Nudge") }
+                            }
+                        }
+                    }
                 }
                 if (member.uid != currentUid) {
                     TextButton(enabled = !busy, onClick = { onRemoveMember(member) }) {
