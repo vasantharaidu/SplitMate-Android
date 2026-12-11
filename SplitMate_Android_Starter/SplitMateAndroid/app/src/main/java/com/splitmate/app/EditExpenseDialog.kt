@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -92,11 +95,38 @@ fun EditExpenseDialog(
     val timeFormat = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
     val memberIds = (members.map { it.uid } + expense.shares.keys).distinct()
 
-    AlertDialog(
+    Dialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text("Edit expense") },
-        text = {
-            Column(
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth().fillMaxHeight(0.96f),
+            shape = MaterialTheme.shapes.extraLarge,
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 6.dp
+        ) {
+            Column(Modifier.fillMaxSize()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Edit expense", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text("Update details and member shares", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    TextButton(enabled = !busy, onClick = onDismiss) { Text("Close") }
+                }
+                HorizontalDivider()
+                Column(
+                    modifier = Modifier.weight(1f).fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                Column(
                 modifier = Modifier.fillMaxWidth().heightIn(max = 620.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
@@ -116,10 +146,10 @@ fun EditExpenseDialog(
 
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             OutlinedButton(onClick = { showDatePicker = true }, enabled = !busy, modifier = Modifier.weight(1.1f), contentPadding = PaddingValues(8.dp)) {
-                                Text("Date\n${dateFormat.format(Date(expenseDateMillis))}", style = MaterialTheme.typography.labelMedium)
+                                Text("Date\n    ${dateFormat.format(Date(expenseDateMillis))}", style = MaterialTheme.typography.labelMedium)
                             }
                             OutlinedButton(onClick = { showTimePicker = true }, enabled = !busy, modifier = Modifier.weight(0.9f), contentPadding = PaddingValues(8.dp)) {
-                                Text("Time\n${timeFormat.format(Date(expenseDateMillis))}", style = MaterialTheme.typography.labelMedium)
+                                Text("Time\n    ${timeFormat.format(Date(expenseDateMillis))}", style = MaterialTheme.typography.labelMedium)
                             }
                         }
 
@@ -178,10 +208,27 @@ fun EditExpenseDialog(
                     }
                 )
             }
-        },
-        confirmButton = { TextButton(enabled = !busy && canSave, onClick = { showSaveConfirmation = true }) { Text("Save changes") } },
-        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text("Cancel") } }
-    )
+                }
+                HorizontalDivider()
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        enabled = !busy,
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                    ) { Text("Cancel") }
+                    Button(
+                        enabled = !busy && canSave,
+                        onClick = { showSaveConfirmation = true },
+                        modifier = Modifier.weight(1.35f).heightIn(min = 48.dp)
+                    ) { Text("Save changes") }
+                }
+            }
+        }
+    }
     if (showSaveConfirmation) {
         AlertDialog(
             onDismissRequest = { if (!busy) showSaveConfirmation = false },
