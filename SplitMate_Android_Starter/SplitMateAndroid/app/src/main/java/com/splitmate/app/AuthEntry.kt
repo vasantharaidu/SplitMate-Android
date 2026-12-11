@@ -16,6 +16,7 @@ import com.google.firebase.auth.PhoneAuthCredential
 import com.google.firebase.auth.PhoneAuthOptions
 import com.google.firebase.auth.PhoneAuthProvider
 import com.google.firebase.auth.UserProfileChangeRequest
+import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import java.util.concurrent.TimeUnit
@@ -114,6 +115,7 @@ private fun PanguAuthScreen(onAuthenticated: () -> Unit) {
             return
         }
         if (!normalizedEmail.contains("@")) { error = "Enter a valid email address."; return }
+        if (!dateOfBirth.matches(Regex("^\\d{4}-\\d{2}-\\d{2}$"))) { error = "Enter your date of birth in YYYY-MM-DD format."; return }
         if (password.length < 6) { error = "Password must contain at least 6 characters."; return }
         if (otp != "000000") { error = "Use the temporary access code 000000."; return }
 
@@ -133,6 +135,19 @@ private fun PanguAuthScreen(onAuthenticated: () -> Unit) {
                     ?: throw IllegalStateException("Could not create your Pangu account.")
                 linked.updateProfile(
                     UserProfileChangeRequest.Builder().setDisplayName(displayName.trim()).build()
+                ).await()
+                FirebaseFirestore.getInstance().collection("users").document(linked.uid).set(
+                    mapOf(
+                        "uid" to linked.uid,
+                        "displayName" to displayName.trim(),
+                        "email" to normalizedEmail,
+                        "mobileNumber" to phone.trim(),
+                        "mobileVerified" to false,
+                        "dateOfBirth" to dateOfBirth.trim(),
+                        "emailVerified" to false,
+                        "createdAt" to System.currentTimeMillis(),
+                        "updatedAt" to System.currentTimeMillis()
+                    )
                 ).await()
                 linked.sendEmailVerification().await()
                 email = normalizedEmail
