@@ -2,6 +2,10 @@ package com.splitmate.app
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -14,6 +18,11 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -30,10 +39,14 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.splitmate.app.ui.components.GlassCard
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -83,66 +96,90 @@ fun EditExpenseDialog(
         title = { Text("Edit expense") },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                modifier = Modifier.fillMaxWidth().heightIn(max = 620.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Text("EXPENSE DETAILS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                OutlinedTextField(value = title, onValueChange = onTitleChange, label = { Text("Description") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = amount, onValueChange = onAmountChange, label = { Text("Total amount (₹)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                ExposedDropdownMenuBox(expanded = categoryMenu, onExpandedChange = { categoryMenu = it }) {
-                    OutlinedTextField(
-                        value = category, onValueChange = {}, readOnly = true,
-                        label = { Text("Category") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(categoryMenu) },
-                        modifier = Modifier.menuAnchor().fillMaxWidth()
-                    )
-                    ExposedDropdownMenu(expanded = categoryMenu, onDismissRequest = { categoryMenu = false }) {
-                        categories.distinct().forEach { item ->
-                            DropdownMenuItem(text = { Text(item) }, onClick = { onCategoryChange(item); categoryMenu = false })
+                Text("Make changes to this expense. Everyone in the group will see the updated details and activity history.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)),
+                    shape = MaterialTheme.shapes.extraLarge
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("TOTAL EXPENSE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        OutlinedTextField(
+                            value = amount,
+                            onValueChange = { value -> if (value.isEmpty() || (value.count { it == '.' } <= 1 && value.all { it.isDigit() || it == '.' } && (!value.contains('.') || value.substringAfter('.').length <= 2))) onAmountChange(value) },
+                            label = { Text("Amount") },
+                            prefix = { Text("₹", style = MaterialTheme.typography.headlineMedium) },
+                            textStyle = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text("Enter the full amount paid", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow), shape = MaterialTheme.shapes.large) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("EXPENSE DETAILS", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        OutlinedTextField(value = title, onValueChange = onTitleChange, label = { Text("Description") }, placeholder = { Text("e.g. Dinner, groceries, taxi") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        ExposedDropdownMenuBox(expanded = categoryMenu, onExpandedChange = { categoryMenu = it }) {
+                            OutlinedTextField(value = category, onValueChange = {}, readOnly = true, label = { Text("Category") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(categoryMenu) }, modifier = Modifier.menuAnchor().fillMaxWidth())
+                            ExposedDropdownMenu(expanded = categoryMenu, onDismissRequest = { categoryMenu = false }) {
+                                categories.distinct().forEach { item -> DropdownMenuItem(text = { Text(item) }, onClick = { onCategoryChange(item); categoryMenu = false }) }
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            OutlinedButton(onClick = { showDatePicker = true }, enabled = !busy, modifier = Modifier.weight(1.1f), contentPadding = PaddingValues(8.dp)) {
+                                Text("Date\n${dateFormat.format(Date(expenseDateMillis))}", style = MaterialTheme.typography.labelMedium)
+                            }
+                            OutlinedButton(onClick = { showTimePicker = true }, enabled = !busy, modifier = Modifier.weight(0.9f), contentPadding = PaddingValues(8.dp)) {
+                                Text("Time\n${timeFormat.format(Date(expenseDateMillis))}", style = MaterialTheme.typography.labelMedium)
+                            }
                         }
                     }
                 }
-                Text("Expense date", style = MaterialTheme.typography.labelMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    Button(onClick = { showDatePicker = true }, enabled = !busy, modifier = Modifier.weight(1.1f)) {
-                        Text("Date\n${dateFormat.format(Date(expenseDateMillis))}", style = MaterialTheme.typography.labelMedium)
-                    }
-                    Button(onClick = { showTimePicker = true }, enabled = !busy, modifier = Modifier.weight(0.9f)) {
-                        Text("Time\n${timeFormat.format(Date(expenseDateMillis))}", style = MaterialTheme.typography.labelMedium)
-                    }
-                }
-                Text("Paid by", style = MaterialTheme.typography.labelMedium)
-                Column {
-                    Button(onClick = { payerMenu = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                        Text(memberDisplayName(paidByUid))
-                    }
-                    DropdownMenu(expanded = payerMenu, onDismissRequest = { payerMenu = false }) {
-                        members.forEach { member ->
-                            DropdownMenuItem(text = { Text(member.name) }, onClick = { onPayerChange(member.uid); payerMenu = false })
+                Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow), shape = MaterialTheme.shapes.large) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("PAYMENT", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        Text("Who paid?", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        ExposedDropdownMenuBox(expanded = payerMenu, onExpandedChange = { payerMenu = it }) {
+                            OutlinedTextField(value = memberDisplayName(paidByUid), onValueChange = {}, readOnly = true, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(payerMenu) }, modifier = Modifier.menuAnchor().fillMaxWidth())
+                            ExposedDropdownMenu(expanded = payerMenu, onDismissRequest = { payerMenu = false }) {
+                                members.forEach { member -> DropdownMenuItem(text = { Text(member.name) }, onClick = { onPayerChange(member.uid); payerMenu = false }) }
+                            }
                         }
                     }
                 }
-                Text("MEMBER SHARES", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                memberIds.forEach { memberUid ->
-                    OutlinedTextField(
-                        value = shares[memberUid] ?: "",
-                        onValueChange = { onShareChange(memberUid, it) },
-                        label = { Text(memberDisplayName(memberUid)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow), shape = MaterialTheme.shapes.large) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("SPLIT DETAILS", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        Text("Edit each member's share below.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        memberIds.forEach { memberUid ->
+                            OutlinedTextField(
+                                value = shares[memberUid] ?: "",
+                                onValueChange = { value -> if (value.isEmpty() || (value.count { it == '.' } <= 1 && value.all { it.isDigit() || it == '.' } && (!value.contains('.') || value.substringAfter('.').length <= 2))) onShareChange(memberUid, value) },
+                                label = { Text(memberDisplayName(memberUid)) },
+                                prefix = { Text("₹") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                        HorizontalDivider()
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("Allocated", style = MaterialTheme.typography.titleSmall)
+                            Text("₹${"%.2f".format(totalShares)} / ₹${"%.2f".format(total)}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        }
+                        LinearProgressIndicator(progress = { if (total > 0) (totalShares / total).toFloat().coerceIn(0f, 1f) else 0f }, modifier = Modifier.fillMaxWidth())
+                        Text(
+                            if (kotlin.math.abs(difference) < 0.01) "All shares match the expense total."
+                            else if (difference > 0) "₹${"%.2f".format(difference)} still needs to be allocated."
+                            else "Shares exceed the expense by ₹${"%.2f".format(-difference)}.",
+                            color = if (kotlin.math.abs(difference) < 0.01) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
                 }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Allocated", style = MaterialTheme.typography.bodyMedium)
-                    Text("₹${"%.2f".format(totalShares)} / ₹${"%.2f".format(total)}", style = MaterialTheme.typography.titleSmall)
-                }
-                Text(
-                    if (kotlin.math.abs(difference) < 0.01) "Split total matches the expense."
-                    else if (difference > 0) "₹${"%.2f".format(difference)} remaining to allocate."
-                    else "₹${"%.2f".format(-difference)} over the expense total.",
-                    color = if (kotlin.math.abs(difference) < 0.01) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall
-                )
             }
         },
         confirmButton = { TextButton(enabled = !busy && canSave, onClick = { showSaveConfirmation = true }) { Text("Save changes") } },
