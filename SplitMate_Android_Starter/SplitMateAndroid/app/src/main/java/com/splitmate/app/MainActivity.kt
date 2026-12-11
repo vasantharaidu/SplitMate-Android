@@ -471,7 +471,9 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                         g.members.forEach { m ->
                             OutlinedTextField(customShares[m.uid].orEmpty(), { v -> if (v.isEmpty() || v.matches(Regex("^[0-9]*(\\.[0-9]{0,2})?$"))) customShares = customShares + (m.uid to v) }, label = { Text("${m.name} • ${if (customMode == "Percentage") "%" else "₹"}") }, modifier = Modifier.fillMaxWidth())
                         }
-                        Text("Total entered: ${"%.2f".format                    Button(enabled = !busy && title.isNotBlank() && total > 0 && valid && payerId.isNotBlank(), onClick = { confirmAddExpense = true }, modifier = Modifier.fillMaxWidth()) { Text("＋ Add expense") }
+                        Text("Total entered: ${"%.2f".format(entered)} / ${"%.2f".format(expected)}")
+                    }
+                    Button(enabled = !busy && title.isNotBlank() && total > 0 && valid && payerId.isNotBlank(), onClick = { confirmAddExpense = true }, modifier = Modifier.fillMaxWidth()) { Text("＋ Add expense") }
                     if (confirmAddExpense) AlertDialog(
                         onDismissRequest = { confirmAddExpense = false },
                         title = { Text("Confirm expense") },
@@ -479,25 +481,24 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>) {
                         confirmButton = { TextButton(onClick = {
                             confirmAddExpense = false
                             scope.launch {
-                            busy = true
-                            try {
-                                val shares = if (splitMode == "Equal") {
-                                    val each = total / g.members.size
-                                    g.members.mapIndexed { i, m -> m.uid to if (i == g.members.lastIndex) total - each * i else each }.toMap()
-                                } else g.members.map { m ->
-                                    val v = customShares[m.uid]?.toDoubleOrNull() ?: error("Enter ${m.name}'s share")
-                                    m.uid to if (customMode == "Percentage") total * v / 100 else v
-                                }.toMap()
-                                require(abs(shares.values.sum() - total) < .02) { "Shares must equal the expense total." }
-                                db.collection("groups").document(g.id).collection("expenses").add(mapOf("title" to title.trim(), "amount" to total, "paidBy" to payerId, "paidByName" to payerName, "shares" to shares, "category" to category, "createdAt" to System.currentTimeMillis())).await()
-                                title = ""; amountText = ""; customShares = emptyMap(); refreshGroupData(g); message = "Expense saved"
-                            } catch (e: Exception) { message = "Save failed: ${e.localizedMessage}" }
-                            busy = false
+                                busy = true
+                                try {
+                                    val shares = if (splitMode == "Equal") {
+                                        val each = total / g.members.size
+                                        g.members.mapIndexed { i, m -> m.uid to if (i == g.members.lastIndex) total - each * i else each }.toMap()
+                                    } else g.members.map { m ->
+                                        val v = customShares[m.uid]?.toDoubleOrNull() ?: error("Enter ${m.name}'s share")
+                                        m.uid to if (customMode == "Percentage") total * v / 100 else v
+                                    }.toMap()
+                                    require(abs(shares.values.sum() - total) < .02) { "Shares must equal the expense total." }
+                                    db.collection("groups").document(g.id).collection("expenses").add(mapOf("title" to title.trim(), "amount" to total, "paidBy" to payerId, "paidByName" to payerName, "shares" to shares, "category" to category, "createdAt" to System.currentTimeMillis())).await()
+                                    title = ""; amountText = ""; customShares = emptyMap(); refreshGroupData(g); message = "Expense saved"
+                                } catch (e: Exception) { message = "Save failed: ${e.localizedMessage}" }
+                                busy = false
                             }
                         }) { Text("Confirm add") } },
                         dismissButton = { TextButton(onClick = { confirmAddExpense = false }) { Text("Cancel") } }
                     )
-, modifier = Modifier.fillMaxWidth()) { Text("＋ Add expense") }
                     Text("Settle up", style = MaterialTheme.typography.titleLarge)
                     val suggestions = settleSuggestions(g.members, balances)
                     if (suggestions.isEmpty()) Text("All balances are settled.")
