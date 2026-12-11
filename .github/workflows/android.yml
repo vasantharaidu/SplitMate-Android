@@ -5,6 +5,7 @@ on:
   pull_request:
     branches:
       - main
+      - feat/pangu-product-redesign
   push:
     branches:
       - main
