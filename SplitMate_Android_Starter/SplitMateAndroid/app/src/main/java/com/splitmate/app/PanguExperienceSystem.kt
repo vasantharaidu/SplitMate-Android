@@ -85,21 +85,24 @@ fun panguExperienceFor(settings: PanguThemeSettings): PanguExperience {
         PanguSkin.ORGANIC_SAGE_MINIMAL -> listOf(Color(0xFFEDF1EC), Color(0xFFFAFBF9), Color(0xFF4A6B53), Color(0xFFDCE5DA))
         PanguSkin.PREMIUM_LUXURY_OBSIDIAN -> listOf(Color(0xFF09090B), Color(0xFF121215), Color(0xFFD4AF37), Color(0xFF5D4B25))
         PanguSkin.DYNAMIC_SWIPE_GESTURAL -> listOf(Color(0xFF0D1326), Color(0xFF192544), Color(0xFF35D9F5), Color(0xFF4F70D8))
+        PanguSkin.AURORA_GLASS -> listOf(Color(0xFF101827), Color(0xCC26364A), Color(0xFF8BE9E1), Color(0xFF463B78))
+        PanguSkin.EDITORIAL_LEDGER -> listOf(Color(0xFFF1EEE7), Color(0xFFFAF8F2), Color(0xFF294C45), Color(0xFFD6D0C5))
+        PanguSkin.NEON_PULSE -> listOf(Color(0xFF090B18), Color(0xFF171A2D), Color(0xFFFF4FD8), Color(0xFF51406D))
+        PanguSkin.FRIENDLY_CANVAS -> listOf(Color(0xFFFFF5EC), Color(0xFFFFFCF8), Color(0xFF6B7FA6), Color(0xFFEEDFD3))
         else -> listOf(Color(0xFF0B1120), Color(0xFF202D40), Color(0xFF22D3EE), Color(0x66FFFFFF))
     }
     val font = when (skin) {
-        PanguSkin.SWISS_EDITORIAL -> FontFamily.Serif
-        PanguSkin.CYBERPUNK_NEON_TECH, PanguSkin.NEO_BANK_DARK -> FontFamily.Monospace
-        PanguSkin.PLAYFUL_NEO_BRUTALIST, PanguSkin.SOFT_PASTEL_ELEVATED -> FontFamily.Cursive
+        PanguSkin.SWISS_EDITORIAL, PanguSkin.EDITORIAL_LEDGER -> FontFamily.Serif
+        PanguSkin.CYBERPUNK_NEON_TECH, PanguSkin.NEO_BANK_DARK, PanguSkin.NEON_PULSE -> FontFamily.Monospace
+        PanguSkin.PLAYFUL_NEO_BRUTALIST, PanguSkin.SOFT_PASTEL_ELEVATED, PanguSkin.FRIENDLY_CANVAS -> FontFamily.Cursive
         else -> FontFamily.SansSerif
     }
-    val layout = when (skin) {
-        PanguSkin.CLEAN_LIGHT_BENTO, PanguSkin.PLAYFUL_NEO_BRUTALIST -> PanguLayoutStyle.BENTO_GRID
-        PanguSkin.VIBRANT_GRADIENT_HERO -> PanguLayoutStyle.COLLAPSING_HERO_SHEET
-        PanguSkin.SWISS_EDITORIAL, PanguSkin.ORGANIC_SAGE_MINIMAL -> PanguLayoutStyle.COMPACT_LEDGER
-        PanguSkin.CYBERPUNK_NEON_TECH -> PanguLayoutStyle.CHART_DASHBOARD
-        PanguSkin.DYNAMIC_SWIPE_GESTURAL -> PanguLayoutStyle.SWIPE_DECK_RADIAL
-        else -> PanguLayoutStyle.BENTO_GRID
+    val layout = when (settings.layoutMode) {
+        PanguLayoutMode.BENTO_GRID -> PanguLayoutStyle.BENTO_GRID
+        PanguLayoutMode.CHART_DASHBOARD -> PanguLayoutStyle.CHART_DASHBOARD
+        PanguLayoutMode.HERO_SHEET -> PanguLayoutStyle.COLLAPSING_HERO_SHEET
+        PanguLayoutMode.COMPACT_LEDGER -> PanguLayoutStyle.COMPACT_LEDGER
+        PanguLayoutMode.SWIPE_DECK -> PanguLayoutStyle.SWIPE_DECK_RADIAL
     }
     val motion = when (settings.motionMode) {
         PanguMotionMode.GESTURAL_SWIPE -> PanguMotionSpec.KINETIC_SWIPE_FLOW
@@ -107,9 +110,9 @@ fun panguExperienceFor(settings: PanguThemeSettings): PanguExperience {
         PanguMotionMode.STANDARD -> if (skin == PanguSkin.SWISS_EDITORIAL) PanguMotionSpec.CRISP_EDITORIAL_SNAP else PanguMotionSpec.FLUID_SPRING
     }
     val nav = when (skin) {
-        PanguSkin.CYBERPUNK_NEON_TECH -> PanguNavChrome.CYBER_HUD_DOCK
-        PanguSkin.SWISS_EDITORIAL, PanguSkin.ORGANIC_SAGE_MINIMAL -> PanguNavChrome.HAIRLINE_MINIMAL_TABS
-        PanguSkin.CLEAN_LIGHT_BENTO -> PanguNavChrome.SOLID_DOCKED_BAR
+        PanguSkin.CYBERPUNK_NEON_TECH, PanguSkin.NEON_PULSE -> PanguNavChrome.CYBER_HUD_DOCK
+        PanguSkin.SWISS_EDITORIAL, PanguSkin.ORGANIC_SAGE_MINIMAL, PanguSkin.EDITORIAL_LEDGER -> PanguNavChrome.HAIRLINE_MINIMAL_TABS
+        PanguSkin.CLEAN_LIGHT_BENTO, PanguSkin.FRIENDLY_CANVAS -> PanguNavChrome.SOLID_DOCKED_BAR
         else -> PanguNavChrome.FLOATING_GLASS_PILL
     }
     val persona = when (settings.persona) {
