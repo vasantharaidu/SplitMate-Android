@@ -17,6 +17,21 @@ sealed interface UpiResult {
 }
 
 object PanguIntentHelper {
+    /** Accept only a standard UPI pay QR and extract its receiver VPA. */
+    fun extractVpaFromQr(rawValue: String?): String? {
+        if (rawValue.isNullOrBlank()) return null
+        return runCatching {
+            val uri = Uri.parse(rawValue.trim())
+            if (!uri.scheme.equals("upi", ignoreCase = true) ||
+                !uri.host.equals("pay", ignoreCase = true)
+            ) return null
+            uri.getQueryParameter("pa")?.trim()?.takeIf { isValidUpiId(it) }
+        }.getOrNull()
+    }
+
+    fun isValidUpiId(value: String): Boolean =
+        value.length in 3..100 && Regex("^[A-Za-z0-9.\\-_]{2,}@[A-Za-z0-9]{2,}$").matches(value.trim())
+
     fun buildUpiPayIntent(
         payeeUpiId: String,
         payeeName: String,
