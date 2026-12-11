@@ -1286,7 +1286,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
             successorUid = leaveSuccessorUid,
             busy = busy,
             onSuccessorChange = { leaveSuccessorUid = it },
-            onConfirm = {
+            onConfirm = { reason ->
                 scope.launch {
                     busy = true
                     try {
@@ -1295,7 +1295,8 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                             groupId = group.id,
                             uid = uid,
                             fallbackMemberName = myName,
-                            successorUid = leaveSuccessorUid
+                            successorUid = leaveSuccessorUid,
+                            reason = reason
                         )
                         activeDialog = PanguDialogState.None
                         val remaining = refreshGroups()
@@ -1326,7 +1327,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
         RemoveMemberDialog(
             member = target,
             busy = busy,
-            onConfirm = {
+            onConfirm = { reason ->
                 activeDialog = PanguDialogState.None
                 scope.launch {
                     busy = true
@@ -1335,7 +1336,8 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                         repository.removeMember(
                             group.id, uid,
                             group.members.firstOrNull { it.uid == uid }?.name ?: myName,
-                            target
+                            target,
+                            reason
                         )
                         val updated = refreshGroups().firstOrNull { it.id == group.id } ?: error("Group refresh failed")
                         selected = updated
