@@ -67,7 +67,7 @@ fun PanguAnimatedCurrency(amountPaise: Long, modifier: Modifier = Modifier) {
         label = "panguCurrency",
         modifier = modifier
     ) { value ->
-        Text(value, fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold)
+        Text(value, style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold))
     }
 }
 
