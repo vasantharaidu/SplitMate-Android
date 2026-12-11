@@ -97,7 +97,8 @@ class PanguChatRepository(private val db: FirebaseFirestore = FirebaseFirestore.
             tx.update(group, mapOf(
                 "netBalances" to balances,
                 "totalSpendPaise" to totalSpend,
-                "processedTransactions" to processedNext
+                "processedTransactions" to processedNext,
+                "lastExpenseMessageId" to expense.id
             ))
             null
         }.await()
@@ -148,7 +149,8 @@ class PanguChatRepository(private val db: FirebaseFirestore = FirebaseFirestore.
             tx.set(messageRef, settlement.toHashMap())
             tx.update(group, mapOf(
                 "netBalances" to balances,
-                "processedTransactions" to (processed + (transactionKey to true))
+                "processedTransactions" to (processed + (transactionKey to true)),
+                "lastSettlementMessageId" to messageId
             ))
             true
         }.await()
