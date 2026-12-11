@@ -163,6 +163,11 @@ fun HybridSplitBreakdown(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
+                    }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Amount", modifier = Modifier.width(56.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.width(8.dp))
                         OutlinedTextField(
                             value = amountText,
@@ -179,7 +184,7 @@ fun HybridSplitBreakdown(
                             prefix = { Text("₹") }, singleLine = true,
                             textStyle = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            modifier = Modifier.width(132.dp).onFocusChanged { amountFocused = it.isFocused },
+                            modifier = Modifier.weight(1f).onFocusChanged { amountFocused = it.isFocused },
                             shape = RoundedCornerShape(12.dp)
                         )
                     }
