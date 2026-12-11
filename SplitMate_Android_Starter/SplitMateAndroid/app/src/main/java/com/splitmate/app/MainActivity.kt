@@ -55,6 +55,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.core.view.WindowCompat
 import androidx.compose.ui.unit.dp
+import com.google.android.gms.mlkit.codescanner.GmsBarcodeScanning
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.UserProfileChangeRequest
@@ -218,6 +219,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
     var updateDownloadUrl by remember { mutableStateOf("") }
     var pendingUpiSuggestion by remember { mutableStateOf<SettlementSuggestion?>(null) }
     var pendingUpiAmountPaise by remember { mutableStateOf(0L) }
+    var pendingUpiReceiptId by remember { mutableStateOf("") }
     var upiEntrySuggestion by remember { mutableStateOf<SettlementSuggestion?>(null) }
     var upiIdEntry by remember { mutableStateOf("") }
     var upiEntryChatRequest by remember { mutableStateOf<ChatMessage.SettlementRequest?>(null) }
@@ -241,8 +243,16 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                     busy = true
                     try {
                         val groupId = selected?.id ?: error("Open the group again before completing settlement.")
-                        repository.processSettlement(groupId, suggestion, uid, pendingUpiAmountPaise, parsed.upiTxnId)
-                        selected?.let { refreshGroupData(it) }
+                        repository.processSettlement(groupId, suggestion, uid, pendingUpiAmountPaise, pendingUpiReceiptId)
+                        val refreshedData = repository.getGroupData(groupId, baseCategories)
+                        categories = refreshedData.categories
+                        formerMembers = refreshedData.formerMembers
+                        memberEvents = refreshedData.memberEvents
+                        expenseEvents = refreshedData.expenseEvents
+                        customActivityEvents = refreshedData.customActivityEvents
+                        notificationReadAt = refreshedData.notificationReadAt
+                        expenses = refreshedData.expenses
+                        settlements = refreshedData.settlements
                         message = "UPI reports success. A settlement confirmation was sent to ${suggestion.to.name}; the recipient must confirm receipt before balances are cleared."
                     } catch (e: Exception) {
                         message = "Could not record the UPI settlement request: ${e.localizedMessage}"
@@ -488,12 +498,31 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
         } else {
             pendingUpiSuggestion = suggestion
             pendingUpiAmountPaise = amountPaise
+            pendingUpiReceiptId = UUID.randomUUID().toString()
             runCatching { upiPaymentLauncher.launch(intent) }
                 .onFailure {
                     pendingUpiSuggestion = null
                     message = "No compatible UPI app is available on this device."
                 }
         }
+    }
+
+    fun scanReceiverUpiQr() {
+        GmsBarcodeScanning.getClient(context).startScan()
+            .addOnSuccessListener { barcode ->
+                val vpa = PanguIntentHelper.extractVpaFromQr(barcode.rawValue)
+                val suggestion = upiEntrySuggestion
+                if (vpa == null) {
+                    message = "That QR code is not a valid UPI payment QR. Please scan the receiver's UPI QR."
+                } else if (suggestion != null) {
+                    upiIdEntry = vpa
+                    launchUpiPayment(suggestion, vpa)
+                    upiEntrySuggestion = null
+                }
+            }
+            .addOnFailureListener { error ->
+                message = "Could not scan the UPI QR: ${error.localizedMessage.orEmpty()}"
+            }
     }
 
     GlassMeshBackground(
@@ -1439,7 +1468,8 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
             title = { Text("Enter recipient UPI ID") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("This member has not saved a UPI ID. Enter or paste their VPA to continue.")
+                    Text("No UPI ID is saved for this receiver. Scan their UPI QR or enter their VPA.")
+                    OutlinedButton(onClick = { scanReceiverUpiQr() }, modifier = Modifier.fillMaxWidth()) { Text("Scan receiver UPI QR") }
                     OutlinedTextField(
                         value = upiIdEntry,
                         onValueChange = { upiIdEntry = it.trim() },
