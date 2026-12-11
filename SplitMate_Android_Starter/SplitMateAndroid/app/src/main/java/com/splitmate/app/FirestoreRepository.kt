@@ -73,7 +73,8 @@ class FirestoreRepository(
                 actorName = document.getString("actorName") ?: "Member",
                 targetUid = document.getString("targetUid") ?: "",
                 targetName = document.getString("targetName") ?: "Former member",
-                createdAt = document.getLong("createdAt") ?: 0L
+                createdAt = document.getLong("createdAt") ?: 0L,
+                reason = document.getString("reason") ?: ""
             )
         }
 
@@ -267,7 +268,8 @@ class FirestoreRepository(
             )).await()
     }
 
-    suspend fun removeMember(groupId: String, actorUid: String, actorName: String, target: Friend) {
+    suspend fun removeMember(groupId: String, actorUid: String, actorName: String, target: Friend, reason: String) {
+        require(reason.isNotBlank() && reason.trim().length <= 240) { "Add a short reason (up to 240 characters)." }
         val groupRef = firestore.collection("groups").document(groupId)
         val batch = firestore.batch()
         val eventRef = groupRef.collection("memberEvents").document()
@@ -283,6 +285,7 @@ class FirestoreRepository(
             "actorName" to actorName,
             "targetUid" to target.uid,
             "targetName" to target.name,
+            "reason" to reason.trim(),
             "createdAt" to System.currentTimeMillis()
         ))
         batch.commit().await()
@@ -467,8 +470,10 @@ class FirestoreRepository(
         groupId: String,
         uid: String,
         fallbackMemberName: String,
-        successorUid: String
+        successorUid: String,
+        reason: String
     ) {
+        require(reason.isNotBlank() && reason.trim().length <= 240) { "Add a short reason (up to 240 characters)." }
         val groupRef = firestore.collection("groups").document(groupId)
         val freshGroup = groupRef.get().await()
         require(freshGroup.exists()) { "This group no longer exists." }
@@ -519,6 +524,7 @@ class FirestoreRepository(
             "actorName" to leavingMemberName,
             "targetUid" to uid,
             "targetName" to leavingMemberName,
+            "reason" to reason.trim(),
             "createdAt" to System.currentTimeMillis()
         ))
         batch.commit().await()
