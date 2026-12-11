@@ -163,55 +163,20 @@ fun EditExpenseDialog(
                         }
                     }
                 }
-                Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow), shape = MaterialTheme.shapes.large) {
-                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("SPLIT DETAILS", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                        Text("Set the amount each member is responsible for.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("MEMBER", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
-                            Text("SHARE AMOUNT", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
+                HybridSplitBreakdown(
+                    members = memberIds.map { memberUid ->
+                        members.firstOrNull { it.uid == memberUid }
+                            ?: Friend(memberUid, memberDisplayName(memberUid))
+                    },
+                    totalAmountText = amount,
+                    initialAmounts = shares,
+                    lockInitialAmounts = true,
+                    onAllocationsChanged = { allocations, _ ->
+                        allocations.forEach { (memberUid, value) ->
+                            if (shares[memberUid] != value) onShareChange(memberUid, value)
                         }
-                        memberIds.forEach { memberUid ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    memberDisplayName(memberUid),
-                                    modifier = Modifier.weight(1f),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 2
-                                )
-                                OutlinedTextField(
-                                    value = shares[memberUid] ?: "",
-                                    onValueChange = { value -> if (value.isEmpty() || (value.count { it == '.' } <= 1 && value.all { it.isDigit() || it == '.' } && (!value.contains('.') || value.substringAfter('.').length <= 2))) onShareChange(memberUid, value) },
-                                    prefix = { Text("₹") },
-                                    singleLine = true,
-                                    textStyle = MaterialTheme.typography.bodyLarge,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                        }
-                        HorizontalDivider()
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("Allocated", style = MaterialTheme.typography.titleSmall)
-                            Text("₹${"%.2f".format(totalShares)} / ₹${"%.2f".format(total)}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        }
-                        LinearProgressIndicator(progress = { if (total > 0) (totalShares / total).toFloat().coerceIn(0f, 1f) else 0f }, modifier = Modifier.fillMaxWidth())
-                        Text(
-                            if (kotlin.math.abs(difference) < 0.01) "All shares match the expense total."
-                            else if (difference > 0) "₹${"%.2f".format(difference)} still needs to be allocated."
-                            else "Shares exceed the expense by ₹${"%.2f".format(-difference)}.",
-                            color = if (kotlin.math.abs(difference) < 0.01) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall
-                        )
                     }
-                }
+                )
             }
         },
         confirmButton = { TextButton(enabled = !busy && canSave, onClick = { showSaveConfirmation = true }) { Text("Save changes") } },
