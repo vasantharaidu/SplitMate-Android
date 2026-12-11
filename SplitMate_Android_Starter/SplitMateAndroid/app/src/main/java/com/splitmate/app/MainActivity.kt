@@ -55,7 +55,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.core.view.WindowCompat
 import androidx.compose.ui.unit.dp
-import com.google.android.gms.mlkit.codescanner.GmsBarcodeScanning
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.UserProfileChangeRequest
@@ -253,7 +253,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                         notificationReadAt = refreshedData.notificationReadAt
                         expenses = refreshedData.expenses
                         settlements = refreshedData.settlements
-                        message = "UPI reports success. A settlement confirmation was sent to ${suggestion.to.name}; the recipient must confirm receipt before balances are cleared."
+                        message = "Payment declaration recorded. Receipt created; ${suggestion.to.name} must confirm receipt before balances are cleared."
                     } catch (e: Exception) {
                         message = "Could not record the UPI settlement request: ${e.localizedMessage}"
                     } finally { busy = false; pendingUpiSuggestion = null }
@@ -856,10 +856,8 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                                     try {
                                         val profile = db.collection("users").document(suggestion.to.uid).get().await()
                                         val savedUpiId = profile.getString("upiId").orEmpty().trim()
-                                        if (savedUpiId.isBlank()) {
-                                            upiEntrySuggestion = suggestion
-                                            upiIdEntry = ""
-                                        } else launchUpiPayment(suggestion, savedUpiId)
+                                        upiEntrySuggestion = suggestion
+                                        upiIdEntry = savedUpiId
                                     } catch (e: Exception) {
                                         message = "Could not load the recipient's UPI details: ${e.localizedMessage}"
                                     }
@@ -1468,7 +1466,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
             title = { Text("Enter recipient UPI ID") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("No UPI ID is saved for this receiver. Scan their UPI QR or enter their VPA.")
+                    Text(if (upiIdEntry.isBlank()) "No UPI ID is saved for this receiver. Scan their UPI QR or enter their VPA." else "Receiver UPI ID loaded. Verify it, or scan their QR to use the VPA printed on it.")
                     OutlinedButton(onClick = { scanReceiverUpiQr() }, modifier = Modifier.fillMaxWidth()) { Text("Scan receiver UPI QR") }
                     OutlinedTextField(
                         value = upiIdEntry,
@@ -1480,7 +1478,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                 }
             },
             confirmButton = {
-                TextButton(enabled = upiIdEntry.contains("@"), onClick = {
+                TextButton(enabled = PanguIntentHelper.isValidUpiId(upiIdEntry), onClick = {
                     val chatRequest = upiEntryChatRequest
                     if (chatRequest != null) {
                         val chatViewModel = pendingChatUpiViewModel
