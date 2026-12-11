@@ -88,6 +88,8 @@ dependencies {
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.1")
     implementation("androidx.documentfile:documentfile:1.0.1")
+    // ZXing core generates QR locally; it adds no analytics, network calls, or permissions.
+    implementation("com.google.zxing:core:3.5.3")
 
     testImplementation("junit:junit:4.13.2")
 
