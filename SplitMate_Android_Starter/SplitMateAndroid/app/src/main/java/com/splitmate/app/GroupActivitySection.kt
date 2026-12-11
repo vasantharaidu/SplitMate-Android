@@ -1,24 +1,45 @@
 package com.splitmate.app
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.border
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import java.util.Date
 import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
+
+private data class ActivityTimelineEntry(
+    val id: String,
+    val timestamp: Long,
+    val category: String,
+    val headline: String,
+    val summary: String,
+    val amount: String? = null,
+    val details: List<String> = emptyList()
+)
 
 @Composable
 fun GroupActivitySection(
@@ -27,70 +48,41 @@ fun GroupActivitySection(
     customActivityEvents: List<CustomActivityEvent>,
     settlements: List<Settlement>
 ) {
-    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
-    Text("Membership activity", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
-    if (memberEvents.isEmpty()) {
-        Text("No membership changes yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-    memberEvents.forEach { event ->
-        Card(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f), RoundedCornerShape(18.dp)), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.68f))) {
-            Column(Modifier.padding(12.dp)) {
-                Text(
-                    when (event.action) {
-                        "removed" -> "${event.targetName} was removed"
-                        "left" -> "${event.targetName} left the group"
-                        else -> "${event.targetName} rejoined"
-                    },
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text("By ${event.actorName}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (event.reason.isNotBlank()) {
-                    Text("Reason: ${event.reason}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val dateTimeFormat = remember { SimpleDateFormat("dd MMM yyyy • hh:mm a", Locale.getDefault()) }
+    val dateFormat = remember { SimpleDateFormat("dd MMM yyyy", Locale.getDefault()) }
+    val entries = remember(memberEvents, expenseEvents, customActivityEvents, settlements) {
+        buildList {
+            memberEvents.forEach { event ->
+                val headline = when (event.action) {
+                    "removed" -> "${event.targetName} was removed"
+                    "left" -> "${event.targetName} left the group"
+                    else -> "${event.targetName} rejoined the group"
                 }
-                Text(
-                    SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(event.createdAt)),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                add(ActivityTimelineEntry(
+                    id = "member-${event.id}",
+                    timestamp = event.createdAt,
+                    category = "Members",
+                    headline = headline,
+                    summary = "By ${event.actorName}",
+                    details = listOfNotNull(event.reason.takeIf { it.isNotBlank() }?.let { "Reason: $it" })
+                ))
             }
-        }
-    }
-    Text("Expense activity", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
-    if (expenseEvents.isEmpty()) {
-        Text("No expense activity yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-    expenseEvents.forEach { event ->
-        Card(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f), RoundedCornerShape(18.dp)), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.68f))) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(
-                    when (event.action) {
-                        "added" -> "${event.actorName} added an expense"
-                        "edited" -> "${event.actorName} updated an expense"
-                        else -> "${event.actorName} deleted an expense"
-                    },
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    "${event.expenseTitle} • ₹${"%.2f".format(event.amount)} • ${event.category}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (event.action != "edited") {
-                    val snapshot = if (event.action == "added") event.after else event.before
-                    if (snapshot.isNotEmpty()) {
-                        val payer = snapshot["paidByName"] ?: snapshot["paidBy"] ?: "—"
-                        val expenseDate = (snapshot["createdAt"] as? Number)?.toLong()
-                        val dateText = expenseDate?.let {
-                            SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(it))
-                        } ?: "—"
-                        Text("Payer: $payer", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("Expense date: $dateText", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        val shares = snapshot["shares"] as? Map<*, *>
-                        shares?.forEach { (member, share) ->
-                            Text("Share • $member: ₹${"%.2f".format((share as? Number)?.toDouble() ?: 0.0)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
+            expenseEvents.forEach { event ->
+                val actionText = when (event.action) {
+                    "added" -> "added an expense"
+                    "edited" -> "updated an expense"
+                    else -> "deleted an expense"
+                }
+                val snapshot = if (event.action == "added") event.after else event.before
+                val details = mutableListOf<String>()
+                if (event.action != "edited" && snapshot.isNotEmpty()) {
+                    val payer = snapshot["paidByName"] ?: snapshot["paidBy"] ?: "—"
+                    val expenseDate = (snapshot["createdAt"] as? Number)?.toLong()
+                    details += "Paid by: $payer"
+                    details += "Expense date: ${expenseDate?.let { dateFormat.format(Date(it)) } ?: "—"}"
+                    val shares = snapshot["shares"] as? Map<*, *>
+                    shares?.forEach { (member, share) ->
+                        details += "Share • $member: ₹${"%.2f".format((share as? Number)?.toDouble() ?: 0.0)}"
                     }
                 }
                 if (event.action == "edited" && event.before.isNotEmpty()) {
@@ -103,48 +95,173 @@ fun GroupActivitySection(
                         Triple("Member shares", event.before["shares"], event.after["shares"])
                     ).filter { (_, before, after) -> before.toString() != after.toString() }
                     changedFields.forEach { (label, before, after) ->
-                        val oldValue = if (label == "Amount") "₹${"%.2f".format((before as? Number)?.toDouble() ?: 0.0)}"
-                            else if (label == "Date") SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date((before as? Number)?.toLong() ?: 0L))
-                            else before?.toString() ?: "—"
-                        val newValue = if (label == "Amount") "₹${"%.2f".format((after as? Number)?.toDouble() ?: 0.0)}"
-                            else if (label == "Date") SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date((after as? Number)?.toLong() ?: 0L))
-                            else after?.toString() ?: "—"
-                        Text("$label: $oldValue → $newValue", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        val oldValue = when (label) {
+                            "Amount" -> "₹${"%.2f".format((before as? Number)?.toDouble() ?: 0.0)}"
+                            "Date" -> (before as? Number)?.toLong()?.let { dateFormat.format(Date(it)) } ?: "—"
+                            else -> before?.toString() ?: "—"
+                        }
+                        val newValue = when (label) {
+                            "Amount" -> "₹${"%.2f".format((after as? Number)?.toDouble() ?: 0.0)}"
+                            "Date" -> (after as? Number)?.toLong()?.let { dateFormat.format(Date(it)) } ?: "—"
+                            else -> after?.toString() ?: "—"
+                        }
+                        details += "$label: $oldValue → $newValue"
                     }
                 }
-                Text(
-                    SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(event.createdAt)),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                add(ActivityTimelineEntry(
+                    id = "expense-${event.id}",
+                    timestamp = event.createdAt,
+                    category = "Expenses",
+                    headline = "${event.actorName} $actionText",
+                    summary = "${event.expenseTitle} • ${event.category}",
+                    amount = "₹${"%.2f".format(event.amount)}",
+                    details = details
+                ))
+            }
+            settlements.forEach { settlement ->
+                add(ActivityTimelineEntry(
+                    id = "settlement-${settlement.id}",
+                    timestamp = settlement.createdAt,
+                    category = "Settlements",
+                    headline = "${settlement.fromName} paid ${settlement.toName}",
+                    summary = if (settlement.status == "pending") "Settlement pending confirmation" else "Settlement recorded",
+                    amount = "₹${"%.2f".format(settlement.amount)}",
+                    details = listOfNotNull(
+                        settlement.status.takeIf { it.isNotBlank() }?.let { "Status: ${it.replaceFirstChar { c -> c.uppercase() }}" }
+                    )
+                ))
+            }
+            customActivityEvents.forEach { event ->
+                add(ActivityTimelineEntry(
+                    id = "note-${event.id}",
+                    timestamp = event.createdAt,
+                    category = "Updates",
+                    headline = event.note,
+                    summary = "Posted by ${event.actorName}"
+                ))
+            }
+        }.sortedByDescending { it.timestamp }
+    }
+
+    val filters = listOf("All", "Expenses", "Members", "Settlements", "Updates")
+    var selectedFilter by remember { mutableStateOf("All") }
+    val visibleEntries = if (selectedFilter == "All") entries else entries.filter { it.category == selectedFilter }
+
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Group activity", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+            Text(
+                if (entries.isEmpty()) "Updates and changes shared with this group will appear here."
+                else "${entries.size} ${if (entries.size == 1) "update" else "updates"} • newest first",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            filters.forEach { filter ->
+                val count = if (filter == "All") entries.size else entries.count { it.category == filter }
+                FilterChip(
+                    selected = selectedFilter == filter,
+                    onClick = { selectedFilter = filter },
+                    label = { Text("$filter  $count") }
                 )
             }
         }
-    }
 
-    Text("Settlement activity", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
-    if (settlements.isEmpty()) {
-        Text("No settlements recorded yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-    settlements.sortedByDescending { it.createdAt }.forEach { settlement ->
-        Card(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.22f), RoundedCornerShape(18.dp)), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.20f))) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("${settlement.fromName} paid ${settlement.toName}", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-                Text("₹${"%.2f".format(settlement.amount)}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.secondary)
-                Text(SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(settlement.createdAt)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (visibleEntries.isEmpty()) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(if (entries.isEmpty()) "Nothing here yet" else "No $selectedFilter activity", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        if (entries.isEmpty()) "Add an expense, record a settlement or post a group update to get started."
+                        else "Try another filter to see more group updates.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        } else {
+            visibleEntries.forEach { entry ->
+                var expanded by remember(entry.id) { mutableStateOf(false) }
+                val accent = when (entry.category) {
+                    "Expenses" -> MaterialTheme.colorScheme.primary
+                    "Members" -> MaterialTheme.colorScheme.secondary
+                    "Settlements" -> Color(0xFF15966A)
+                    else -> MaterialTheme.colorScheme.tertiary
+                }
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(9.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Surface(color = accent.copy(alpha = 0.13f), shape = CircleShape, modifier = Modifier.size(34.dp)) {
+                                Spacer(Modifier.size(34.dp))
+                            }
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(entry.category, style = MaterialTheme.typography.labelMedium, color = accent)
+                                Text(entry.headline, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                            }
+                            if (entry.amount != null) {
+                                Text(entry.amount, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                            }
+                        }
+                        Text(entry.summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (entry.details.isNotEmpty()) {
+                            Surface(
+                                onClick = { expanded = !expanded },
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        if (expanded) "Hide details" else "View details (${entry.details.size})",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Text(if (expanded) "−" else "+", color = MaterialTheme.colorScheme.primary)
+                                }
+                            }
+                            if (expanded) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(start = 4.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    entry.details.forEach { detail ->
+                                        Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                            }
+                        }
+                        Text(
+                            dateTimeFormat.format(Date(entry.timestamp)),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
         }
-    }
-    Text("Group notes & updates", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
-    if (customActivityEvents.isEmpty()) {
-        Text("No custom activity yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-    customActivityEvents.forEach { event ->
-        Card(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.22f), RoundedCornerShape(18.dp)), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.20f))) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(event.note, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-                Text("Added by ${event.actorName} • ${SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(event.createdAt))}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-    }
     }
 }
