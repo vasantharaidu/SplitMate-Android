@@ -43,6 +43,20 @@ class DebtSimplifierTest {
     }
 
     @Test
+    fun includesFormerMemberBalancesWhenTheyArePassedToSettlementCalculation() {
+        val formerMember = Friend("former", "Former member")
+        val result = DebtSimplifier.suggestions(
+            members = listOf(a, formerMember),
+            balances = mapOf("a" to 1920.0, "former" to -1920.0)
+        )
+
+        assertEquals(1, result.size)
+        assertEquals("former", result.single().from.uid)
+        assertEquals("a", result.single().to.uid)
+        assertEquals(1920.0, result.single().amount, 0.000001)
+    }
+
+    @Test
     fun returnsNoSuggestionsWhenEveryoneIsSettled() {
         val result = DebtSimplifier.suggestions(
             members = listOf(a, b, c),
