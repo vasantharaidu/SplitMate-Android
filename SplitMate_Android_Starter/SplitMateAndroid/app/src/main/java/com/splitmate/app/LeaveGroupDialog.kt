@@ -6,6 +6,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -19,9 +24,10 @@ fun LeaveGroupDialog(
     successorUid: String,
     busy: Boolean,
     onSuccessorChange: (String) -> Unit,
-    onConfirm: () -> Unit,
+    onConfirm: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    var reason by remember { mutableStateOf("") }
     val isOwner = group?.ownerUid == currentUid
     val successor = group?.members?.firstOrNull { it.uid == successorUid }
 
@@ -31,6 +37,14 @@ fun LeaveGroupDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Pangu will check your latest expenses and settlements before allowing you to leave. Your historical records will remain in the group.")
+                OutlinedTextField(
+                    value = reason,
+                    onValueChange = { if (it.length <= 240) reason = it },
+                    label = { Text("Reason for leaving (required)") },
+                    supportingText = { Text("${reason.length}/240") },
+                    enabled = !busy,
+                    singleLine = false
+                )
                 if (isOwner && group != null) {
                     Text("As the group creator, choose an active member to become the new owner.")
                     group.members.filter { it.uid != currentUid }.forEach { member ->
@@ -50,8 +64,8 @@ fun LeaveGroupDialog(
         },
         confirmButton = {
             TextButton(
-                enabled = !busy && group != null && (!isOwner || successor != null),
-                onClick = onConfirm
+                enabled = !busy && group != null && reason.isNotBlank() && (!isOwner || successor != null),
+                onClick = { onConfirm(reason.trim()) }
             ) {
                 Text("Confirm leave", color = MaterialTheme.colorScheme.error)
             }
