@@ -155,16 +155,36 @@ fun EditExpenseDialog(
                 Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow), shape = MaterialTheme.shapes.large) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("SPLIT DETAILS", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                        Text("Edit each member's share below.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Set the amount each member is responsible for.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("MEMBER", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
+                            Text("SHARE AMOUNT", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
+                        }
                         memberIds.forEach { memberUid ->
-                            OutlinedTextField(
-                                value = shares[memberUid] ?: "",
-                                onValueChange = { value -> if (value.isEmpty() || (value.count { it == '.' } <= 1 && value.all { it.isDigit() || it == '.' } && (!value.contains('.') || value.substringAfter('.').length <= 2))) onShareChange(memberUid, value) },
-                                label = { Text(memberDisplayName(memberUid)) },
-                                prefix = { Text("₹") },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
-                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    memberDisplayName(memberUid),
+                                    modifier = Modifier.weight(1f),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 2
+                                )
+                                OutlinedTextField(
+                                    value = shares[memberUid] ?: "",
+                                    onValueChange = { value -> if (value.isEmpty() || (value.count { it == '.' } <= 1 && value.all { it.isDigit() || it == '.' } && (!value.contains('.') || value.substringAfter('.').length <= 2))) onShareChange(memberUid, value) },
+                                    prefix = { Text("₹") },
+                                    singleLine = true,
+                                    textStyle = MaterialTheme.typography.bodyLarge,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
                         }
                         HorizontalDivider()
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
