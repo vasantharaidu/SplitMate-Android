@@ -1,7 +1,12 @@
 pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-    repositories { google(); mavenCentral() }
+    repositories {
+        google()
+        // Independent Maven Central mirror to reduce CI failures from central rate limits.
+        maven { url = uri("https://maven.aliyun.com/repository/central") }
+        mavenCentral()
+    }
 }
 rootProject.name = "SplitMate"
 include(":app")
