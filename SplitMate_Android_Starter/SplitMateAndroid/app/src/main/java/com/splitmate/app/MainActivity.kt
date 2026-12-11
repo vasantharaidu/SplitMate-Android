@@ -153,6 +153,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
     var setupName by remember { mutableStateOf(auth.currentUser?.displayName.orEmpty()) }
     var profileMobile by remember { mutableStateOf(auth.currentUser?.phoneNumber.orEmpty()) }
     var profileDob by remember { mutableStateOf("") }
+    var profileUpiId by remember { mutableStateOf("") }
     var profilePhotoUri by remember { mutableStateOf(prefs.getString("profile_photo_uri_${auth.currentUser?.uid.orEmpty()}", "").orEmpty()) }
     var showNameSetup by remember { mutableStateOf(auth.currentUser != null && auth.currentUser?.displayName.isNullOrBlank() && prefs.getString("display_name_${auth.currentUser?.uid.orEmpty()}", "").isNullOrBlank()) }
     var groups by remember { mutableStateOf(listOf<Group>()) }
@@ -323,12 +324,14 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                 showNameSetup = myName.isBlank()
                 profileMobile = signedInUser?.phoneNumber.orEmpty()
                 profileDob = ""
+                profileUpiId = ""
                 profilePhotoUri = prefs.getString("profile_photo_uri_$uid", "").orEmpty()
                 try {
                     val profile = db.collection("users").document(uid).get().await()
                     if (profile.exists()) {
                         profileMobile = profile.getString("mobileNumber") ?: profileMobile
                         profileDob = profile.getString("dateOfBirth").orEmpty()
+                        profileUpiId = profile.getString("upiId").orEmpty()
                     }
                 } catch (_: Exception) {
                     // Profile metadata is optional for legacy accounts and must not block group loading.
@@ -902,6 +905,8 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                     profilePhotoUri = profilePhotoUri,
                     mobileNumber = profileMobile,
                     dateOfBirth = profileDob,
+                    upiId = profileUpiId,
+                    onUpiIdChange = { profileUpiId = it.trim() },
                     onMobileNumberChange = { profileMobile = it },
                     onDateOfBirthChange = { profileDob = it },
                     onChoosePhoto = { profilePhotoLauncher.launch(arrayOf("image/*")) },
@@ -923,6 +928,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                                         "mobileNumber" to profileMobile.trim(),
                                         "mobileVerified" to (profileMobile.isNotBlank() && auth.currentUser?.phoneNumber == profileMobile.trim()),
                                         "dateOfBirth" to profileDob.trim(),
+                                        "upiId" to profileUpiId.trim(),
                                         "emailVerified" to (auth.currentUser?.isEmailVerified == true),
                                         "createdAt" to (existingProfile.getLong("createdAt") ?: profileNow),
                                         "updatedAt" to profileNow
@@ -955,6 +961,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                         auth.signOut()
                         profileMobile = ""
                         profileDob = ""
+                        profileUpiId = ""
                         profilePhotoUri = ""
                         myName = ""
                         setupName = ""
