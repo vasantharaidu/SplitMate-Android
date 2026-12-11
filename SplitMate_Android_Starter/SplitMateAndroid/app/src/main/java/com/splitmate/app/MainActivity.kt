@@ -607,9 +607,17 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                                     }
                                 }
                             },
-                            onQuickSplit = {
+                            onQuickSplit = { amountPaise, receiptText ->
                                 activitySection = "Expenses"
                                 groupSection = "Activity"
+                                selectedMemberIds = g.members.map { it.uid }.toSet()
+                                customShares = emptyMap()
+                                splitMode = "Equal"
+                                payerId = uid
+                                payerName = g.members.firstOrNull { it.uid == uid }?.name ?: myName
+                                amountText = amountPaise?.let { (it / 100.0).toString() }.orEmpty()
+                                title = receiptText.lineSequence().firstOrNull()?.trim()?.take(60)
+                                    .orEmpty().ifBlank { "Receipt expense" }
                                 showAddExpenseForm = true
                             },
                             onReceiptScan = { extracted ->
