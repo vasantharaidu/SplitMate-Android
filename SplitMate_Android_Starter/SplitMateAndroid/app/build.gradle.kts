@@ -23,6 +23,10 @@ android {
     // no second Firebase app registration is created.
     flavorDimensions += "distribution"
     productFlavors {
+        create("main") {
+            dimension = "distribution"
+            applicationId = "com.splitmate.app"
+        }
         create("preview") {
             dimension = "distribution"
             applicationId = "com.pangu.preview"
