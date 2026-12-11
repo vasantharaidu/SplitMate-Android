@@ -18,6 +18,18 @@ android {
         versionName = "1.0.286"
     }
 
+    // A side-by-side preview app lets the tester keep the installed v1.0.285
+    // app untouched. It reuses the existing Firebase project configuration;
+    // no second Firebase app registration is created.
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("preview") {
+            dimension = "distribution"
+            applicationId = "com.pangu.preview"
+            versionName = "1.0.286-preview"
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
