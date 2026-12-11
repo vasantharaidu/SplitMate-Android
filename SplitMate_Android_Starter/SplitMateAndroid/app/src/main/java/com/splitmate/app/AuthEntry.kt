@@ -10,19 +10,31 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.google.firebase.FirebaseException
+import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.PhoneAuthCredential
 import com.google.firebase.auth.PhoneAuthOptions
 import com.google.firebase.auth.PhoneAuthProvider
+import com.google.firebase.auth.UserProfileChangeRequest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import java.util.concurrent.TimeUnit
 
+private fun canOpenPangu(user: com.google.firebase.auth.FirebaseUser?): Boolean {
+    if (user == null || user.isAnonymous) return false
+    val hasEmailPassword = user.providerData.any { it.providerId == "password" }
+    return !hasEmailPassword || user.isEmailVerified
+}
+
 @Composable
 fun PanguEntry(inviteFlow: kotlinx.coroutines.flow.MutableStateFlow<String?>, themeMode: String, onThemeModeChange: (String) -> Unit) {
     val auth = remember { FirebaseAuth.getInstance() }
-    var signedIn by remember { mutableStateOf(auth.currentUser != null) }
-    if (signedIn) PanguApp(inviteFlow, themeMode, onThemeModeChange) else PanguAuthScreen(onAuthenticated = { signedIn = true })
+    var signedIn by remember { mutableStateOf(canOpenPangu(auth.currentUser)) }
+    if (signedIn) {
+        PanguApp(inviteFlow, themeMode, onThemeModeChange)
+    } else {
+        PanguAuthScreen(onAuthenticated = { signedIn = true })
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -32,41 +44,132 @@ private fun PanguAuthScreen(onAuthenticated: () -> Unit) {
     val context = LocalContext.current
     val activity = context as? Activity
     val scope = rememberCoroutineScope()
-    var mode by remember { mutableStateOf("Phone") }
+    var mode by remember { mutableStateOf("Email") }
     var registering by remember { mutableStateOf(false) }
     var displayName by remember { mutableStateOf("") }
-    var email by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf(auth.currentUser?.email.orEmpty()) }
     var password by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
-    var otp by remember { mutableStateOf("") }
+    var otp by remember { mutableStateOf("000000") }
     var verificationId by remember { mutableStateOf<String?>(null) }
+    var awaitingEmailVerification by remember {
+        mutableStateOf(auth.currentUser?.let { !it.isAnonymous && it.providerData.any { p -> p.providerId == "password" } && !it.isEmailVerified } == true)
+    }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
-    var info by remember { mutableStateOf("") }
+    var info by remember { mutableStateOf(if (awaitingEmailVerification) "Verify your email to continue. Open the link sent to your inbox, then return here." else "") }
 
-    fun completePhone(credential: PhoneAuthCredential) {
+    fun refreshEmailVerification() {
         scope.launch {
             busy = true
             error = ""
             try {
-                if (registering) {
-                    require(displayName.isNotBlank()) { "Enter your name." }
-                    require(email.contains("@")) { "Enter a valid email address." }
-                    require(password.length >= 6) { "Password must be at least 6 characters." }
-                    val result = auth.signInWithCredential(credential).await()
-                    val user = result.user ?: throw IllegalStateException("Could not verify your mobile account.")
-                    val emailCredential = com.google.firebase.auth.EmailAuthProvider.getCredential(email.trim(), password)
-                    user.linkWithCredential(emailCredential).await()
-                    user.updateProfile(com.google.firebase.auth.UserProfileChangeRequest.Builder().setDisplayName(displayName.trim()).build()).await()
+                auth.currentUser?.reload()?.await()
+                val refreshed = auth.currentUser
+                if (refreshed?.isEmailVerified == true) {
+                    awaitingEmailVerification = false
+                    onAuthenticated()
                 } else {
-                    auth.signInWithCredential(credential).await()
+                    info = "Email is not verified yet. Open the verification link in your inbox, then try again."
                 }
-                onAuthenticated()
             } catch (e: Exception) {
-                if (registering) auth.signOut()
-                error = e.localizedMessage ?: "Account verification failed."
+                error = e.localizedMessage ?: "Could not check email verification."
+            } finally {
+                busy = false
             }
-            busy = false
+        }
+    }
+
+    fun sendVerificationEmail() {
+        scope.launch {
+            busy = true
+            error = ""
+            try {
+                val user = auth.currentUser ?: error("Your signup session expired. Please sign up again.")
+                user.sendEmailVerification().await()
+                awaitingEmailVerification = true
+                info = "Verification email sent to ${user.email}. Open the link, return to Pangu, and tap I've verified."
+            } catch (e: Exception) {
+                error = e.localizedMessage ?: "Could not send verification email. Check your connection and try again."
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        val user = auth.currentUser
+        if (user != null && !user.isAnonymous && user.providerData.any { it.providerId == "password" } && !user.isEmailVerified) {
+            awaitingEmailVerification = true
+            info = "Your email is not verified yet. Open the verification link sent to ${user.email}."
+        }
+    }
+
+    fun createTemporaryAccount() {
+        val normalizedEmail = email.trim()
+        if (displayName.isBlank()) { error = "Enter your name."; return }
+        if (!phone.trim().startsWith("+") || phone.trim().length !in 9..16) {
+            error = "Enter your mobile number with country code, e.g. +919876543210."
+            return
+        }
+        if (!normalizedEmail.contains("@")) { error = "Enter a valid email address."; return }
+        if (password.length < 6) { error = "Password must contain at least 6 characters."; return }
+        if (otp != "000000") { error = "Use the temporary access code 000000."; return }
+
+        scope.launch {
+            busy = true
+            error = ""
+            info = ""
+            try {
+                val current = auth.currentUser
+                val guest = when {
+                    current == null -> auth.signInAnonymously().await().user
+                    current.isAnonymous -> current
+                    else -> throw IllegalStateException("An account is already signed in. Sign out before creating another account.")
+                } ?: throw IllegalStateException("Could not start a temporary signup session.")
+                val credential = EmailAuthProvider.getCredential(normalizedEmail, password)
+                val linked = guest.linkWithCredential(credential).await().user
+                    ?: throw IllegalStateException("Could not create your Pangu account.")
+                linked.updateProfile(
+                    UserProfileChangeRequest.Builder().setDisplayName(displayName.trim()).build()
+                ).await()
+                linked.sendEmailVerification().await()
+                email = normalizedEmail
+                awaitingEmailVerification = true
+                info = "Verification email sent to $normalizedEmail. Your mobile number is saved as unverified. Open the email link, return here, and tap I've verified."
+            } catch (e: Exception) {
+                error = when {
+                    e.message?.contains("already in use", ignoreCase = true) == true ->
+                        "This email already has a Pangu account. Sign in with that email and password instead."
+                    else -> e.localizedMessage ?: "Could not create your account. Please try again."
+                }
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    fun signInWithEmail() {
+        scope.launch {
+            busy = true
+            error = ""
+            info = ""
+            try {
+                val result = auth.signInWithEmailAndPassword(email.trim(), password).await()
+                val user = result.user ?: error("Email sign-in did not return an account.")
+                user.reload().await()
+                if (auth.currentUser?.isEmailVerified == true) {
+                    onAuthenticated()
+                } else {
+                    auth.currentUser?.sendEmailVerification()?.await()
+                    awaitingEmailVerification = true
+                    info = "Your email is not verified. We've sent another verification link to ${user.email}."
+                }
+            } catch (e: Exception) {
+                error = e.localizedMessage ?: "Email sign-in failed."
+            } finally {
+                busy = false
+            }
         }
     }
 
@@ -77,21 +180,30 @@ private fun PanguAuthScreen(onAuthenticated: () -> Unit) {
             return
         }
         val host = activity
-        if (host == null) { error = "Phone verification needs an Android activity. Please reopen Pangu."; return }
+        if (host == null) { error = "Phone sign-in needs an Android activity. Please reopen Pangu."; return }
         busy = true
         error = ""
-        info = "Sending verification code…"
+        info = "Sending SMS verification code…"
         val callbacks = object : PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
-            override fun onVerificationCompleted(credential: PhoneAuthCredential) { completePhone(credential) }
+            override fun onVerificationCompleted(credential: PhoneAuthCredential) {
+                scope.launch {
+                    try {
+                        auth.signInWithCredential(credential).await()
+                        onAuthenticated()
+                    } catch (e: Exception) {
+                        error = e.localizedMessage ?: "Phone sign-in failed."
+                    } finally { busy = false }
+                }
+            }
             override fun onVerificationFailed(exception: FirebaseException) {
                 busy = false
-                error = exception.localizedMessage ?: "Could not send SMS. Check the phone number and Firebase phone sign-in settings."
+                error = exception.localizedMessage ?: "Could not send SMS. Check Firebase phone sign-in settings."
                 info = ""
             }
             override fun onCodeSent(id: String, token: PhoneAuthProvider.ForceResendingToken) {
                 verificationId = id
                 busy = false
-                info = "Verification code sent. Enter the SMS code below."
+                info = "SMS code sent. Enter the code to sign in to an existing phone account."
             }
         }
         val options = PhoneAuthOptions.newBuilder(auth)
@@ -100,84 +212,110 @@ private fun PanguAuthScreen(onAuthenticated: () -> Unit) {
         PhoneAuthProvider.verifyPhoneNumber(options)
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
         Spacer(Modifier.height(24.dp))
         Text("PANGU", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary)
         Text("Shared expenses, settled simply", style = MaterialTheme.typography.titleMedium)
-        Text("Sign in or create an account to access your groups and expenses.")
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            listOf("Phone", "Email").forEachIndexed { index, value ->
-                SegmentedButton(selected = mode == value, onClick = {
-                    mode = value; registering = false; error = ""; info = ""; verificationId = null; otp = ""
-                }, shape = SegmentedButtonDefaults.itemShape(index, 2)) { Text(value) }
+        Text("Create your account with email verification. SMS verification is temporarily paused to avoid SMS charges.")
+
+        if (awaitingEmailVerification) {
+            Text("Verify your email", style = MaterialTheme.typography.headlineSmall)
+            Text("Step 1: Your temporary mobile code is for onboarding only; your phone number is not verified.")
+            Text("Step 2: Verify that you own your email address using the link we sent.")
+            OutlinedTextField(email, { email = it }, label = { Text("Email address") }, modifier = Modifier.fillMaxWidth(), singleLine = true, readOnly = true)
+            Button(onClick = { refreshEmailVerification() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                Text(if (busy) "Checking…" else "I've verified my email")
             }
-        }
-        if (mode == "Phone") {
-            Text(if (registering) "Create a phone account" else "Phone number sign-in", style = MaterialTheme.typography.titleLarge)
-            if (registering) {
-                OutlinedTextField(displayName, { displayName = it }, label = { Text("Username / display name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                OutlinedTextField(email, { email = it }, label = { Text("Email address") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                OutlinedTextField(password, { password = it }, label = { Text("Password (minimum 6 characters)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-            }
-            OutlinedTextField(phone, { phone = it }, label = { Text("Phone number with country code") }, placeholder = { Text("+919876543210") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-            if (verificationId == null) {
-                Button(onClick = { sendPhoneCode() }, enabled = !busy && phone.isNotBlank() && (!registering || (displayName.isNotBlank() && email.contains("@") && password.length >= 6)), modifier = Modifier.fillMaxWidth()) { Text(if (busy) "Please wait…" else if (registering) "Verify mobile number to create account" else "Send SMS verification code") }
-            } else {
-                OutlinedTextField(otp, { otp = it.filter(Char::isDigit).take(6) }, label = { Text("6-digit SMS code") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                Button(onClick = {
-                    val id = verificationId
-                    if (id.isNullOrBlank() || otp.length < 6) error = "Enter the 6-digit code."
-                    else completePhone(PhoneAuthProvider.getCredential(id, otp))
-                }, enabled = !busy && otp.length == 6, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "Verifying…" else if (registering) "Verify and create account" else "Verify and sign in") }
-                TextButton(onClick = { verificationId = null; otp = ""; info = ""; sendPhoneCode() }) { Text("Resend code") }
-            }
-            TextButton(onClick = { registering = !registering; verificationId = null; otp = ""; error = ""; info = "" }) {
-                Text(if (registering) "Already have an account? Sign in" else "New to Pangu? Create account")
-            }
-            Text("Use the same verified number whenever you sign in on a new device.", style = MaterialTheme.typography.bodySmall)
+            TextButton(onClick = { sendVerificationEmail() }, enabled = !busy) { Text("Resend verification email") }
+            TextButton(onClick = {
+                auth.signOut()
+                awaitingEmailVerification = false
+                registering = false
+                password = ""
+                error = ""
+                info = "Signed out. Sign in again after verifying your email."
+            }, enabled = !busy) { Text("Use another account") }
         } else {
-            Text(if (registering) "Create an email account" else "Email sign-in", style = MaterialTheme.typography.titleLarge)
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                listOf("Email", "Phone").forEachIndexed { index, value ->
+                    SegmentedButton(
+                        selected = mode == value,
+                        onClick = { mode = value; registering = false; error = ""; info = ""; verificationId = null },
+                        shape = SegmentedButtonDefaults.itemShape(index, 2)
+                    ) { Text(value) }
+                }
+            }
+
             if (registering) {
-                OutlinedTextField(displayName, { displayName = it }, label = { Text("Username / display name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                OutlinedTextField(phone, { phone = it }, label = { Text("Mobile number with country code") }, placeholder = { Text("+919876543210") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                Text("Create your Pangu account", style = MaterialTheme.typography.headlineSmall)
+                OutlinedTextField(displayName, { displayName = it }, label = { Text("Full name / display name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(phone, { phone = it }, label = { Text("Mobile number (with country code)") }, placeholder = { Text("+919876543210") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(email, { email = it }, label = { Text("Email address") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(password, { password = it }, label = { Text("Password (minimum 6 characters)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                if (verificationId == null) {
-                    Button(onClick = { sendPhoneCode() }, enabled = !busy && displayName.isNotBlank() && phone.startsWith("+") && email.contains("@") && password.length >= 6, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "Please wait…" else "Verify mobile number by SMS") }
-                } else {
-                    OutlinedTextField(otp, { otp = it.filter(Char::isDigit).take(6) }, label = { Text("SMS verification code") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                    Button(onClick = {
-                        val id = verificationId
-                        if (id.isNullOrBlank() || otp.length != 6) error = "Enter the 6-digit SMS code."
-                        else completePhone(PhoneAuthProvider.getCredential(id, otp))
-                    }, enabled = !busy && otp.length == 6, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "Creating account…" else "Verify and create account") }
-                    TextButton(onClick = { verificationId = null; otp = ""; sendPhoneCode() }) { Text("Resend code") }
-                }
-                Text("Your mobile number is verified and linked to the same account as your email.", style = MaterialTheme.typography.bodySmall)
-            } else {
+                OutlinedTextField(
+                    value = otp, onValueChange = {}, label = { Text("Temporary mobile access code") },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true, readOnly = true
+                )
+                Text("000000 is a temporary onboarding code, not proof of mobile ownership. Email verification is required before accessing groups and expenses.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Button(
+                    onClick = { createTemporaryAccount() },
+                    enabled = !busy && displayName.isNotBlank() && phone.startsWith("+") && email.contains("@") && password.length >= 6,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(if (busy) "Creating account…" else "Create account and verify email") }
+            } else if (mode == "Email") {
+                Text("Welcome back", style = MaterialTheme.typography.headlineSmall)
                 OutlinedTextField(email, { email = it }, label = { Text("Email address") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(password, { password = it }, label = { Text("Password") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                Button(onClick = {
-                    scope.launch {
-                        busy = true; error = ""
-                        try { auth.signInWithEmailAndPassword(email.trim(), password).await(); onAuthenticated() }
-                        catch (e: Exception) { error = e.localizedMessage ?: "Email sign-in failed." }
-                        busy = false
-                    }
-                }, enabled = !busy && email.contains("@") && password.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text(if (busy) "Signing in…" else "Sign in with email") }
+                Button(onClick = { signInWithEmail() }, enabled = !busy && email.contains("@") && password.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
+                    Text(if (busy) "Signing in…" else "Sign in")
+                }
                 TextButton(enabled = !busy && email.contains("@"), onClick = {
                     scope.launch {
                         busy = true
                         try { auth.sendPasswordResetEmail(email.trim()).await(); info = "Password reset email sent." }
                         catch (e: Exception) { error = e.localizedMessage ?: "Could not send reset email." }
-                        busy = false
+                        finally { busy = false }
                     }
                 }) { Text("Forgot password?") }
+            } else {
+                Text("Existing phone account", style = MaterialTheme.typography.headlineSmall)
+                Text("SMS sign-in remains available for existing phone-only accounts. New accounts use the free email-verification flow.")
+                OutlinedTextField(phone, { phone = it }, label = { Text("Phone number with country code") }, placeholder = { Text("+919876543210") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                if (verificationId == null) {
+                    Button(onClick = { sendPhoneCode() }, enabled = !busy && phone.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
+                        Text(if (busy) "Please wait…" else "Send SMS sign-in code")
+                    }
+                } else {
+                    OutlinedTextField(otp, { otp = it.filter(Char::isDigit).take(6) }, label = { Text("6-digit SMS code") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    Button(onClick = {
+                        val id = verificationId
+                        if (id.isNullOrBlank() || otp.length != 6) error = "Enter the 6-digit SMS code."
+                        else {
+                            val credential = PhoneAuthProvider.getCredential(id, otp)
+                            scope.launch {
+                                busy = true
+                                try { auth.signInWithCredential(credential).await(); onAuthenticated() }
+                                catch (e: Exception) { error = e.localizedMessage ?: "Phone sign-in failed." }
+                                finally { busy = false }
+                            }
+                        }
+                    }, enabled = !busy && otp.length == 6, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "Verifying…" else "Verify and sign in") }
+                    TextButton(onClick = { verificationId = null; otp = ""; info = ""; sendPhoneCode() }) { Text("Resend SMS code") }
+                }
             }
-            TextButton(onClick = { registering = !registering; verificationId = null; otp = ""; error = ""; info = "" }) {
-                Text(if (registering) "Already have an account? Sign in" else "New to Pangu? Create account")
-            }
+
+            TextButton(onClick = {
+                registering = !registering
+                verificationId = null
+                otp = "000000"
+                error = ""
+                info = ""
+            }) { Text(if (registering) "Already have an account? Sign in" else "New to Pangu? Create account") }
         }
+
         if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
         if (info.isNotBlank()) Text(info, color = MaterialTheme.colorScheme.secondary)
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
