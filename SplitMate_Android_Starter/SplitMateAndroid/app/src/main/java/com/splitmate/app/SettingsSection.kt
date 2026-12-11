@@ -225,6 +225,9 @@ fun SettingsSection(
                     ProfileInfoRow(Icons.Outlined.CalendarToday, "Date of birth", dateOfBirth.ifBlank { "Not added" })
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .65f))
                     ProfileInfoRow(Icons.Outlined.Payments, "Personal UPI ID", upiId.ifBlank { "Not added" })
+                    if (upiId.trim().matches(Regex("^[A-Za-z0-9._-]{2,256}@[A-Za-z0-9.-]{2,64}$"))) {
+                        PersonalUpiQr(upiId = upiId.trim(), payeeName = name)
+                    }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .65f))
                     ProfileInfoRow(Icons.Outlined.Security, "Sign-in method", if (isAnonymous) "Guest account — not yet secured" else accountLabel)
                     if (isAnonymous) {
