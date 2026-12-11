@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LocalContentColor
@@ -28,7 +29,9 @@ fun SettleUpSection(
     currentMemberName: (String, String) -> String,
     currentUid: String,
     onRecordSettlement: (SettlementSuggestion) -> Unit,
-    onConfirmSettlement: (Settlement) -> Unit
+    onConfirmSettlement: (Settlement) -> Unit,
+    onPayViaUpi: (SettlementSuggestion) -> Unit = {},
+    onWhatsAppNudge: (SettlementSuggestion) -> Unit = {}
 ) {
     val colors = MaterialTheme.colorScheme
     val suggestions = DebtSimplifier.suggestions(members, balances)
@@ -55,7 +58,15 @@ fun SettleUpSection(
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("${suggestion.from.name} pays ${suggestion.to.name}", style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
                         Text("₹${"%.2f".format(suggestion.amount)}", style = MaterialTheme.typography.headlineSmall, color = colors.primary)
-                        Button(enabled = !busy, onClick = { onRecordSettlement(suggestion) }, modifier = Modifier.fillMaxWidth(), shape = cardShape) { Text("Record payment") }
+                        if (suggestion.from.uid == currentUid) {
+                            Button(enabled = !busy, onClick = { onPayViaUpi(suggestion) }, modifier = Modifier.fillMaxWidth(), shape = cardShape) {
+                                Text("Pay ₹${"%.2f".format(suggestion.amount)} via UPI")
+                            }
+                        }
+                        OutlinedButton(enabled = !busy, onClick = { onWhatsAppNudge(suggestion) }, modifier = Modifier.fillMaxWidth(), shape = cardShape) {
+                            Text("WhatsApp Nudge")
+                        }
+                        Button(enabled = !busy, onClick = { onRecordSettlement(suggestion) }, modifier = Modifier.fillMaxWidth(), shape = cardShape) { Text("Request / record manually") }
                     }
                 }
             }
