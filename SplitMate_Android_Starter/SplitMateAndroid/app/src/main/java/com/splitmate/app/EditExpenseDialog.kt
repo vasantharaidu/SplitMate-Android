@@ -101,29 +101,10 @@ fun EditExpenseDialog(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Text("Make changes to this expense. Everyone in the group will see the updated details and activity history.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)),
-                    shape = MaterialTheme.shapes.extraLarge
-                ) {
-                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text("TOTAL EXPENSE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        OutlinedTextField(
-                            value = amount,
-                            onValueChange = { value -> if (value.isEmpty() || (value.count { it == '.' } <= 1 && value.all { it.isDigit() || it == '.' } && (!value.contains('.') || value.substringAfter('.').length <= 2))) onAmountChange(value) },
-                            label = { Text("Amount") },
-                            prefix = { Text("₹", style = MaterialTheme.typography.headlineMedium) },
-                            textStyle = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Text("Enter the full amount paid", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
                 Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow), shape = MaterialTheme.shapes.large) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("EXPENSE DETAILS", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                        OutlinedTextField(value = title, onValueChange = onTitleChange, label = { Text("Description") }, placeholder = { Text("e.g. Dinner, groceries, taxi") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+
                         ExposedDropdownMenuBox(expanded = categoryMenu, onExpandedChange = { categoryMenu = it }) {
                             OutlinedTextField(value = category, onValueChange = {}, readOnly = true, label = { Text("Category") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(categoryMenu) }, modifier = Modifier.menuAnchor().fillMaxWidth())
                             ExposedDropdownMenu(expanded = categoryMenu, onDismissRequest = { categoryMenu = false }) {
@@ -138,6 +119,26 @@ fun EditExpenseDialog(
                                 Text("Time\n${timeFormat.format(Date(expenseDateMillis))}", style = MaterialTheme.typography.labelMedium)
                             }
                         }
+                    }
+                }
+
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)),
+                    shape = MaterialTheme.shapes.extraLarge
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("AMOUNT", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        OutlinedTextField(
+                            value = amount,
+                            onValueChange = { value -> if (value.isEmpty() || (value.count { it == '.' } <= 1 && value.all { it.isDigit() || it == '.' } && (!value.contains('.') || value.substringAfter('.').length <= 2))) onAmountChange(value) },
+                            label = { Text("Amount") },
+                            prefix = { Text("₹", style = MaterialTheme.typography.headlineMedium) },
+                            textStyle = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text("Enter the full amount paid", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow), shape = MaterialTheme.shapes.large) {
