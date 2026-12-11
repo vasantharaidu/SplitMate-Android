@@ -234,7 +234,7 @@ fun ThemeStudioScreen(
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            StudioSectionTitle("Visual skins", "11 styles · tap a phone to preview and apply")
+            StudioSectionTitle("Visual skins", "15 styles · tap a phone to preview and apply")
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -268,6 +268,7 @@ fun ThemeStudioScreen(
                 }
             )
             Text(settings.layoutMode.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            LayoutStructurePreview(settings.layoutMode)
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -309,6 +310,103 @@ fun ThemeStudioScreen(
             )
             ReminderPreviewBubble(persona = settings.persona, palette = studioPalette(settings.skin))
         }
+    }
+}
+
+
+@Composable
+private fun LayoutStructurePreview(mode: PanguLayoutMode) {
+    val surface = MaterialTheme.colorScheme.surface
+    val soft = MaterialTheme.colorScheme.surfaceVariant
+    val accent = MaterialTheme.colorScheme.primary
+    val text = MaterialTheme.colorScheme.onSurface
+    Column(
+        modifier = Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(surface)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(20.dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("LAYOUT PREVIEW", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            Text(mode.displayName, style = MaterialTheme.typography.labelMedium, color = accent, fontWeight = FontWeight.SemiBold)
+        }
+        when (mode) {
+            PanguLayoutMode.BENTO_GRID -> {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PreviewBlock("Total balance", "₹4,850", Modifier.weight(1.4f), accent, soft, text, 76)
+                    PreviewBlock("Groups", "3 active", Modifier.weight(1f), accent, soft, text, 76)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PreviewBlock("You owe", "₹850", Modifier.weight(1f), accent, soft, text, 48)
+                    PreviewBlock("Owed to you", "₹2,400", Modifier.weight(1f), accent, soft, text, 48)
+                }
+            }
+            PanguLayoutMode.CHART_DASHBOARD -> {
+                PreviewBlock("Spending overview", "₹12,450 this month", Modifier.fillMaxWidth(), accent, soft, text, 54)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Bottom) {
+                    listOf(25, 42, 32, 58, 46, 70, 52).forEachIndexed { index, height ->
+                        Box(Modifier.weight(1f).height(height.dp).clip(RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp)).background(if (index == 5) accent else accent.copy(alpha = .28f)))
+                    }
+                }
+                Text("MON      TUE      WED      THU      FRI      SAT      SUN", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            PanguLayoutMode.HERO_SHEET -> {
+                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Brush.linearGradient(listOf(accent, accent.copy(alpha = .55f)))).padding(16.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("YOUR TOTAL BALANCE", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = .8f))
+                        Text("₹4,850.00", style = MaterialTheme.typography.headlineMedium, color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Across 3 groups", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = .85f))
+                    }
+                }
+                PreviewBlock("Recent activity", "Dinner · Shared with 4 members", Modifier.fillMaxWidth(), accent, soft, text, 48)
+            }
+            PanguLayoutMode.COMPACT_LEDGER -> {
+                Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                    repeat(3) { index ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(30.dp).clip(CircleShape).background(accent.copy(alpha = .14f)))
+                            Column(Modifier.weight(1f).padding(start = 9.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(listOf("Groceries", "Dinner", "Cab fare")[index], style = MaterialTheme.typography.bodyMedium, color = text, fontWeight = FontWeight.Medium)
+                                Text(listOf("Today · You paid", "Yesterday · Shared", "12 Dec · Group trip")[index], style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Text(listOf("₹1,250", "₹840", "₹320")[index], style = MaterialTheme.typography.bodyMedium, color = text, fontWeight = FontWeight.SemiBold)
+                        }
+                        if (index < 2) androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    }
+                }
+            }
+            PanguLayoutMode.SWIPE_DECK -> {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PreviewBlock("UP NEXT", "Trip expenses", Modifier.weight(1f), accent, soft, text, 88)
+                    PreviewBlock("QUICK ACTION", "Settle up →", Modifier.weight(1f), accent, soft, text, 88)
+                }
+                Text("Swipe cards to review · tap for details", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PreviewBlock(
+    heading: String,
+    value: String,
+    modifier: Modifier,
+    accent: Color,
+    surface: Color,
+    contentColor: Color,
+    height: Int
+) {
+    Column(
+        modifier = modifier.height(height.dp).clip(RoundedCornerShape(13.dp))
+            .background(surface).padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Text(heading.uppercase(), style = MaterialTheme.typography.labelSmall, color = contentColor.copy(alpha = .65f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(value, style = MaterialTheme.typography.titleMedium, color = contentColor, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Box(Modifier.width(34.dp).height(3.dp).clip(CircleShape).background(accent))
     }
 }
 
