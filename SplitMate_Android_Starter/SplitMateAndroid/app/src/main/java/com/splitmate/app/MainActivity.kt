@@ -154,7 +154,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
     var profileMobile by remember { mutableStateOf(auth.currentUser?.phoneNumber.orEmpty()) }
     var profileDob by remember { mutableStateOf("") }
     var profilePhotoUri by remember { mutableStateOf(prefs.getString("profile_photo_uri_${auth.currentUser?.uid.orEmpty()}", "").orEmpty()) }
-    var showNameSetup by remember { mutableStateOf(auth.currentUser != null && auth.currentUser?.displayName.isNullOrBlank() && prefs.getString("display_name", "").isNullOrBlank()) }
+    var showNameSetup by remember { mutableStateOf(auth.currentUser != null && auth.currentUser?.displayName.isNullOrBlank() && prefs.getString("display_name_${auth.currentUser?.uid.orEmpty()}", "").isNullOrBlank()) }
     var groups by remember { mutableStateOf(listOf<Group>()) }
     var selected by remember { mutableStateOf<Group?>(null) }
     var expenses by remember { mutableStateOf(listOf<Expense>()) }
@@ -499,7 +499,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                                 val code = joinCode.trim()
                                 val groupId = repository.joinGroup(code, uid, myName.trim())
                                 val joined = refreshGroups().firstOrNull { it.id == groupId } ?: error("Group refresh failed")
-                                prefs.edit().putString("display_name", myName.trim()).apply()
+                                prefs.edit().putString("display_name_$uid", myName.trim()).apply()
                                 joinCode = ""; pendingInvite = false; openGroup(joined); message = "Joined ${joined.name}"
                             } catch (e: Exception) { message = "Join failed: ${e.localizedMessage}" }
                             busy = false
