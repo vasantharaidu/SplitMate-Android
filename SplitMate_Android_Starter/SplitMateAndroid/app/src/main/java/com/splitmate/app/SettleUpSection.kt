@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun SettleUpSection(
     group: Group,
+    members: List<Friend> = group.members,
     balances: Map<String, Double>,
     settlements: List<Settlement>,
     busy: Boolean,
@@ -30,7 +31,7 @@ fun SettleUpSection(
     onConfirmSettlement: (Settlement) -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    val suggestions = DebtSimplifier.suggestions(group.members, balances)
+    val suggestions = DebtSimplifier.suggestions(members, balances)
     val cardShape = RoundedCornerShape(18.dp)
     CompositionLocalProvider(LocalContentColor provides colors.onSurface) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
