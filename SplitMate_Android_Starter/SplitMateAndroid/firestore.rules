@@ -197,7 +197,7 @@ service cloud.firestore {
           && (!("upiId" in data)
             || data.upiId == ""
             || (data.upiId is string
-              && data.upiId.matches("^[A-Za-z0-9._-]{2,256}@[A-Za-z0-9.-]{2,64}$")));
+              && data.upiId.size() >= 3 && data.upiId.size() <= 320 && data.upiId.matches(".*@.*")));
       }
 
       allow read: if signedIn() && request.auth.uid == userId;
