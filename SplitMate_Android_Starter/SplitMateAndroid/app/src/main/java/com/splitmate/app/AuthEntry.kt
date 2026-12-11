@@ -85,7 +85,7 @@ private fun PanguAuthScreen(onAuthenticated: () -> Unit) {
             busy = true
             error = ""
             try {
-                val user = auth.currentUser ?: error("Your signup session expired. Please sign up again.")
+                val user = auth.currentUser ?: throw IllegalStateException("Your signup session expired. Please sign up again.")
                 user.sendEmailVerification().await()
                 awaitingEmailVerification = true
                 info = "Verification email sent to ${user.email}. Open the link, return to Pangu, and tap I've verified."
@@ -156,7 +156,7 @@ private fun PanguAuthScreen(onAuthenticated: () -> Unit) {
             info = ""
             try {
                 val result = auth.signInWithEmailAndPassword(email.trim(), password).await()
-                val user = result.user ?: error("Email sign-in did not return an account.")
+                val user = result.user ?: throw IllegalStateException("Email sign-in did not return an account.")
                 user.reload().await()
                 if (auth.currentUser?.isEmailVerified == true) {
                     onAuthenticated()
@@ -181,6 +181,7 @@ private fun PanguAuthScreen(onAuthenticated: () -> Unit) {
         }
         val host = activity
         if (host == null) { error = "Phone sign-in needs an Android activity. Please reopen Pangu."; return }
+        otp = ""
         busy = true
         error = ""
         info = "Sending SMS verification code…"
@@ -310,7 +311,7 @@ private fun PanguAuthScreen(onAuthenticated: () -> Unit) {
             TextButton(onClick = {
                 registering = !registering
                 verificationId = null
-                otp = "000000"
+                otp = if (registering) "" else "000000"
                 error = ""
                 info = ""
             }) { Text(if (registering) "Already have an account? Sign in" else "New to Pangu? Create account") }
