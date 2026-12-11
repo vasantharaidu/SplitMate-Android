@@ -64,7 +64,7 @@ fun PanguAdaptiveBottomBar(
         ) {
             items.forEach { item ->
                 Column(Modifier.weight(1f).clickable { onNavigate(item.route) }.padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(if (currentPage.name == item.route) item.selectedIcon else item.icon, item.label, tint = if (currentPage.name == item.route) tokens.accent else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(19.dp))
+                    Icon(if (currentPage.name == item.route) item.selectedIcon else item.unselectedIcon, item.label, tint = if (currentPage.name == item.route) tokens.accent else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(19.dp))
                     Text(item.label.uppercase(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                 }
             }
@@ -80,7 +80,7 @@ fun PanguAdaptiveBottomBar(
             items.forEachIndexed { index, item ->
                 val label = listOf("COMMAND", "FLEET", "LOGS", "PROFILE").getOrElse(index) { item.label.uppercase() }
                 Column(Modifier.weight(1f).clickable { onNavigate(item.route) }.padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(if (currentPage.name == item.route) item.selectedIcon else item.icon, label, tint = if (currentPage.name == item.route) tokens.accent else Color(0xFF8194A8), modifier = Modifier.size(19.dp))
+                    Icon(if (currentPage.name == item.route) item.selectedIcon else item.unselectedIcon, label, tint = if (currentPage.name == item.route) tokens.accent else Color(0xFF8194A8), modifier = Modifier.size(19.dp))
                     Text(label, color = if (currentPage.name == item.route) tokens.accent else Color(0xFF8194A8), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                 }
             }
@@ -100,7 +100,7 @@ fun PanguAdaptiveBottomBar(
             items.forEach { item ->
                 val selected = currentPage.name == item.route
                 Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).clickable { onNavigate(item.route) }.background(if (selected) tokens.accent.copy(alpha = .15f) else Color.Transparent).padding(vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(if (selected) item.selectedIcon else item.icon, item.label, tint = if (selected) tokens.accent else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(19.dp))
+                    Icon(if (selected) item.selectedIcon else item.unselectedIcon, item.label, tint = if (selected) tokens.accent else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(19.dp))
                     Text(item.label, style = MaterialTheme.typography.labelSmall, maxLines = 1)
                 }
             }
