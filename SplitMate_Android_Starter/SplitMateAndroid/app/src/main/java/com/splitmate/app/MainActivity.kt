@@ -372,6 +372,10 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
     }
 
     val g = selected
+    // Settlement suggestions must include removed/left members with retained historical balances.
+    val settlementMembers = remember(g, formerMembers) {
+        (g?.members.orEmpty() + formerMembers).distinctBy { it.uid }
+    }
     fun currentMemberName(memberUid: String, snapshotName: String): String =
         g?.members?.firstOrNull { it.uid == memberUid }?.name?.takeIf { it.isNotBlank() } ?: snapshotName
     val balances = remember(g, expenses, settlements) {
@@ -624,7 +628,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                                 message = "Receipt scanned. Review the extracted text in the chat composer and use Quick split to create the expense."
                             },
                             onRequestSettlement = {
-                                val request = DebtSimplifier.suggestions(g.members, balances)
+                                val request = DebtSimplifier.suggestions(settlementMembers, balances)
                                     .firstOrNull { it.from.uid == uid }
                                 if (request == null) {
                                     message = "There is no outstanding amount owed by you to request right now."
@@ -710,6 +714,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                     if (groupSection == "Activity" && activitySection == "Settle up") {
                         SettleUpSection(
                             group = g,
+                            members = settlementMembers,
                             balances = balances,
                             settlements = settlements,
                             busy = busy,
@@ -946,7 +951,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                     onShareBalanceSummary = {
                         val report = buildString {
                             append("Pangu • ${g.name}\n")
-                            val suggestions = DebtSimplifier.suggestions(g.members, balances)
+                            val suggestions = DebtSimplifier.suggestions(settlementMembers, balances)
                             if (suggestions.isEmpty()) {
                                 append("All balances are settled.\n")
                             } else {
