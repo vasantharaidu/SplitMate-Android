@@ -30,6 +30,27 @@ data class PanguExperience(
     val persona: PanguPersona
 )
 
+private fun panguTypography(font: FontFamily): Typography {
+    val base = Typography()
+    return Typography(
+        displayLarge = base.displayLarge.copy(fontFamily = font),
+        displayMedium = base.displayMedium.copy(fontFamily = font),
+        displaySmall = base.displaySmall.copy(fontFamily = font),
+        headlineLarge = base.headlineLarge.copy(fontFamily = font),
+        headlineMedium = base.headlineMedium.copy(fontFamily = font),
+        headlineSmall = base.headlineSmall.copy(fontFamily = font),
+        titleLarge = base.titleLarge.copy(fontFamily = font),
+        titleMedium = base.titleMedium.copy(fontFamily = font),
+        titleSmall = base.titleSmall.copy(fontFamily = font),
+        bodyLarge = base.bodyLarge.copy(fontFamily = font),
+        bodyMedium = base.bodyMedium.copy(fontFamily = font),
+        bodySmall = base.bodySmall.copy(fontFamily = font),
+        labelLarge = base.labelLarge.copy(fontFamily = font),
+        labelMedium = base.labelMedium.copy(fontFamily = font),
+        labelSmall = base.labelSmall.copy(fontFamily = font)
+    )
+}
+
 val LocalPanguExperience = staticCompositionLocalOf {
     PanguExperience(
         layoutStyle = PanguLayoutStyle.BENTO_GRID,
@@ -40,7 +61,7 @@ val LocalPanguExperience = staticCompositionLocalOf {
             Color(0xFF202D40), 1f, Brush.linearGradient(listOf(Color(0x66FFFFFF), Color(0x3322D3EE))),
             20f, false, Color(0xFF22D3EE), Color.White
         ),
-        typography = Typography(defaultFontFamily = FontFamily.SansSerif),
+        typography = panguTypography(FontFamily.SansSerif),
         persona = PanguPersona.PROFESSIONAL_STANDARD
     )
 }
@@ -107,7 +128,7 @@ fun panguExperienceFor(settings: PanguThemeSettings): PanguExperience {
             Brush.linearGradient(listOf(palette[3], palette[2])), if (skin == PanguSkin.SWISS_EDITORIAL) 4f else 20f,
             skin == PanguSkin.PLAYFUL_NEO_BRUTALIST, palette[2], if (light) Color(0xFF18212B) else Color.White
         ),
-        Typography(defaultFontFamily = font),
+        panguTypography(font),
         persona
     )
 }
