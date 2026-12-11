@@ -51,7 +51,7 @@ jobs:
           echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
 
       - name: Build signed release APK
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/pangu-product-redesign') && github.event_name != 'pull_request'
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -72,7 +72,7 @@ jobs:
         run: gradle --no-daemon -p SplitMate_Android_Starter/SplitMateAndroid assembleDebug
 
       - name: Verify release APK signature and add download filenames
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/pangu-product-redesign') && github.event_name != 'pull_request'
         run: |
           APK="SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/release/app-release.apk"
           test -f "$APK"
@@ -86,13 +86,13 @@ jobs:
           cp "$APK" "$RELEASE_DIR/Pangu.apk"
 
       - name: Rename debug APK
-        if: github.event_name == 'pull_request' || github.ref != 'refs/heads/main'
+        if: github.event_name == 'pull_request' || (github.ref != 'refs/heads/main' && github.ref != 'refs/heads/feat/pangu-product-redesign')
         run: |
           cp SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/debug/app-debug.apk \
              SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/debug/Pangu-debug.apk
 
       - name: Upload signed release APK
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/pangu-product-redesign') && github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: Pangu-v1.0.${{ github.run_number }}-signed-release-APK
@@ -102,7 +102,7 @@ jobs:
           if-no-files-found: error
 
       - name: Upload debug validation APK
-        if: github.event_name == 'pull_request' || github.ref != 'refs/heads/main'
+        if: github.event_name == 'pull_request' || (github.ref != 'refs/heads/main' && github.ref != 'refs/heads/feat/pangu-product-redesign')
         uses: actions/upload-artifact@v4
         with:
           name: Pangu-debug-validation-APK
