@@ -58,7 +58,7 @@ jobs:
       - name: Upload side-by-side preview APK
         uses: actions/upload-artifact@v4
         with:
-          name: Pangu-1.0.286-Preview-APK
+          name: Pangu-1.0.287-Preview-APK
           path: SplitMate_Android_Starter/SplitMateAndroid/app/build/outputs/apk/preview/debug/Pangu-Preview.apk
           if-no-files-found: error
 
