@@ -313,7 +313,8 @@ describe("Pangu Firestore authorization", () => {
     const db = testEnv.authenticatedContext("member").firestore();
     await assertSucceeds(setDoc(doc(db, "groups", GROUP_ID, "settlements", "settlement-1"), {
       fromUid: "member", fromName: "Member", toUid: "owner", toName: "Owner",
-      amount: 25, recordedBy: "member", createdAt: Date.now()
+      amount: 25, recordedBy: "member", requestedByUid: "member",
+      status: "pending", createdAt: Date.now()
     }));
   });
 
@@ -321,7 +322,8 @@ describe("Pangu Firestore authorization", () => {
     const db = testEnv.authenticatedContext("member").firestore();
     await assertFails(setDoc(doc(db, "groups", GROUP_ID, "settlements", "settlement-bad"), {
       fromUid: "member", fromName: "Member", toUid: "owner", toName: "Owner",
-      amount: 25, recordedBy: "owner", createdAt: Date.now()
+      amount: 25, recordedBy: "owner", requestedByUid: "member",
+      status: "pending", createdAt: Date.now()
     }));
   });
 
