@@ -331,7 +331,7 @@ private fun MiniBalanceTile(
     palette: StudioPalette
 ) {
     Column(
-        modifier = Modifier.weight(1f)
+        modifier = Modifier.width(78.dp)
             .clip(RoundedCornerShape(9.dp))
             .background(palette.card)
             .padding(7.dp),
