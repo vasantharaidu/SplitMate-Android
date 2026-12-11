@@ -311,7 +311,7 @@ private fun PanguAuthScreen(onAuthenticated: () -> Unit) {
             TextButton(onClick = {
                 registering = !registering
                 verificationId = null
-                otp = if (registering) "" else "000000"
+                otp = if (registering) "000000" else ""
                 error = ""
                 info = ""
             }) { Text(if (registering) "Already have an account? Sign in" else "New to Pangu? Create account") }
