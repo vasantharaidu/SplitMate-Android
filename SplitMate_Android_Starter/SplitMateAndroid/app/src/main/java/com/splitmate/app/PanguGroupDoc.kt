@@ -40,7 +40,7 @@ data class PanguGroupDoc(
                     m["avatarUrl"] as? String ?: "", m["upiId"] as? String ?: "")
             }.ifEmpty { oldIds.map { PanguGroupMember(it, oldNames[it] ?: "Member") } }
             val balances = (doc.get("netBalances") as? Map<*, *>)?.mapNotNull { (key, value) ->
-                if (key is String && value is Number) key to value.toLong() else null
+                if (key is String && value is Number) key to if (value is Double || value is Float) (value.toDouble() * 100.0).toLong() else value.toLong() else null
             }?.toMap() ?: emptyMap()
             val processed = (doc.get("processedTransactions") as? Map<*, *>)?.mapNotNull { (key, value) ->
                 if (key is String && value is Boolean) key to value else null
