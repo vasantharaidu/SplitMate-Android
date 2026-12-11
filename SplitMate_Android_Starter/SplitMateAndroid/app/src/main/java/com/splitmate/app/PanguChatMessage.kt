@@ -63,7 +63,7 @@ sealed class ChatMessage {
         override val isPending: Boolean = false
     ) : ChatMessage() { override val type = "ai_diplomat_nudge" }
 
-    fun toHashMap(): HashMap<String, Any> = hashMapOf(
+    fun toHashMap( ): HashMap<String, Any> = hashMapOf<String, Any>(
         "id" to id, "type" to type, "senderUid" to senderUid,
         "senderName" to senderName, "createdAt" to createdAt,
         "isPending" to isPending
