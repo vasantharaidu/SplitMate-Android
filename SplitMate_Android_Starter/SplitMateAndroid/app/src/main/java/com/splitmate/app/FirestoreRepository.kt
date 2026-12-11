@@ -156,7 +156,10 @@ class FirestoreRepository(
                 toUid = document.getString("toUid") ?: "",
                 toName = document.getString("toName") ?: "",
                 amount = document.getDouble("amount") ?: 0.0,
-                createdAt = document.getLong("createdAt") ?: 0L
+                createdAt = document.getLong("createdAt") ?: 0L,
+                status = document.getString("status") ?: "confirmed",
+                requestedByUid = document.getString("requestedByUid") ?: document.getString("recordedBy") ?: "",
+                confirmedAt = document.getLong("confirmedAt") ?: 0L
             )
         }
 
@@ -255,16 +258,34 @@ class FirestoreRepository(
             )).await()
     }
 
-    suspend fun recordSettlement(groupId: String, suggestion: SettlementSuggestion, recordedBy: String) {
-        firestore.collection("groups").document(groupId).collection("settlements")
-            .add(mapOf(
-                "fromUid" to suggestion.from.uid,
-                "fromName" to suggestion.from.name,
-                "toUid" to suggestion.to.uid,
-                "toName" to suggestion.to.name,
-                "amount" to suggestion.amount,
-                "recordedBy" to recordedBy,
-                "createdAt" to System.currentTimeMillis()
+    suspend fun requestSettlement(groupId: String, suggestion: SettlementSuggestion, requestedByUid: String) {
+        require(suggestion.amount > 0.0 && suggestion.from.uid != suggestion.to.uid) {
+            "Enter a valid settlement request."
+        }
+        val settlementRef = firestore.collection("groups").document(groupId)
+            .collection("settlements").document()
+        settlementRef.set(mapOf(
+            "fromUid" to suggestion.from.uid,
+            "fromName" to suggestion.from.name,
+            "toUid" to suggestion.to.uid,
+            "toName" to suggestion.to.name,
+            "amount" to suggestion.amount,
+            "recordedBy" to requestedByUid,
+            "requestedByUid" to requestedByUid,
+            "status" to "pending",
+            "createdAt" to System.currentTimeMillis()
+        )).await()
+    }
+
+    suspend fun confirmSettlement(groupId: String, settlement: Settlement, confirmedByUid: String) {
+        require(settlement.status == "pending") { "This payment request is no longer pending." }
+        require(settlement.toUid == confirmedByUid) { "Only the recipient can confirm this payment." }
+        firestore.collection("groups").document(groupId)
+            .collection("settlements").document(settlement.id)
+            .update(mapOf(
+                "status" to "confirmed",
+                "confirmedByUid" to confirmedByUid,
+                "confirmedAt" to System.currentTimeMillis()
             )).await()
     }
 
