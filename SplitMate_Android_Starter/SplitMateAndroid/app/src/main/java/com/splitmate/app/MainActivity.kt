@@ -104,30 +104,23 @@ class MainActivity : ComponentActivity() {
         FirebaseApp.initializeApp(this)
         setContent {
             val preferences = getSharedPreferences("pangu_preferences", android.content.Context.MODE_PRIVATE)
+            val themeSettings by PanguThemeSettingsStore.settings(this@MainActivity)
+                .collectAsState(initial = PanguThemeSettings())
             var themeMode by remember { mutableStateOf(preferences.getString("theme_mode", "System") ?: "System") }
-            val darkTheme = when (themeMode) {
-                "Dark" -> true
-                "Light" -> false
-                else -> isSystemInDarkTheme()
-            }
+            val darkTheme = themeSettings.skin !in setOf(
+                PanguSkin.CLEAN_LIGHT_BENTO,
+                PanguSkin.SWISS_EDITORIAL,
+                PanguSkin.SOFT_PASTEL_ELEVATED,
+                PanguSkin.PLAYFUL_NEO_BRUTALIST,
+                PanguSkin.ORGANIC_SAGE_MINIMAL
+            )
             SideEffect {
                 window.statusBarColor = if (darkTheme) android.graphics.Color.rgb(16, 23, 20) else android.graphics.Color.rgb(240, 247, 243)
                 window.navigationBarColor = if (darkTheme) android.graphics.Color.rgb(16, 23, 20) else android.graphics.Color.rgb(240, 247, 243)
                 WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = !darkTheme
                 WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightNavigationBars = !darkTheme
             }
-            val colors = if (darkTheme) darkColorScheme(
-                primary = Color(0xFF69D5A8), onPrimary = Color(0xFF003824),
-                secondary = Color(0xFF9BBEFF), tertiary = Color(0xFFFFB86B),
-                background = Color(0xFF101714), surface = Color(0xFF18221D),
-                onBackground = Color(0xFFE5F1EA), onSurface = Color(0xFFE5F1EA),
-                error = Color(0xFFFF6B6B)
-            ) else lightColorScheme(
-                primary = Color(0xFF0B6E4F), onPrimary = Color.White,
-                secondary = Color(0xFF2563EB), tertiary = Color(0xFFF79009),
-                background = Color(0xFFF8FAFC), surface = Color.White,
-                error = Color(0xFFDC2626)
-            )
+            val colors = panguMaterialColorScheme(themeSettings.skin)
             MaterialTheme(
                 colorScheme = colors,
                 shapes = Shapes(small = RoundedCornerShape(12.dp), medium = RoundedCornerShape(18.dp), large = RoundedCornerShape(24.dp), extraLarge = RoundedCornerShape(30.dp))
