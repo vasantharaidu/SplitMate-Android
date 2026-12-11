@@ -59,13 +59,25 @@ enum class PanguSkin(val displayName: String, val description: String) {
     CYBERPUNK_NEON_TECH("Cyberpunk Neon", "HUD · cyan and magenta"),
     ORGANIC_SAGE_MINIMAL("Organic Sage", "Earthy · calm minimal"),
     PREMIUM_LUXURY_OBSIDIAN("Luxury Obsidian", "Black · champagne gold"),
-    DYNAMIC_SWIPE_GESTURAL("Dynamic Swipe", "Midnight · motion glow")
+    DYNAMIC_SWIPE_GESTURAL("Dynamic Swipe", "Midnight · motion glow"),
+    AURORA_GLASS("Aurora Glass", "Iridescent glass · soft depth"),
+    EDITORIAL_LEDGER("Editorial Ledger", "Warm paper · precise type"),
+    NEON_PULSE("Neon Pulse", "Electric accents · dark canvas"),
+    FRIENDLY_CANVAS("Friendly Canvas", "Warm pastel · approachable")
 }
 
 enum class PanguMotionMode(val displayName: String) {
     STANDARD("Standard"),
     GESTURAL_SWIPE("Gestural Swipe"),
     TRAJECTORY_FLOW("Trajectory Flow")
+}
+
+enum class PanguLayoutMode(val displayName: String, val description: String) {
+    BENTO_GRID("Bento Grid", "Flexible cards and grouped highlights"),
+    CHART_DASHBOARD("Analytics Dashboard", "Charts and visual balance trends"),
+    HERO_SHEET("Hero Dashboard", "Large balance header with supporting sheets"),
+    COMPACT_LEDGER("Compact Ledger", "Dense, readable transaction rows"),
+    SWIPE_DECK("Swipe Deck", "Gesture-led cards and quick actions")
 }
 
 enum class PanguPersona(val displayName: String) {
@@ -79,13 +91,15 @@ enum class PanguPersona(val displayName: String) {
 data class PanguThemeSettings(
     val skin: PanguSkin = PanguSkin.LIQUID_GLASS,
     val motionMode: PanguMotionMode = PanguMotionMode.STANDARD,
-    val persona: PanguPersona = PanguPersona.PROFESSIONAL_STANDARD
+    val persona: PanguPersona = PanguPersona.PROFESSIONAL_STANDARD,
+    val layoutMode: PanguLayoutMode = PanguLayoutMode.BENTO_GRID
 )
 
 object PanguThemeSettingsStore {
     private val skinKey = stringPreferencesKey("visual_skin")
     private val motionKey = stringPreferencesKey("motion_mode")
     private val personaKey = stringPreferencesKey("copy_persona")
+    private val layoutKey = stringPreferencesKey("layout_mode")
 
     fun settings(context: Context): Flow<PanguThemeSettings> =
         context.panguThemeDataStore.data.map { preferences ->
@@ -98,7 +112,10 @@ object PanguThemeSettingsStore {
                 } ?: PanguMotionMode.STANDARD,
                 persona = preferences[personaKey]?.let { value ->
                     PanguPersona.entries.firstOrNull { it.name == value }
-                } ?: PanguPersona.PROFESSIONAL_STANDARD
+                } ?: PanguPersona.PROFESSIONAL_STANDARD,
+                layoutMode = preferences[layoutKey]?.let { value ->
+                    PanguLayoutMode.entries.firstOrNull { it.name == value }
+                } ?: PanguLayoutMode.BENTO_GRID
             )
         }
 
@@ -112,6 +129,10 @@ object PanguThemeSettingsStore {
 
     suspend fun savePersona(context: Context, persona: PanguPersona) {
         context.panguThemeDataStore.edit { it[personaKey] = persona.name }
+    }
+
+    suspend fun saveLayoutMode(context: Context, mode: PanguLayoutMode) {
+        context.panguThemeDataStore.edit { it[layoutKey] = mode.name }
     }
 }
 
@@ -139,6 +160,10 @@ private fun studioPalette(skin: PanguSkin): StudioPalette = when (skin) {
     PanguSkin.ORGANIC_SAGE_MINIMAL -> StudioPalette(Color(0xFFEDF1EC), Color(0xFFFAFBF9), Color(0xFF4A6B53), Color(0xFF4A6B53), Color(0xFFC86D51), Color(0xFFDCE5DA), Color(0xFF26352A), 18)
     PanguSkin.PREMIUM_LUXURY_OBSIDIAN -> StudioPalette(Color(0xFF09090B), Color(0xFF121215), Color(0xFFD4AF37), Color(0xFF75B99A), Color(0xFFD58B7C), Color(0xFF5D4B25), Color(0xFFF4EBD0), 14)
     PanguSkin.DYNAMIC_SWIPE_GESTURAL -> StudioPalette(Color(0xFF0D1326), Color(0xFF192544), Color(0xFF35D9F5), Color(0xFF4ADEB0), Color(0xFFFF7A9E), Color(0xFF4F70D8), Color.White, 20, Color(0xFF7549D8))
+    PanguSkin.AURORA_GLASS -> StudioPalette(Color(0xFF101827), Color(0xCC26364A), Color(0xFF8BE9E1), Color(0xFF72E0B0), Color(0xFFFF8FA3), Color(0x668BE9E1), Color(0xFFF4FBFF), 24, Color(0xFF463B78))
+    PanguSkin.EDITORIAL_LEDGER -> StudioPalette(Color(0xFFF1EEE7), Color(0xFFFAF8F2), Color(0xFF294C45), Color(0xFF39745A), Color(0xFFB85C48), Color(0xFFD6D0C5), Color(0xFF242722), 5)
+    PanguSkin.NEON_PULSE -> StudioPalette(Color(0xFF090B18), Color(0xFF171A2D), Color(0xFFFF4FD8), Color(0xFF45E6A5), Color(0xFFFF6B7A), Color(0xFF51406D), Color(0xFFF7F4FF), 16, Color(0xFF182F5A))
+    PanguSkin.FRIENDLY_CANVAS -> StudioPalette(Color(0xFFFFF5EC), Color(0xFFFFFCF8), Color(0xFF6B7FA6), Color(0xFF329B79), Color(0xFFD97870), Color(0xFFEEDFD3), Color(0xFF393B46), 22)
 }
 
 fun panguMaterialColorScheme(skin: PanguSkin): ColorScheme {
@@ -148,7 +173,9 @@ fun panguMaterialColorScheme(skin: PanguSkin): ColorScheme {
         PanguSkin.SWISS_EDITORIAL,
         PanguSkin.SOFT_PASTEL_ELEVATED,
         PanguSkin.PLAYFUL_NEO_BRUTALIST,
-        PanguSkin.ORGANIC_SAGE_MINIMAL
+        PanguSkin.ORGANIC_SAGE_MINIMAL,
+        PanguSkin.EDITORIAL_LEDGER,
+        PanguSkin.FRIENDLY_CANVAS
     )
     return if (lightSurface) {
         lightColorScheme(
@@ -225,6 +252,22 @@ fun ThemeStudioScreen(
                     )
                 }
             }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            StudioSectionTitle("Layout structure", "Choose a layout independently from the visual skin")
+            StudioSegmentedSelector(
+                items = PanguLayoutMode.entries,
+                selected = settings.layoutMode,
+                label = { it.displayName },
+                onSelected = { mode ->
+                    scope.launch {
+                        PanguThemeSettingsStore.saveLayoutMode(context, mode)
+                        onSettingsChanged(settings.copy(layoutMode = mode))
+                    }
+                }
+            )
+            Text(settings.layoutMode.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
