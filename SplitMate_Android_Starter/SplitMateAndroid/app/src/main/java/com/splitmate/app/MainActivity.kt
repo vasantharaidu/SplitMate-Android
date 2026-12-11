@@ -102,6 +102,7 @@ class MainActivity : ComponentActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         invite.value = intent?.data?.getQueryParameter("code")
         FirebaseApp.initializeApp(this)
+        PanguChatRepository.configurePersistentCache()
         setContent {
             val preferences = getSharedPreferences("pangu_preferences", android.content.Context.MODE_PRIVATE)
             val themeSettings by PanguThemeSettingsStore.settings(this@MainActivity)
