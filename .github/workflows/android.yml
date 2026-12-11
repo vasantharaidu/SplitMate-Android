@@ -36,8 +36,29 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Run Android unit tests
-        run: gradle --no-daemon -p SplitMate_Android_Starter/SplitMateAndroid testDebugUnitTest
+      - name: Run Android unit tests (retry transient Maven Central errors)
+        shell: bash
+        run: |
+          set +e
+          for attempt in 1 2 3 4; do
+            echo "Unit-test attempt $attempt of 4"
+            gradle --no-daemon -p SplitMate_Android_Starter/SplitMateAndroid testDebugUnitTest 2>&1 | tee "$RUNNER_TEMP/gradle-tests.log"
+            result=${PIPESTATUS[0]}
+            if [ "$result" -eq 0 ]; then
+              exit 0
+            fi
+            if ! grep -Eqi 'HTTP 429|status code 429|status code 5[0-9][0-9]|Could not GET|Read timed out|Connection reset|Temporary failure in name resolution' "$RUNNER_TEMP/gradle-tests.log"; then
+              echo "Non-transient Gradle failure; not retrying."
+              exit "$result"
+            fi
+            if [ "$attempt" -lt 4 ]; then
+              delay=$((attempt * 15))
+              echo "Transient repository/network error. Retrying after ${delay}s."
+              sleep "$delay"
+            fi
+          done
+          echo "Gradle dependency resolution failed after 4 attempts."
+          exit 1
 
       - name: Prepare release signing key
         if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/pangu-product-redesign') && github.event_name != 'pull_request'
@@ -62,7 +83,26 @@ jobs:
           test -n "$ANDROID_KEYSTORE_PASSWORD"
           test -n "$ANDROID_KEY_ALIAS"
           test -n "$ANDROID_KEY_PASSWORD"
-          gradle --no-daemon -p SplitMate_Android_Starter/SplitMateAndroid assembleRelease
+          set +e
+          for attempt in 1 2 3 4; do
+            echo "Release-build attempt $attempt of 4"
+            gradle --no-daemon -p SplitMate_Android_Starter/SplitMateAndroid assembleRelease 2>&1 | tee "$RUNNER_TEMP/gradle-release.log"
+            result=${PIPESTATUS[0]}
+            if [ "$result" -eq 0 ]; then
+              exit 0
+            fi
+            if ! grep -Eqi 'HTTP 429|status code 429|status code 5[0-9][0-9]|Could not GET|Read timed out|Connection reset|Temporary failure in name resolution' "$RUNNER_TEMP/gradle-release.log"; then
+              echo "Non-transient Gradle failure; not retrying."
+              exit "$result"
+            fi
+            if [ "$attempt" -lt 4 ]; then
+              delay=$((attempt * 15))
+              echo "Transient repository/network error. Retrying after ${delay}s."
+              sleep "$delay"
+            fi
+          done
+          echo "Gradle release dependency resolution failed after 4 attempts."
+          exit 1
 
       - name: Build debug APK for pull request validation
         if: github.event_name == 'pull_request' || (github.ref != 'refs/heads/main' && github.ref != 'refs/heads/feat/pangu-product-redesign')
