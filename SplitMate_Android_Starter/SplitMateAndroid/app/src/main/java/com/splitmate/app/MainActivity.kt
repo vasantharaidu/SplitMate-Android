@@ -525,19 +525,19 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                         enabled = !busy,
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Leave this group", color = MaterialTheme.colorScheme.error) }
-                    GroupOverviewCard(
+                    if (groupSection != "Chat") GroupOverviewCard(
                         group = g,
                         expenses = expenses,
                         settlements = settlements,
                         balances = balances
                     )
                     ScrollableTabRow(
-                        selectedTabIndex = listOf("Overview", "Activity", "Members").indexOf(groupSection).coerceAtLeast(0),
+                        selectedTabIndex = listOf("Overview", "Activity", "Members", "Chat").indexOf(groupSection).coerceAtLeast(0),
                         edgePadding = 0.dp,
                         containerColor = Color.Transparent,
                         contentColor = MaterialTheme.colorScheme.primary
                     ) {
-                        listOf("Overview", "Activity", "Members").forEach { section ->
+                        listOf("Overview", "Activity", "Members", "Chat").forEach { section ->
                             Tab(
                                 selected = groupSection == section,
                                 onClick = {
@@ -578,6 +578,39 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                         }
                     }
                     Spacer(Modifier.height(6.dp))
+                    if (groupSection == "Chat") {
+                        val chatViewModel = remember(g.id, uid) {
+                            PanguChatViewModel(
+                                context = context,
+                                groupId = g.id,
+                                currentUid = uid,
+                                currentName = g.members.firstOrNull { it.uid == uid }?.name
+                                    ?: myName.trim().ifBlank { "Member" }
+                            )
+                        }
+                        PanguChatScreen(
+                            viewModel = chatViewModel,
+                            onUpiPayment = { request ->
+                                if (request.payeeUpiId.isBlank()) {
+                                    message = "This member has not added a UPI ID yet."
+                                } else {
+                                    val uri = Uri.parse(
+                                        "upi://pay?pa=${Uri.encode(request.payeeUpiId)}" +
+                                            "&pn=${Uri.encode(request.payeeName)}" +
+                                            "&am=${request.amountPaise / 100.0}" +
+                                            "&cu=INR&tn=${Uri.encode("Pangu group settlement")}"
+                                    )
+                                    try {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+                                    } catch (_: Exception) {
+                                        message = "No UPI app is available on this device."
+                                    }
+                                }
+                            },
+                            onQuickSplit = { message = "Quick split is available from Add expense for now." },
+                            onRequestSettlement = { activitySection = "Settle up"; groupSection = "Activity" }
+                        )
+                    }
                     if (groupSection == "Members") {
                         GroupMembersSection(
                             group = g,
