@@ -206,11 +206,11 @@ class PanguChatViewModel(
                     _uiState.update { it.copy(isPosting = false, error = null) }
                 }
                 .onFailure { failure ->
+                    if (!_uiState.value.isOnline) repository.enqueueExpenseDraft(groupId, expense)
                     _uiState.update { it.copy(isPosting = false,
                         error = if (!_uiState.value.isOnline) "Expense saved offline; it will retry automatically."
                         else (failure.localizedMessage ?: "Expense sync failed. It remains pending.")) }
-                }
-        }
+                }        }
     }
 
     private fun retryPendingExpenses() {
