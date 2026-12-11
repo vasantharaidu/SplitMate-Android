@@ -346,6 +346,7 @@ class FirestoreRepository(
             "expenseTitle" to title,
             "amount" to amount,
             "category" to category,
+            "after" to expenseData,
             "createdAt" to eventCreatedAt
         )
         firestore.batch().apply {
@@ -423,6 +424,9 @@ class FirestoreRepository(
     ) {
         val groupRef = firestore.collection("groups").document(groupId)
         val expenseRef = groupRef.collection("expenses").document(expenseId)
+        val currentExpense = expenseRef.get().await()
+        require(currentExpense.exists()) { "This expense has already been deleted." }
+        val before = currentExpense.data ?: error("Expense details are unavailable.")
         val eventRef = groupRef.collection("expenseEvents").document()
         val deletedAt = System.currentTimeMillis()
         val eventData = mapOf(
@@ -430,9 +434,10 @@ class FirestoreRepository(
             "actorUid" to actorUid,
             "actorName" to actorName,
             "expenseId" to expenseId,
-            "expenseTitle" to title,
-            "amount" to amount,
-            "category" to category,
+            "expenseTitle" to (before["title"] as? String ?: title),
+            "amount" to (before["amount"] as? Number)?.toDouble().let { it ?: amount },
+            "category" to (before["category"] as? String ?: category),
+            "before" to before,
             "createdAt" to deletedAt
         )
         firestore.batch().apply {
