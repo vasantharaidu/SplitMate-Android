@@ -14,8 +14,8 @@ android {
         applicationId = "com.splitmate.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 286
-        versionName = "1.0.286"
+        versionCode = 287
+        versionName = "1.0.287"
     }
 
     // A side-by-side preview app lets the tester keep the installed v1.0.285
@@ -30,7 +30,7 @@ android {
         create("preview") {
             dimension = "distribution"
             applicationId = "com.pangu.preview"
-            versionName = "1.0.286-preview"
+            versionName = "1.0.287-preview"
         }
     }
 
