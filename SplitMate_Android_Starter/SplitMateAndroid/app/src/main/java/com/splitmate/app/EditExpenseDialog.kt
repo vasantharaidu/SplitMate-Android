@@ -59,6 +59,7 @@ fun EditExpenseDialog(
     var payerMenu by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
+    var showSaveConfirmation by remember { mutableStateOf(false) }
     val localTime = remember(expenseDateMillis) { ExpenseTimestamp.localTime(expenseDateMillis) }
     val dateState = rememberDatePickerState(initialSelectedDateMillis = ExpenseTimestamp.pickerDateMillis(expenseDateMillis))
     val timeState = key(expenseDateMillis) { rememberTimePickerState(
@@ -128,9 +129,32 @@ fun EditExpenseDialog(
                 )
             }
         },
-        confirmButton = { TextButton(enabled = !busy && canSave, onClick = onSave) { Text("Save changes") } },
+        confirmButton = { TextButton(enabled = !busy && canSave, onClick = { showSaveConfirmation = true }) { Text("Save changes") } },
         dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text("Cancel") } }
     )
+    if (showSaveConfirmation) {
+        AlertDialog(
+            onDismissRequest = { if (!busy) showSaveConfirmation = false },
+            title = { Text("Confirm expense changes") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(title.trim(), style = MaterialTheme.typography.titleMedium)
+                    Text("₹" + "%.2f".format(amount.toDoubleOrNull() ?: 0.0))
+                    Text("Paid by " + memberDisplayName(paidByUid) + " · " + category)
+                    Text("The updated split and expense history will be visible to all group members.")
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !busy && canSave,
+                    onClick = { showSaveConfirmation = false; onSave() }
+                ) { Text("Confirm changes") }
+            },
+            dismissButton = {
+                TextButton(enabled = !busy, onClick = { showSaveConfirmation = false }) { Text("Review") }
+            }
+        )
+    }
     if (showDatePicker) {
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
