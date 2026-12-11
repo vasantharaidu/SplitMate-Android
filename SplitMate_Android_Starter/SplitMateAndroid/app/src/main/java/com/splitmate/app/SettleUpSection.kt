@@ -31,12 +31,13 @@ fun SettleUpSection(
     onRecordSettlement: (SettlementSuggestion) -> Unit,
     onConfirmSettlement: (Settlement) -> Unit,
     onPayViaUpi: (SettlementSuggestion) -> Unit = {},
-    onWhatsAppNudge: (SettlementSuggestion) -> Unit = {}
+    onWhatsAppNudge: (SettlementSuggestion, PanguPersona) -> Unit = { _, _ -> }
 ) {
     val colors = MaterialTheme.colorScheme
+    val themeSettings by PanguThemeSettingsStore.settings(androidx.compose.ui.platform.LocalContext.current).collectAsState(initial = PanguThemeSettings())
     val suggestions = DebtSimplifier.suggestions(members, balances)
     val cardShape = RoundedCornerShape(18.dp)
-    CompositionLocalProvider(LocalContentColor provides colors.onSurface) {
+    CompositionLocalProvider(LocalPanguPersona provides themeSettings.persona, LocalContentColor provides colors.onSurface) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Balance summary", style = MaterialTheme.typography.titleLarge, color = colors.onSurface)
             if (suggestions.isEmpty()) {
@@ -63,7 +64,7 @@ fun SettleUpSection(
                                 Text("Pay ₹${"%.2f".format(suggestion.amount)} via UPI")
                             }
                         }
-                        OutlinedButton(enabled = !busy, onClick = { onWhatsAppNudge(suggestion) }, modifier = Modifier.fillMaxWidth(), shape = cardShape) {
+                        OutlinedButton(enabled = !busy, onClick = { onWhatsAppNudge(suggestion, LocalPanguPersona.current) }, modifier = Modifier.fillMaxWidth(), shape = cardShape) {
                             Text("WhatsApp Nudge")
                         }
                         Button(enabled = !busy, onClick = { onRecordSettlement(suggestion) }, modifier = Modifier.fillMaxWidth(), shape = cardShape) { Text("Request / record manually") }
