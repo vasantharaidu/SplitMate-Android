@@ -58,6 +58,7 @@ fun AddExpenseSection(
     var payerMenu by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
+    var showSubmitConfirmation by remember { mutableStateOf(false) }
     val dateFormatter = remember { SimpleDateFormat("EEE, dd MMM yyyy", Locale.getDefault()) }
     val timeFormatter = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
     val darkTheme = MaterialTheme.colorScheme.background.red < 0.2f
@@ -249,7 +250,7 @@ fun AddExpenseSection(
 
         Button(
             enabled = !busy && canSubmit,
-            onClick = onSubmit,
+            onClick = { showSubmitConfirmation = true },
             modifier = Modifier.fillMaxWidth().height(54.dp),
             shape = MaterialTheme.shapes.large
         ) {
@@ -257,6 +258,31 @@ fun AddExpenseSection(
             else Text("＋  Save expense", style = MaterialTheme.typography.titleMedium)
         }
         Spacer(Modifier.height(12.dp))
+    }
+
+    if (showSubmitConfirmation) {
+        AlertDialog(
+            onDismissRequest = { if (!busy) showSubmitConfirmation = false },
+            title = { Text("Confirm expense") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(title.trim(), style = MaterialTheme.typography.titleMedium)
+                    Text("₹" + "%.2f".format(amountText.toDoubleOrNull() ?: 0.0))
+                    Text("Paid by " + payerName + " · " + category)
+                    Text(selectedMemberIds.size.toString() + " member(s) included")
+                    Text("This expense and its activity record will be visible to all group members.")
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !busy,
+                    onClick = { showSubmitConfirmation = false; onSubmit() }
+                ) { Text("Confirm and save") }
+            },
+            dismissButton = {
+                TextButton(enabled = !busy, onClick = { showSubmitConfirmation = false }) { Text("Review") }
+            }
+        )
     }
 
     if (showDatePicker) {
