@@ -183,7 +183,7 @@ class PanguChatViewModel(
         if (paidById.isBlank()) return "Select who paid."
         if (shares.isEmpty() || shares.keys.any { it.isBlank() }) return "Add at least one member share."
         if (shares.values.any { it < 0L }) return "Shares cannot be negative."
-        val sum = try { shares.values.fold(0L, Math::addExact) }
+        val sum = try { shares.values.fold(0L) { sum, value -> Math.addExact(sum, value) } }
         catch (_: ArithmeticException) { return "The share total is too large." }
         if (sum != totalPaise) return "Shares total ₹${formatPaise(sum)} but expense is ₹${formatPaise(totalPaise)}."
         val deltas = mutableMapOf(paidById to totalPaise)
@@ -191,7 +191,7 @@ class PanguChatViewModel(
             deltas[uid] = try { Math.subtractExact(deltas[uid] ?: 0L, share) }
             catch (_: ArithmeticException) { return "Expense balance is too large." }
         }
-        if (deltas.values.sum() != 0L) return "Expense does not balance to zero."
+        if (deltas.values.fold(0L) { sum, value -> Math.addExact(sum, value) } != 0L) return "Expense does not balance to zero."
         return null
     }
 
