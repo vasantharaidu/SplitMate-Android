@@ -105,18 +105,28 @@ fun EditExpenseDialog(
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("EXPENSE DETAILS", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
 
-                        ExposedDropdownMenuBox(expanded = categoryMenu, onExpandedChange = { categoryMenu = it }) {
-                            OutlinedTextField(value = category, onValueChange = {}, readOnly = true, label = { Text("Category") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(categoryMenu) }, modifier = Modifier.menuAnchor().fillMaxWidth())
-                            ExposedDropdownMenu(expanded = categoryMenu, onDismissRequest = { categoryMenu = false }) {
-                                categories.distinct().forEach { item -> DropdownMenuItem(text = { Text(item) }, onClick = { onCategoryChange(item); categoryMenu = false }) }
-                            }
-                        }
+                        OutlinedTextField(
+                            value = title,
+                            onValueChange = onTitleChange,
+                            label = { Text("Expense description") },
+                            placeholder = { Text("What was this expense for?") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             OutlinedButton(onClick = { showDatePicker = true }, enabled = !busy, modifier = Modifier.weight(1.1f), contentPadding = PaddingValues(8.dp)) {
                                 Text("Date\n${dateFormat.format(Date(expenseDateMillis))}", style = MaterialTheme.typography.labelMedium)
                             }
                             OutlinedButton(onClick = { showTimePicker = true }, enabled = !busy, modifier = Modifier.weight(0.9f), contentPadding = PaddingValues(8.dp)) {
                                 Text("Time\n${timeFormat.format(Date(expenseDateMillis))}", style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+
+                        ExposedDropdownMenuBox(expanded = categoryMenu, onExpandedChange = { categoryMenu = it }) {
+                            OutlinedTextField(value = category, onValueChange = {}, readOnly = true, label = { Text("Category") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(categoryMenu) }, modifier = Modifier.menuAnchor().fillMaxWidth())
+                            ExposedDropdownMenu(expanded = categoryMenu, onDismissRequest = { categoryMenu = false }) {
+                                categories.distinct().forEach { item -> DropdownMenuItem(text = { Text(item) }, onClick = { onCategoryChange(item); categoryMenu = false }) }
                             }
                         }
                     }
