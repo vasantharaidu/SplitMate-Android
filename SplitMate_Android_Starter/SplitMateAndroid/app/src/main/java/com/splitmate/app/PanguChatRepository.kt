@@ -64,6 +64,8 @@ class PanguChatRepository(private val db: FirebaseFirestore = FirebaseFirestore.
         val message = messagesRef(groupId).document(expense.id)
         db.runTransaction { tx ->
             val groupSnapshot = tx.get(group)
+            val existingMessage = tx.get(message)
+            check(!existingMessage.exists()) { "This expense has already been posted." }
             check(groupSnapshot.exists()) { "Group no longer exists." }
             val balances = readBalances(groupSnapshot)
             val delta = expenseBalanceDelta(expense)
