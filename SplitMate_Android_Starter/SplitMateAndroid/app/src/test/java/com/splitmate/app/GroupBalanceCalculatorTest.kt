@@ -47,4 +47,62 @@ class GroupBalanceCalculatorTest {
         assertFalse(GroupBalanceCalculator.canLeave(0.01))
         assertFalse(GroupBalanceCalculator.canLeave(-0.01))
     }
+
+    @Test
+    fun groupLedgerUsesMemberNetShareRatherThanTotalGroupSpend() {
+        val members = listOf(Friend("payer", "Payer"), Friend("kishore", "Kishore"))
+        val expenses = listOf(
+            Expense(
+                amount = 8296.50,
+                paidBy = "payer",
+                shares = mapOf("payer" to 2000.0, "kishore" to 6296.50)
+            )
+        )
+
+        val balances = GroupBalanceCalculator.balancesFor(members, expenses, emptyList())
+        val suggestions = DebtSimplifier.suggestions(members, balances)
+
+        assertEquals(6296.50, balances["payer"]!!, 0.001)
+        assertEquals(-6296.50, balances["kishore"]!!, 0.001)
+        assertEquals(1, suggestions.size)
+        assertEquals("kishore", suggestions.single().from.uid)
+        assertEquals(6296.50, suggestions.single().amount, 0.001)
+        assertTrue(suggestions.single().amount < expenses.sumOf { it.amount })
+    }
+
+    @Test
+    fun groupLedgerDoesNotApplyPendingSettlementRequests() {
+        val members = listOf(Friend("payer", "Payer"), Friend("debtor", "Debtor"))
+        val expenses = listOf(
+            Expense(amount = 100.0, paidBy = "payer", shares = mapOf("payer" to 40.0, "debtor" to 60.0))
+        )
+        val pending = listOf(
+            Settlement(fromUid = "debtor", toUid = "payer", amount = 25.0, status = "pending")
+        )
+        val confirmed = listOf(
+            Settlement(fromUid = "debtor", toUid = "payer", amount = 25.0, status = "confirmed")
+        )
+
+        val pendingBalances = GroupBalanceCalculator.balancesFor(members, expenses, pending)
+        val confirmedBalances = GroupBalanceCalculator.balancesFor(members, expenses, confirmed)
+
+        assertEquals(-60.0, pendingBalances["debtor"]!!, 0.001)
+        assertEquals(60.0, pendingBalances["payer"]!!, 0.001)
+        assertEquals(-35.0, confirmedBalances["debtor"]!!, 0.001)
+        assertEquals(35.0, confirmedBalances["payer"]!!, 0.001)
+    }
+
+    @Test
+    fun groupLedgerRetainsFormerMemberBalances() {
+        val active = Friend("active", "Active")
+        val former = Friend("former", "Former")
+        val expenses = listOf(
+            Expense(amount = 80.0, paidBy = "active", shares = mapOf("active" to 30.0, "former" to 50.0))
+        )
+
+        val balances = GroupBalanceCalculator.balancesFor(listOf(active, former), expenses, emptyList())
+
+        assertEquals(50.0, balances["active"]!!, 0.001)
+        assertEquals(-50.0, balances["former"]!!, 0.001)
+    }
 }
