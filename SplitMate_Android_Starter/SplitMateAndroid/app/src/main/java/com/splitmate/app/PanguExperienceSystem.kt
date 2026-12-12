@@ -104,22 +104,15 @@ fun panguExperienceFor(settings: PanguThemeSettings): PanguExperience {
     }
     val skinTypography = panguTypographyForSkin(skin)
     val skinColors = panguMaterialColorScheme(skin)
-    val pack = PanguThemePacks.byId(settings.selectedSkinId.ifBlank { settings.packId })
+    val pack = PanguThemePacks.byId(settings.packId)
     val layout = when (pack.layout) {
         PackLayout.BENTO_GRID -> PanguLayoutStyle.BENTO_GRID
         PackLayout.CARDLESS_LEDGER -> PanguLayoutStyle.COMPACT_LEDGER
         PackLayout.CHART_FLOW_DASHBOARD -> PanguLayoutStyle.CHART_DASHBOARD
         PackLayout.COLLAPSING_HERO_SHEET -> PanguLayoutStyle.COLLAPSING_HERO_SHEET
-        PackLayout.SWIPE_DECK_RADIAL -> PanguLayoutStyle.SWIPE_DECK_RADIAL
         PackLayout.CHAT_FIRST_STREAM -> PanguLayoutStyle.CHAT_FIRST_STREAM
     }
-    val motion = when (pack.motionSpec) {
-        PackMotionSpec.FLUID_SPRING -> PanguMotionSpec.FLUID_SPRING
-        PackMotionSpec.CRISP_EDITORIAL_SNAP -> PanguMotionSpec.CRISP_EDITORIAL_SNAP
-        PackMotionSpec.KINETIC_SWIPE_FLOW -> PanguMotionSpec.KINETIC_SWIPE_FLOW
-        PackMotionSpec.PULSE_TELEMETRY -> PanguMotionSpec.PULSE_TELEMETRY
-    }
-    val selectedMotion = when (settings.motionMode) {
+    val motion = when (settings.motionMode) {
         PanguMotionMode.SMOOTH_MINIMAL, PanguMotionMode.LIQUID_MOTION -> PanguMotionSpec.FLUID_SPRING
         PanguMotionMode.DYNAMIC_GESTURE -> PanguMotionSpec.KINETIC_SWIPE_FLOW
         PanguMotionMode.PULSE_MOTION -> PanguMotionSpec.PULSE_TELEMETRY
@@ -171,7 +164,7 @@ fun panguExperienceFor(settings: PanguThemeSettings): PanguExperience {
 
 /** Selected skin owns colours and type; selected pack continues to own layout and action style. */
 fun panguThemePackFor(settings: PanguThemeSettings): PanguThemePack {
-    val pack = PanguThemePacks.byId(settings.selectedSkinId.ifBlank { settings.packId })
+    val pack = PanguThemePacks.byId(settings.packId)
     val colors = panguMaterialColorScheme(settings.skin)
     return pack.copy(
         typography = panguTypographyForSkin(settings.skin),

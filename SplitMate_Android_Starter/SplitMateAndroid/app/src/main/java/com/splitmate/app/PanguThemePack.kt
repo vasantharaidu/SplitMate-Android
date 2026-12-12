@@ -33,8 +33,8 @@ data class PanguThemePack(
     val id: String, val name: String, val tagline: String, val layout: PackLayout,
     val actionStyle: PackActionStyle, val typography: Typography, val font: PanguPackFont,
     val surfaces: PanguPackSurfaces,
-    val formatNudge: (memberName: String, amount: Double, upiId: String, payeeName: String) -> String,
-    val motionSpec: PackMotionSpec = PackMotionSpec.FLUID_SPRING
+    val motionSpec: PackMotionSpec = PackMotionSpec.FLUID_SPRING,
+    val formatNudge: (memberName: String, amount: Double, upiId: String, payeeName: String) -> String
 )
 
 private fun packTypography(font: FontFamily, condensed: Boolean = false): Typography {
@@ -98,7 +98,7 @@ object PanguThemePacks {
         PanguThemePack("organic_sage", "Organic Sage", "Sage · Linen · Editorial Serif", PackLayout.BENTO_GRID, PackActionStyle.STANDARD_PILLS, editorial, PanguPackFont.EDITORIAL_SERIF, packSurfaces(Color(0xFFE9EFE8), Color(0xFFFAFBF7), Color(0xFFE0E9DD), Color(0xFF4A6B53), Color(0xFF26352A), Color(0xFFD0DCCF), 22f, 3f)) { n,a,u,p -> nudge(n,a,u,p) },
         PanguThemePack("luxury_obsidian", "Premium Luxury Obsidian", "Deep velvet · Champagne gold · Editorial Serif", PackLayout.BENTO_GRID, PackActionStyle.INLINE_TEXT_LINKS, editorial, PanguPackFont.EDITORIAL_SERIF, packSurfaces(Color(0xFF09090B), Color(0xFF121215), Color(0xFF1B1A17), Color(0xFFD4AF37), Color(0xFFF5EEDC), Color(0xFF6E5A2C), 20f, 6f)) { n,a,u,p -> nudge(n,a,u,p,"diplomat") }
         ,
-        PanguThemePack("dynamic_gestural", "Dynamic Gestural", "Midnight navy · Swipe-to-settle · Radial split wheel", PackLayout.SWIPE_DECK_RADIAL, PackActionStyle.SWIPE_AND_RADIAL_DIAL, geometric, PanguPackFont.GEOMETRIC_SANS, packSurfaces(Color(0xFF0D1326), Color(0xFF192544), Color(0xFF24345C), Color(0xFF35D9F5), Color.White, Color(0xFF456BCE), 22f, 10f)).copy(motionSpec = PackMotionSpec.KINETIC_SWIPE_FLOW)
+        PanguThemePack("dynamic_gestural", "Dynamic Gestural", "Midnight navy · Swipe-to-settle · Radial split wheel", PackLayout.SWIPE_DECK_RADIAL, PackActionStyle.SWIPE_AND_RADIAL_DIAL, geometric, PanguPackFont.GEOMETRIC_SANS, packSurfaces(Color(0xFF0D1326), Color(0xFF192544), Color(0xFF24345C), Color(0xFF35D9F5), Color.White, Color(0xFF456BCE), 22f, 10f)) { n,a,u,p -> nudge(n,a,u,p) }.copy(motionSpec = PackMotionSpec.KINETIC_SWIPE_FLOW)
     )
 
     val default: PanguThemePack get() = all.first()

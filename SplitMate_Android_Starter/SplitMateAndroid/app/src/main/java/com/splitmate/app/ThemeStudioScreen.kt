@@ -118,9 +118,7 @@ data class PanguThemeSettings(
     val hapticsEnabled: Boolean = true,
     val copyLanguage: PanguCopyLanguage = PanguCopyLanguage.MULTILINGUAL,
     val contextualSuggestions: Boolean = true,
-    val packId: String = PanguThemePacks.default.id,
-    val selectedSkinId: String = PanguThemePacks.default.id,
-    val selectedPersonaId: String = PanguAutomationPersona.STANDARD.name
+    val packId: String = PanguThemePacks.default.id
 )
 
 object PanguThemeSettingsStore {
@@ -133,8 +131,6 @@ object PanguThemeSettingsStore {
     private val languageKey = stringPreferencesKey("copy_language")
     private val suggestionsKey = booleanPreferencesKey("contextual_suggestions")
     private val packIdKey = stringPreferencesKey("theme_pack_id")
-    private val selectedSkinIdKey = stringPreferencesKey("selected_skin_id")
-    private val selectedPersonaIdKey = stringPreferencesKey("selected_persona_id")
 
     fun settings(context: Context): Flow<PanguThemeSettings> =
         context.panguThemeDataStore.data.map { preferences ->
@@ -169,9 +165,7 @@ object PanguThemeSettingsStore {
                     PanguCopyLanguage.entries.firstOrNull { it.name == value }
                 } ?: PanguCopyLanguage.MULTILINGUAL,
                 contextualSuggestions = preferences[suggestionsKey] ?: true,
-                packId = PanguThemePacks.byId(preferences[packIdKey] ?: preferences[selectedSkinIdKey]).id,
-                selectedSkinId = PanguThemePacks.byId(preferences[selectedSkinIdKey] ?: preferences[packIdKey]).id,
-                selectedPersonaId = PanguAutomationPersona.entries.firstOrNull { it.name == preferences[selectedPersonaIdKey] }?.name ?: PanguAutomationPersona.STANDARD.name
+                packId = PanguThemePacks.byId(preferences[packIdKey]).id
             )
         }
 
@@ -202,8 +196,6 @@ object PanguThemeSettingsStore {
             preferences[languageKey] = settings.copyLanguage.name
             preferences[suggestionsKey] = settings.contextualSuggestions
             preferences[packIdKey] = PanguThemePacks.byId(settings.packId).id
-            preferences[selectedSkinIdKey] = PanguThemePacks.byId(settings.selectedSkinId.ifBlank { settings.packId }).id
-            preferences[selectedPersonaIdKey] = PanguAutomationPersona.entries.firstOrNull { it.name == settings.selectedPersonaId }?.name ?: PanguAutomationPersona.STANDARD.name
         }
     }
 }
@@ -339,13 +331,6 @@ fun ThemeStudioScreen(
                             modifier = Modifier.fillMaxWidth().clickable {
                                 draft = draft.copy(
                                     packId = pack.id,
-                                    selectedSkinId = pack.id,
-                                    motionMode = when (pack.motionSpec) {
-                                        PackMotionSpec.FLUID_SPRING -> PanguMotionMode.SMOOTH_MINIMAL
-                                        PackMotionSpec.CRISP_EDITORIAL_SNAP -> PanguMotionMode.INSTANT_RESPONSE
-                                        PackMotionSpec.KINETIC_SWIPE_FLOW -> PanguMotionMode.DYNAMIC_GESTURE
-                                        PackMotionSpec.PULSE_TELEMETRY -> PanguMotionMode.PULSE_MOTION
-                                    },
                                     skin = when (pack.id) {
                                         "clean_light_bento" -> PanguSkin.CLEAN_LIGHT_BENTO
                                         "neo_bank_dark" -> PanguSkin.NEO_BANK_DARK
@@ -356,7 +341,6 @@ fun ThemeStudioScreen(
                                         "cyberpunk_hud", "cyberpunk_neon" -> PanguSkin.CYBERPUNK_NEON_TECH
                                         "organic_sage" -> PanguSkin.ORGANIC_SAGE_MINIMAL
                                         "luxury_obsidian" -> PanguSkin.PREMIUM_LUXURY_OBSIDIAN
-                                        "dynamic_gestural" -> PanguSkin.DYNAMIC_SWIPE_GESTURAL
                                         else -> PanguSkin.LIQUID_GLASS
                                     },
                                     layoutMode = when (pack.layout) {
@@ -364,7 +348,7 @@ fun ThemeStudioScreen(
                                         PackLayout.CARDLESS_LEDGER -> PanguLayoutMode.COMPACT_LEDGER
                                         PackLayout.CHART_FLOW_DASHBOARD -> PanguLayoutMode.CHART_DASHBOARD
                                         PackLayout.COLLAPSING_HERO_SHEET -> PanguLayoutMode.HERO_SHEET
-                                        PackLayout.SWIPE_DECK_RADIAL, PackLayout.CHAT_FIRST_STREAM -> PanguLayoutMode.SWIPE_DECK
+                                        PackLayout.CHAT_FIRST_STREAM -> PanguLayoutMode.SWIPE_DECK
                                     }
                                 )
                             },
@@ -442,16 +426,6 @@ fun ThemeStudioScreen(
                         label = { Text(language.displayName) }
                     )
                 }
-                Text("Automation persona", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                PanguAutomationPersona.entries.forEach { persona ->
-                    androidx.compose.material3.FilterChip(
-                        selected = draft.selectedPersonaId == persona.name,
-                        onClick = { draft = draft.copy(selectedPersonaId = persona.name) },
-                        label = { Text(persona.title) }
-                    )
-                    Text(persona.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                AutomationPersonaPreview(personaId = draft.selectedPersonaId, palette = studioPalette(draft.skin))
                 ReminderPreviewBubble(persona = draft.persona, palette = studioPalette(draft.skin))
             }
             "Intelligence" -> {
@@ -968,26 +942,6 @@ private fun ReminderPreviewBubble(persona: PanguPersona, palette: StudioPalette)
                     Text("Preview only · not sent", color = palette.text.copy(alpha = .6f), style = MaterialTheme.typography.labelSmall, fontStyle = FontStyle.Italic)
                 }
             }
-        }
-    }
-}
-
-
-@Composable
-private fun AutomationPersonaPreview(personaId: String, palette: StudioPalette) {
-    val persona = PanguAutomationPersona.entries.firstOrNull { it.name == personaId } ?: PanguAutomationPersona.STANDARD
-    val message = when (persona) {
-        PanguAutomationPersona.STANDARD -> "Your shared balance is ready to review. Pay or nudge when convenient."
-        PanguAutomationPersona.AI_DIPLOMAT -> "Friendship Health 94% · Gentle reminder: settle ₹450 whenever it feels comfortable."
-        PanguAutomationPersona.SPACE_BOUNTY -> "Bounty alert: ₹450 warp credits pending. Deploy Photon Nudge?"
-        PanguAutomationPersona.ZERO_CLICK_AUTOPILOT -> "Salary-day auto-draft prepared for ₹450. Review and approve before anything is sent."
-        PanguAutomationPersona.FRIENDSHIP_SHIELD -> "Safe Zone · Small balances under ₹5 can be suggested for forgiveness. No pressure, no drama."
-    }
-    Surface(modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .5f), shape = RoundedCornerShape(18.dp)) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(persona.title.uppercase(), style = MaterialTheme.typography.labelSmall, color = palette.accent, fontWeight = FontWeight.Bold)
-            Text(message, style = MaterialTheme.typography.bodyMedium, color = palette.text)
-            Text("Local preview · no reminder or payment is sent", style = MaterialTheme.typography.labelSmall, color = palette.text.copy(alpha = .65f))
         }
     }
 }
