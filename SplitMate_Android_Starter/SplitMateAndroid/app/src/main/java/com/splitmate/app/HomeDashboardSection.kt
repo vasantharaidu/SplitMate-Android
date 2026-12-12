@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -93,18 +95,17 @@ fun HomeDashboardSection(
                     Text("YOUR SHARED MONEY", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
                     Text("₹${"%.0f".format(abs(yourBalance))}", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.ExtraBold)
                     Text(if (yourBalance < -0.01) "Your net amount to settle" else if (yourBalance > 0.01) "Your net amount to receive" else "You are all settled up", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("${groups.size} shared groups", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
-                        Text("₹${"%.0f".format(totalSpend)} spent", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
-                    }
+
                 } else {
                     Text(if (layout == PanguLayoutStyle.COMPACT_LEDGER) "SHARED LEDGER" else if (layout == PanguLayoutStyle.CHART_DASHBOARD) "LIVE MONEY FLOW" else "PANGU OVERVIEW", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
                     Text("${groups.size} active ${if (groups.size == 1) "group" else "groups"}", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
                     Text("Shared plans, expenses and balances — together in one clear place.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Button(onClick = onViewGroups) { Text("View groups") }
-                    OutlinedButton(onClick = onCreateGroup) { Text("＋ New group") }
+                if (layout != PanguLayoutStyle.COLLAPSING_HERO_SHEET) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Button(onClick = onViewGroups) { Text("View groups") }
+                        OutlinedButton(onClick = onCreateGroup) { Text("＋ New group") }
+                    }
                 }
             }
         }
@@ -114,9 +115,40 @@ fun HomeDashboardSection(
                 Spacer(Modifier.height(12.dp))
                 HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outline)
             }
-            PanguLayoutStyle.COLLAPSING_HERO_SHEET -> Box(
-                Modifier.fillMaxWidth().background(pack.surfaces.backgroundBrush, RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp)).padding(20.dp)
-            ) { overviewContent() }
+            PanguLayoutStyle.COLLAPSING_HERO_SHEET -> Column(Modifier.fillMaxWidth()) {
+                Box(Modifier.fillMaxWidth()) {
+                    Column(
+                        Modifier.fillMaxWidth()
+                            .background(pack.surfaces.backgroundBrush, RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp))
+                            .padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 54.dp)
+                    ) { overviewContent() }
+                    Surface(
+                        modifier = Modifier.align(Alignment.BottomCenter).offset(y = 22.dp).padding(horizontal = 12.dp),
+                        shape = RoundedCornerShape(24.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        shadowElevation = 7.dp,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .25f))
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Column {
+                                    Text("SHARED GROUPS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(groups.size.toString(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                }
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text("TOTAL SPEND", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("₹${"%.0f".format(totalSpend)}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                Button(onClick = onViewGroups, modifier = Modifier.weight(1f)) { Text("View groups") }
+                                OutlinedButton(onClick = onCreateGroup, modifier = Modifier.weight(1f)) { Text("＋ New group") }
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(26.dp))
+            }
             PanguLayoutStyle.CHART_DASHBOARD -> Box(
                 Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp))
                     .padding(16.dp)
