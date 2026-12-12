@@ -170,23 +170,14 @@ fun ExpenseHistorySection(
                         )
                     ) {
                         Column(Modifier.padding(expenseInset), verticalArrangement = Arrangement.spacedBy(if (layout == PanguLayoutStyle.COMPACT_LEDGER) 6.dp else 11.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-                                CategoryIcon(expense.category, if (layout == PanguLayoutStyle.COMPACT_LEDGER) 34.dp else 44.dp)
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text(expense.title.ifBlank { "Untitled expense" }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                    Text(
-                                        "${expense.category}  •  ${timeFormat.format(Date(expense.createdAt))}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Text(
-                                        "Paid by ${currentMemberName(expense.paidBy, expense.paidByName)}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Text("₹${"%.2f".format(expense.amount)}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                            }
+                            PanguLedgerRow(
+                                title = expense.title.ifBlank { "Untitled expense" },
+                                metadata = "${expense.category} • Paid by ${currentMemberName(expense.paidBy, expense.paidByName)} • ${timeFormat.format(Date(expense.createdAt))}",
+                                amount = "₹${"%.2f".format(expense.amount)}",
+                                status = "Recorded",
+                                leading = { CategoryIcon(expense.category, 24.dp) },
+                                modifier = Modifier.padding(horizontal = 2.dp)
+                            )
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
                             Text(if (layout == PanguLayoutStyle.COMPACT_LEDGER) "SHARES" else "SPLIT BREAKDOWN", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             expense.shares.entries.sortedByDescending { it.value }.forEach { (memberId, value) ->
