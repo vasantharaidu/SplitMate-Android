@@ -128,15 +128,15 @@ fun SettingsSection(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SettingsDestinationButton("Profile", "Account details", Icons.Outlined.Person, selectedSettingsSection == "Profile", { selectedSettingsSection = "Profile" }, Modifier.weight(1f))
-                    SettingsDestinationButton("Theme studio", "Make Pangu yours", Icons.Outlined.Palette, selectedSettingsSection == "Theme studio", { selectedSettingsSection = "Theme studio" }, Modifier.weight(1f))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SettingsDestinationButton("App update", "Version & updates", Icons.Outlined.SystemUpdateAlt, selectedSettingsSection == "App update", { selectedSettingsSection = "App update" }, Modifier.weight(1f))
-                    SettingsDestinationButton("Crash diagnosis", "Local error report", Icons.Outlined.HelpOutline, selectedSettingsSection == "Crash diagnosis", { selectedSettingsSection = "Crash diagnosis" }, Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SettingsDestinationButton("Crash diagnosis", "Local error report", Icons.Outlined.HelpOutline, selectedSettingsSection == "Crash diagnosis", { selectedSettingsSection = "Crash diagnosis" }, Modifier.weight(1f))
                     SettingsDestinationButton("Help", "Contact & support", Icons.Outlined.HelpOutline, selectedSettingsSection == "Help", { selectedSettingsSection = "Help" }, Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SettingsDestinationButton("Share app", "Invite friends to Pangu", Icons.Outlined.Share, selectedSettingsSection == "Share app", { selectedSettingsSection = "Share app" }, Modifier.weight(1f))
+                    Spacer(Modifier.weight(1f))
                 }
             }
             if (selectedSettingsSection == "Profile") {
@@ -236,6 +236,23 @@ fun SettingsSection(
                 }
             }
 
+            ProfileSectionHeading("Preferences")
+            GlassCard(modifier = Modifier.fillMaxWidth(), darkTheme = darkTheme) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                        .clickable { selectedSettingsSection = "Theme studio" }
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Icon(Icons.Outlined.Palette, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("Theme", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text("Choose a complete Pangu look and preview it before applying", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Icon(Icons.Outlined.ChevronRight, contentDescription = "Open themes", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
             ProfileSectionHeading("Account")
             GlassCard(modifier = Modifier.fillMaxWidth(), darkTheme = darkTheme) {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
