@@ -100,6 +100,21 @@ fun HomeDashboardSection(
             }
         }
 
+        val netPosition = balances[currentUid] ?: 0.0
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            PanguExperienceMetric("Groups", groups.size.toString(), Modifier.weight(1f))
+            PanguExperienceMetric("Recorded spend", "₹${"%.0f".format(totalSpend)}", Modifier.weight(1.25f), MaterialTheme.colorScheme.tertiary)
+            PanguExperienceMetric(
+                if (netPosition < -0.01) "You owe" else "You are owed",
+                "₹${"%.0f".format(abs(netPosition))}",
+                Modifier.weight(1.15f),
+                if (netPosition < -0.01) Color(0xFFDC5656) else Color(0xFF087F5B)
+            )
+        }
+
         if (selectedGroup != null) {
             Text("At a glance", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
             GlassCard(
