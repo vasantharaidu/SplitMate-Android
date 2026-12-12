@@ -2,6 +2,8 @@ package com.splitmate.app
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -102,28 +104,15 @@ fun GroupsSection(
             )
         }
     }
-    visibleGroups.forEach { item ->
-        Card(
-            onClick = { onOpenGroup(item) },
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(groupRadius),
-            colors = CardDefaults.cardColors(containerColor = LocalPanguExperience.current.tokens.cardColor.copy(alpha = 0.88f)),
-            elevation = CardDefaults.cardElevation(defaultElevation = if (layout == PanguLayoutStyle.COLLAPSING_HERO_SHEET) 5.dp else 0.dp)
-        ) {
-            Row(
-                Modifier.fillMaxWidth().padding(groupInset),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Box(Modifier.size(if (layout == PanguLayoutStyle.COMPACT_LEDGER) 38.dp else 50.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(if (layout == PanguLayoutStyle.COMPACT_LEDGER) 8.dp else 16.dp)), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.Groups, contentDescription = null, tint = Color(0xFF087F5B), modifier = Modifier.size(25.dp))
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(item.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
-                    Text("${item.members.size} active members • Secure invite ready", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Icon(Icons.Default.ArrowForward, contentDescription = "Open", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (layout == PanguLayoutStyle.SWIPE_DECK_RADIAL) {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(end = 8.dp)) {
+            items(visibleGroups, key = { it.id }) { item ->
+                GroupLayoutCard(item, groupRadius, groupInset, onOpenGroup, Modifier.width(286.dp))
             }
+        }
+    } else {
+        visibleGroups.forEach { item ->
+            GroupLayoutCard(item, groupRadius, groupInset, onOpenGroup, Modifier.fillMaxWidth())
         }
     }
     Text("Join a group", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
@@ -143,4 +132,37 @@ fun GroupsSection(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp)
     ) { Text("Join group") }
+}
+
+@Composable
+private fun GroupLayoutCard(
+    item: Group,
+    radius: androidx.compose.ui.unit.Dp,
+    inset: androidx.compose.ui.unit.Dp,
+    onOpenGroup: (Group) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val layout = LocalPanguExperience.current.layoutStyle
+    Card(
+        onClick = { onOpenGroup(item) },
+        modifier = modifier,
+        shape = RoundedCornerShape(radius),
+        colors = CardDefaults.cardColors(containerColor = LocalPanguExperience.current.tokens.cardColor.copy(alpha = 0.88f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (layout == PanguLayoutStyle.COLLAPSING_HERO_SHEET) 5.dp else 0.dp)
+    ) {
+        Row(Modifier.fillMaxWidth().padding(inset), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(if (layout == PanguLayoutStyle.COMPACT_LEDGER) 38.dp else 50.dp)
+                .background(MaterialTheme.colorScheme.surfaceVariant,
+                    RoundedCornerShape(if (layout == PanguLayoutStyle.COMPACT_LEDGER) 8.dp else 16.dp)),
+                contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.Groups, contentDescription = null, tint = Color(0xFF087F5B), modifier = Modifier.size(25.dp))
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(item.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
+                Text("${item.members.size} active members • Secure invite ready", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(Icons.Default.ArrowForward, contentDescription = "Open", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
 }
