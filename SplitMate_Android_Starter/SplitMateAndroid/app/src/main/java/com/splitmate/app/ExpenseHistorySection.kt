@@ -56,6 +56,7 @@ fun ExpenseHistorySection(
         PanguLayoutStyle.COLLAPSING_HERO_SHEET -> 26.dp
         PanguLayoutStyle.COMPACT_LEDGER -> 4.dp
         PanguLayoutStyle.SWIPE_DECK_RADIAL -> 28.dp
+        PanguLayoutStyle.CHAT_FIRST_STREAM -> 22.dp
     }
     val expenseInset = if (layout == PanguLayoutStyle.COMPACT_LEDGER) 9.dp else 14.dp
     var searchQuery by remember(group.id) { mutableStateOf("") }
