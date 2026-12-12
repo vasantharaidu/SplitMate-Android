@@ -1017,7 +1017,6 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                                 onDismissRequest = { if (!busy) showAddExpenseForm = false },
                                 properties = DialogProperties(
                                     usePlatformDefaultWidth = false,
-                                    decorFitsSystemWindows = false
                                 )
                             ) {
                                 Surface(
