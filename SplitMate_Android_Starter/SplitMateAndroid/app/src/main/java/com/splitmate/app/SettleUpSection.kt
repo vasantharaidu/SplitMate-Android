@@ -52,6 +52,7 @@ fun SettleUpSection(
         PanguLayoutStyle.COLLAPSING_HERO_SHEET -> 26.dp
         PanguLayoutStyle.COMPACT_LEDGER -> 5.dp
         PanguLayoutStyle.SWIPE_DECK_RADIAL -> 28.dp
+        PanguLayoutStyle.CHAT_FIRST_STREAM -> 24.dp
     })
     CompositionLocalProvider(LocalPanguPersona provides themeSettings.persona, LocalContentColor provides colors.onSurface) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
