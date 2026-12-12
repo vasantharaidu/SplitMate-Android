@@ -56,7 +56,7 @@ sealed class ChatMessage {
         override val id: String = UUID.randomUUID().toString(),
         override val senderUid: String = "pangu_ai",
         override val senderName: String = "Pangu",
-        val persona: String = PanguPersona.PROFESSIONAL_STANDARD.name,
+        val persona: String = PanguPersona.PROFESSIONAL_ADVISOR.name,
         val text: String,
         val relatedAmountPaise: Long = 0L,
         override val createdAt: Long = System.currentTimeMillis(),
@@ -127,7 +127,7 @@ sealed class ChatMessage {
                 )
                 "ai_diplomat_nudge", "ai_nudge" -> AIDiplomatNudge(
                     id, senderUid, senderName,
-                    d["persona"] as? String ?: PanguPersona.PROFESSIONAL_STANDARD.name,
+                    d["persona"] as? String ?: PanguPersona.PROFESSIONAL_ADVISOR.name,
                     d["text"] as? String ?: "", long("relatedAmountPaise"), createdAt, pending
                 )
                 else -> null
