@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.util.Locale
+import kotlin.math.roundToInt
 
 data class SplitMemberInput(
     val memberId: String, val name: String, val share: Int,
@@ -91,6 +92,7 @@ fun HybridSplitBreakdown(
     modifier: Modifier = Modifier
 ) {
     val ids = members.map { it.uid }
+    val pack = LocalPanguPack.current
     var inputs by remember(ids) {
         mutableStateOf(members.map { member ->
             SplitMemberInput(member.uid, member.name, 1,
@@ -298,6 +300,43 @@ fun HybridSplitBreakdown(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                        }
+                    }
+                    if (!member.isCustomAmount && pack.actionStyle == PackActionStyle.SLIDERS_AND_KEYPAD) {
+                        val sharePercent = if (unlockedShares > 0) member.share.toFloat() * 100f / unlockedShares else 0f
+                        Slider(
+                            value = sharePercent.coerceIn(0f, 100f),
+                            onValueChange = { value ->
+                                val nextShare = value.roundToInt().coerceAtLeast(0)
+                                publish(inputs.map { current ->
+                                    if (current.memberId == member.memberId) current.copy(share = nextShare, isCustomAmount = false) else current
+                                })
+                            },
+                            valueRange = 0f..100f
+                        )
+                    }
+                    if (!member.isCustomAmount && pack.actionStyle == PackActionStyle.SWIPE_AND_RADIAL_DIAL) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("SHARE DIAL", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            listOf(1, 2, 3, 4).forEach { shareCount ->
+                                Surface(
+                                    modifier = Modifier.size(34.dp).then(
+                                        if (member.share == shareCount) Modifier.background(MaterialTheme.colorScheme.primary, CircleShape)
+                                        else Modifier.background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)
+                                    ),
+                                    shape = CircleShape,
+                                    color = if (member.share == shareCount) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                                    onClick = {
+                                        publish(inputs.map { current ->
+                                            if (current.memberId == member.memberId) current.copy(share = shareCount, isCustomAmount = false) else current
+                                        })
+                                    }
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(shareCount.toString(), color = if (member.share == shareCount) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
