@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -116,6 +117,36 @@ fun HomeDashboardSection(
                 Modifier.weight(1.15f),
                 if (netPosition < -0.01) Color(0xFFDC5656) else Color(0xFF087F5B)
             )
+        }
+
+        if (layout == PanguLayoutStyle.CHART_DASHBOARD && expenses.isNotEmpty()) {
+            val categoryTotals = expenses.groupBy { it.category }.mapValues { entry -> entry.value.sumOf { it.amount } }
+                .toList().sortedByDescending { it.second }.take(4)
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                contentPadding = PaddingValues(16.dp),
+                tintColor = MaterialTheme.colorScheme.tertiary
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Spending analytics", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface)
+                    categoryTotals.forEach { (category, amount) ->
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(category, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+                                Text("₹${"%.0f".format(amount)}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
+                            }
+                            LinearProgressIndicator(
+                                progress = { if (totalSpend > 0.0) (amount / totalSpend).toFloat() else 0f },
+                                modifier = Modifier.fillMaxWidth().height(7.dp),
+                                color = MaterialTheme.colorScheme.tertiary,
+                                trackColor = MaterialTheme.colorScheme.surfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
         }
 
         if (selectedGroup != null) {
