@@ -45,19 +45,34 @@ fun HomeDashboardSection(
     onOpenReports: () -> Unit,
     onOpenGroup: (Group) -> Unit
 ) {
+    val layout = LocalPanguExperience.current.layoutStyle
+    val sectionGap = when (layout) {
+        PanguLayoutStyle.BENTO_GRID -> 14.dp
+        PanguLayoutStyle.CHART_DASHBOARD -> 18.dp
+        PanguLayoutStyle.COLLAPSING_HERO_SHEET -> 22.dp
+        PanguLayoutStyle.COMPACT_LEDGER -> 8.dp
+        PanguLayoutStyle.SWIPE_DECK_RADIAL -> 20.dp
+    }
+    val heroRadius = when (layout) {
+        PanguLayoutStyle.BENTO_GRID -> 24.dp
+        PanguLayoutStyle.CHART_DASHBOARD -> 16.dp
+        PanguLayoutStyle.COLLAPSING_HERO_SHEET -> 32.dp
+        PanguLayoutStyle.COMPACT_LEDGER -> 6.dp
+        PanguLayoutStyle.SWIPE_DECK_RADIAL -> 30.dp
+    }
     val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
     val greeting = if (hour < 12) "morning" else if (hour < 17) "afternoon" else "evening"
     val totalSpend = expenses.sumOf { it.amount }
     val yourBalance = balances[currentUid] ?: 0.0
 
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxWidth()) {
+    Column(verticalArrangement = Arrangement.spacedBy(sectionGap), modifier = Modifier.fillMaxWidth()) {
         Text(
             "Good $greeting, ${displayName.trim().ifBlank { "there" }}",
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Text(
-            "Your money, in sync.",
+            when (layout) { PanguLayoutStyle.BENTO_GRID -> "Everything shared, at a glance."; PanguLayoutStyle.CHART_DASHBOARD -> "Your shared money, measured."; PanguLayoutStyle.COLLAPSING_HERO_SHEET -> "A clearer view of what you share."; PanguLayoutStyle.COMPACT_LEDGER -> "Your shared ledger."; PanguLayoutStyle.SWIPE_DECK_RADIAL -> "Your groups. Your flow." },
             style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.onSurface,
             fontWeight = FontWeight.Bold
@@ -65,7 +80,7 @@ fun HomeDashboardSection(
 
         GlassCard(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(heroRadius),
             contentPadding = PaddingValues(20.dp),
             tintColor = Color(0xFF3978D8)
         ) {
@@ -89,7 +104,7 @@ fun HomeDashboardSection(
             Text("At a glance", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
             GlassCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(heroRadius),
                 contentPadding = PaddingValues(18.dp),
                 tintColor = Color(0xFF8B6AD9)
             ) {
@@ -154,7 +169,7 @@ fun HomeDashboardSection(
             groups.take(3).forEach { group ->
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(heroRadius),
                     contentPadding = PaddingValues(14.dp),
                     tintColor = Color(0xFF4D83CF),
                     onClick = { onOpenGroup(group) }
@@ -182,7 +197,7 @@ fun HomeDashboardSection(
             expenses.sortedByDescending { it.createdAt }.take(3).forEach { expense ->
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(heroRadius),
                     contentPadding = PaddingValues(13.dp),
                     tintColor = Color(0xFF159B8E)
                 ) {
