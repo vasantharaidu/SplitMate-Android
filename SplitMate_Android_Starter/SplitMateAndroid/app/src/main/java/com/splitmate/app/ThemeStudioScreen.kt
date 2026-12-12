@@ -754,8 +754,8 @@ private fun SkinPreviewCard(
                     Text("Across 3 groups", color = palette.text.copy(alpha = .65f), fontSize = 8.sp)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    MiniBalanceTile("OWED", "₹2,400", palette.owed, palette)
-                    MiniBalanceTile("YOU OWE", "₹850", palette.owe, palette)
+                    MiniBalanceTile("OWED", "₹2,400", palette.owed, palette, skin)
+                    MiniBalanceTile("YOU OWE", "₹850", palette.owe, palette, skin)
                 }
                 Column(
                     modifier = Modifier.fillMaxWidth()
@@ -772,7 +772,7 @@ private fun SkinPreviewCard(
                                 Text(if (index == 0) "Dinner" else "Groceries", color = palette.text, fontSize = 8.sp, maxLines = 1)
                                 Text("Today", color = palette.text.copy(alpha = .6f), fontSize = 6.sp)
                             }
-                            Text(if (index == 0) "₹650" else "₹420", color = palette.text, fontSize = 8.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+                            Text(if (index == 0) "₹650" else "₹420", color = palette.text, fontSize = 8.sp, fontWeight = FontWeight.Bold, fontFamily = panguFontFamilyForSkin(skin))
                         }
                     }
                 }
@@ -825,7 +825,8 @@ private fun MiniBalanceTile(
     title: String,
     amount: String,
     amountColor: Color,
-    palette: StudioPalette
+    palette: StudioPalette,
+    skin: PanguSkin
 ) {
     Column(
         modifier = Modifier.width(78.dp)
