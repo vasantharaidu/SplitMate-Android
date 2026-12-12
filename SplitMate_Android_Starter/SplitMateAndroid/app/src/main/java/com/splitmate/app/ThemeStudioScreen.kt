@@ -18,6 +18,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
@@ -270,102 +275,301 @@ fun ThemeStudioScreen(
     val scope = rememberCoroutineScope()
     val settings by PanguThemeSettingsStore.settings(context)
         .collectAsState(initial = PanguThemeSettings())
+    var draft by androidx.compose.runtime.remember(settings) {
+        androidx.compose.runtime.mutableStateOf(settings)
+    }
+    var activeSection by androidx.compose.runtime.remember {
+        androidx.compose.runtime.mutableStateOf("Appearance")
+    }
+    var previewScreen by androidx.compose.runtime.remember {
+        androidx.compose.runtime.mutableStateOf("Home")
+    }
+    val sections = listOf("Appearance", "Layout", "Interaction", "AI Persona", "Intelligence")
+    val hasChanges = draft != settings
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("Theme Studio", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Text(
-                "Make Pangu feel like yours. Visual style, motion and writing tone are independent.",
+                "Shape the complete Pangu experience. Explore freely, preview changes, then apply when ready.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            StudioSectionTitle("Visual skins", "10 launch styles · 5 more themes planned")
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                PanguSkin.entries.take(10).forEach { skin ->
-                    SkinPreviewCard(
-                        skin = skin,
-                        selected = settings.skin == skin,
-                        onClick = {
-                            scope.launch {
-                                PanguThemeSettingsStore.saveSkin(context, skin)
-                                onSettingsChanged(settings.copy(skin = skin))
-                            }
-                        }
-                    )
-                }
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            sections.forEach { section ->
+                androidx.compose.material3.FilterChip(
+                    selected = activeSection == section,
+                    onClick = { activeSection = section },
+                    label = { Text(section) }
+                )
             }
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            StudioSectionTitle("Layout structure", "Choose a layout independently from the visual skin")
-            StudioSegmentedSelector(
-                items = PanguLayoutMode.entries,
-                selected = settings.layoutMode,
-                label = { it.displayName },
-                onSelected = { mode ->
-                    scope.launch {
-                        PanguThemeSettingsStore.saveLayoutMode(context, mode)
-                        onSettingsChanged(settings.copy(layoutMode = mode))
+        when (activeSection) {
+            "Appearance" -> {
+                StudioSectionTitle("Visual skins", "10 launch styles · five additional styles planned")
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    PanguSkin.entries.take(10).forEach { skin ->
+                        SkinPreviewCard(
+                            skin = skin,
+                            selected = draft.skin == skin,
+                            onClick = { draft = draft.copy(skin = skin) }
+                        )
                     }
                 }
-            )
-            Text(settings.layoutMode.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            LayoutStructurePreview(settings.layoutMode)
+            }
+            "Layout" -> {
+                StudioSectionTitle("Layout structure", "Choose a screen structure independently of its colours")
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PanguLayoutMode.entries.forEach { mode ->
+                        androidx.compose.material3.FilterChip(
+                            selected = draft.layoutMode == mode,
+                            onClick = { draft = draft.copy(layoutMode = mode) },
+                            label = { Text(mode.displayName) }
+                        )
+                        if (draft.layoutMode == mode) {
+                            Text(mode.description, style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+                LayoutStructurePreview(draft.layoutMode)
+            }
+            "Interaction" -> {
+                StudioSectionTitle("Interaction & motion", "Set movement, feedback and accessibility behaviour")
+                Text("Interaction mode", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                PanguMotionMode.entries.forEach { mode ->
+                    androidx.compose.material3.FilterChip(
+                        selected = draft.motionMode == mode,
+                        onClick = { draft = draft.copy(motionMode = mode) },
+                        label = { Text(mode.displayName) }
+                    )
+                }
+                Text("Animation intensity", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PanguAnimationIntensity.entries.forEach { intensity ->
+                        androidx.compose.material3.FilterChip(
+                            selected = draft.animationIntensity == intensity,
+                            onClick = { draft = draft.copy(animationIntensity = intensity) },
+                            label = { Text(intensity.displayName) }
+                        )
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Haptic feedback", fontWeight = FontWeight.SemiBold)
+                        Text("Use gentle vibration for supported actions",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    androidx.compose.material3.Switch(
+                        checked = draft.hapticsEnabled,
+                        onCheckedChange = { draft = draft.copy(hapticsEnabled = it) }
+                    )
+                }
+                Text("Pangu also respects Android's system reduced-motion setting.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            "AI Persona" -> {
+                StudioSectionTitle("AI copy persona", "Local, free copy templates. No paid AI service is used.")
+                PanguPersona.entries.forEach { persona ->
+                    androidx.compose.material3.FilterChip(
+                        selected = draft.persona == persona,
+                        onClick = { draft = draft.copy(persona = persona) },
+                        label = { Text(persona.displayName) }
+                    )
+                }
+                Text("Copy language", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                PanguCopyLanguage.entries.forEach { language ->
+                    androidx.compose.material3.FilterChip(
+                        selected = draft.copyLanguage == language,
+                        onClick = { draft = draft.copy(copyLanguage = language) },
+                        label = { Text(language.displayName) }
+                    )
+                }
+                ReminderPreviewBubble(persona = draft.persona, palette = studioPalette(draft.skin))
+            }
+            "Intelligence" -> {
+                StudioSectionTitle("Helpful suggestions", "Control optional contextual prompts across Pangu")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Contextual suggestions", fontWeight = FontWeight.SemiBold)
+                        Text("Show relevant next-step hints using information already in this group.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    androidx.compose.material3.Switch(
+                        checked = draft.contextualSuggestions,
+                        onCheckedChange = { draft = draft.copy(contextualSuggestions = it) }
+                    )
+                }
+                Text(
+                    "Suggestions are generated from local app rules and existing group data. They do not initiate payments or send messages.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
 
+        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            StudioSectionTitle("Animation mode", "Choose how cards and flows respond")
-            StudioSegmentedSelector(
-                items = PanguMotionMode.entries,
-                selected = settings.motionMode,
-                label = { it.displayName },
-                onSelected = { mode ->
-                    scope.launch {
-                        PanguThemeSettingsStore.saveMotionMode(context, mode)
-                        onSettingsChanged(settings.copy(motionMode = mode))
-                    }
+            StudioSectionTitle("Live preview", "Sample data only · nothing is sent or changed in your groups")
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf("Home", "Groups", "Expenses").forEach { screen ->
+                    androidx.compose.material3.FilterChip(
+                        selected = previewScreen == screen,
+                        onClick = { previewScreen = screen },
+                        label = { Text(screen) }
+                    )
                 }
+            }
+            ThemeStudioLivePreview(
+                skin = draft.skin,
+                layout = draft.layoutMode,
+                screen = previewScreen
             )
-            Text(
-                when (settings.motionMode) {
-                    PanguMotionMode.SMOOTH_MINIMAL -> "Gentle transitions and clear, steady feedback."
-                    PanguMotionMode.LIQUID_MOTION -> "Fluid spring transitions and soft card movement."
-                    PanguMotionMode.DYNAMIC_GESTURE -> "Gesture-led cards with accessible tap alternatives."
-                    PanguMotionMode.PULSE_MOTION -> "Expressive activity and progress feedback."
-                    PanguMotionMode.INSTANT_RESPONSE -> "Fast feedback with no decorative movement."
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            androidx.compose.material3.OutlinedButton(
+                onClick = { draft = PanguThemeSettings() },
+                modifier = Modifier.weight(1f)
+            ) { Text("Reset") }
+            androidx.compose.material3.Button(
+                onClick = {
+                    scope.launch {
+                        PanguThemeSettingsStore.saveExperienceSettings(context, draft)
+                        onSettingsChanged(draft)
+                    }
                 },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+                enabled = hasChanges,
+                modifier = Modifier.weight(1f)
+            ) { Text(if (hasChanges) "Apply changes" else "Applied") }
         }
-
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            StudioSectionTitle("AI copy persona", "Change the voice Pangu uses")
-            StudioSegmentedSelector(
-                items = PanguPersona.entries,
-                selected = settings.persona,
-                label = { it.displayName },
-                onSelected = { persona ->
-                    scope.launch {
-                        PanguThemeSettingsStore.savePersona(context, persona)
-                        onSettingsChanged(settings.copy(persona = persona))
-                    }
-                }
-            )
-            ReminderPreviewBubble(persona = settings.persona, palette = studioPalette(settings.skin))
+        if (hasChanges) {
+            Text("You have unapplied changes. Your current experience stays active until you tap Apply changes.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary)
         }
     }
 }
 
+@Composable
+private fun ThemeStudioLivePreview(
+    skin: PanguSkin,
+    layout: PanguLayoutMode,
+    screen: String
+) {
+    val palette = studioPalette(skin)
+    Column(
+        modifier = Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape((palette.radius + 8).dp))
+            .background(Brush.verticalGradient(listOf(palette.gradientEnd, palette.background)))
+            .border(1.dp, palette.border, RoundedCornerShape((palette.radius + 8).dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Pangu", color = palette.text, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            Text(
+                when (screen) { "Groups" -> "YOUR GROUPS"; "Expenses" -> "EXPENSE HISTORY"; else -> "OVERVIEW" },
+                color = palette.text.copy(alpha = .7f), style = MaterialTheme.typography.labelSmall
+            )
+        }
+        when (screen) {
+            "Groups" -> {
+                listOf("Weekend in Ooty" to "4 members · ₹8,450", "Flat expenses" to "3 members · ₹3,200")
+                    .forEach { (name, detail) ->
+                        StudioPreviewTile(name, detail, palette)
+                    }
+            }
+            "Expenses" -> {
+                listOf("Dinner · Food" to "₹850", "Cab ride · Travel" to "₹420", "Groceries · Home" to "₹1,260")
+                    .forEach { (name, amount) ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape((palette.radius / 2).dp))
+                                .background(palette.card).padding(11.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(name, color = palette.text, fontWeight = FontWeight.Medium)
+                                Text("Today · You paid", color = palette.text.copy(alpha = .65f),
+                                    style = MaterialTheme.typography.labelSmall)
+                            }
+                            Text(amount, color = palette.accent, fontWeight = FontWeight.Bold)
+                        }
+                    }
+            }
+            else -> {
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape((palette.radius / 2).dp))
+                        .background(palette.card).padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Text("TOTAL BALANCE", color = palette.text.copy(alpha = .65f),
+                        style = MaterialTheme.typography.labelSmall)
+                    Text("₹4,850.00", color = palette.text,
+                        style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                    Text("Across 3 groups", color = palette.text.copy(alpha = .65f),
+                        style = MaterialTheme.typography.bodySmall)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StudioPreviewTile("You are owed", "₹2,400", palette, Modifier.weight(1f))
+                    StudioPreviewTile("You owe", "₹850", palette, Modifier.weight(1f))
+                }
+            }
+        }
+        Text(
+            when (layout) {
+                PanguLayoutMode.BENTO_GRID -> "Bento layout · grouped cards"
+                PanguLayoutMode.CHART_DASHBOARD -> "Analytics layout · visual summaries"
+                PanguLayoutMode.HERO_SHEET -> "Hero layout · prominent balance"
+                PanguLayoutMode.COMPACT_LEDGER -> "Ledger layout · compact rows"
+                PanguLayoutMode.SWIPE_DECK -> "Swipe deck · focused action cards"
+            },
+            color = palette.text.copy(alpha = .72f),
+            style = MaterialTheme.typography.labelSmall
+        )
+    }
+}
+
+@Composable
+private fun StudioPreviewTile(
+    title: String,
+    value: String,
+    palette: StudioPalette,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.fillMaxWidth()
+            .clip(RoundedCornerShape((palette.radius / 2).dp))
+            .background(palette.card).padding(11.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(title, color = palette.text.copy(alpha = .7f), style = MaterialTheme.typography.labelSmall)
+        Text(value, color = palette.text, fontWeight = FontWeight.SemiBold)
+    }
+}
 
 @Composable
 private fun LayoutStructurePreview(mode: PanguLayoutMode) {
