@@ -228,6 +228,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
     var pendingChatUpiRequest by remember { mutableStateOf<ChatMessage.SettlementRequest?>(null) }
     var pendingChatUpiViewModel by remember { mutableStateOf<PanguChatViewModel?>(null) }
     val panguSettings by PanguThemeSettingsStore.settings(context).collectAsState(initial = PanguThemeSettings())
+    val panguExperience = remember(panguSettings) { panguExperienceFor(panguSettings) }
     val upiPaymentLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val response = result.data?.getStringExtra("response") ?: result.data?.data?.encodedQuery
         when (val parsed = PanguIntentHelper.parseUpiResponse(response)) {
@@ -527,6 +528,10 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
             }
     }
 
+    CompositionLocalProvider(
+        LocalPanguExperience provides panguExperience,
+        LocalPanguPersona provides panguSettings.persona
+    ) {
     GlassMeshBackground(
         modifier = Modifier.fillMaxSize(),
         darkTheme = MaterialTheme.colorScheme.background.red < 0.2f
@@ -608,6 +613,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
         if (message.isNotBlank() && !message.startsWith("Cloud synced")) {
             Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
         }
+        PanguLayoutPageFrame(layoutStyle = panguExperience.layoutStyle, modifier = Modifier.fillMaxWidth()) {
         when (page) {
             Page.HOME -> {
                 HomeDashboardSection(
@@ -1423,6 +1429,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
             }
         }
         }
+        }
             PullRefreshIndicator(
                 refreshing = syncing,
                 state = pullRefreshState,
@@ -1440,6 +1447,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
             },
             darkTheme = MaterialTheme.colorScheme.background.red < 0.2f
         )
+    }
     }
     }
 
