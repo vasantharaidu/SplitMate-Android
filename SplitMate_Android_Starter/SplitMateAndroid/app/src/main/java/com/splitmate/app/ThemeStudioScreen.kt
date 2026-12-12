@@ -341,6 +341,7 @@ fun ThemeStudioScreen(
                                         "cyberpunk_hud", "cyberpunk_neon" -> PanguSkin.CYBERPUNK_NEON_TECH
                                         "organic_sage" -> PanguSkin.ORGANIC_SAGE_MINIMAL
                                         "luxury_obsidian" -> PanguSkin.PREMIUM_LUXURY_OBSIDIAN
+                                        "dynamic_gestural" -> PanguSkin.DYNAMIC_SWIPE_GESTURAL
                                         else -> PanguSkin.LIQUID_GLASS
                                     },
                                     layoutMode = when (pack.layout) {
@@ -368,6 +369,7 @@ fun ThemeStudioScreen(
                                 Text(pack.tagline, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text("${pack.layout.name.replace('_', ' ')}  ·  ${pack.font.name.replace('_', ' ')}  ·  ${pack.actionStyle.name.replace('_', ' ')}",
                                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                ThemePackVisualPreview(pack = pack)
                             }
                         }
                     }
@@ -498,6 +500,145 @@ fun ThemeStudioScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.primary)
         }
+    }
+}
+
+@Composable
+private fun ThemePackVisualPreview(pack: PanguThemePack) {
+    val surfaces = pack.surfaces
+    val radius = surfaces.cornerRadiusDp.dp
+    val foreground = surfaces.onBackground
+    val softText = foreground.copy(alpha = 0.68f)
+    val lineColor = surfaces.border.copy(alpha = 0.75f)
+
+    MaterialTheme(
+        colorScheme = panguPackColorScheme(pack),
+        typography = pack.typography
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape((surfaces.cornerRadiusDp / 1.5f).dp))
+                .background(surfaces.backgroundBrush)
+                .border(surfaces.borderWidthDp.dp, lineColor, RoundedCornerShape((surfaces.cornerRadiusDp / 1.5f).dp))
+                .padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("PANGU", color = foreground, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.weight(1f))
+                Text("OVERVIEW", color = softText, style = MaterialTheme.typography.labelSmall)
+            }
+            when (pack.layout) {
+                PackLayout.BENTO_GRID -> {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ThemePreviewTile("YOU ARE OWED", "₹2,400", surfaces.surface, surfaces.accent, foreground, Modifier.weight(1f), radius)
+                        ThemePreviewTile("YOU OWE", "₹850", surfaces.elevatedSurface, surfaces.accent, foreground, Modifier.weight(1f), radius)
+                    }
+                }
+                PackLayout.CARDLESS_LEDGER -> {
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        ThemePreviewLedgerRow("Dinner · Food", "₹850", foreground, surfaces.accent)
+                        HorizontalDivider(color = lineColor)
+                        ThemePreviewLedgerRow("Cab ride · Travel", "₹420", foreground, surfaces.accent)
+                    }
+                }
+                PackLayout.CHART_FLOW_DASHBOARD -> {
+                    ThemePreviewTile("GROUP SPEND", "₹4,850", surfaces.surface, surfaces.accent, foreground, Modifier.fillMaxWidth(), radius)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(24.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.Bottom
+                    ) {
+                        listOf(0.48f, 0.82f, 0.62f, 1f, 0.7f).forEachIndexed { index, height ->
+                            Box(
+                                Modifier.weight(1f).height((24f * height).dp)
+                                    .clip(RoundedCornerShape(3.dp))
+                                    .background(if (index == 3) surfaces.accent else surfaces.accent.copy(alpha = 0.38f))
+                            )
+                        }
+                    }
+                }
+                PackLayout.COLLAPSING_HERO_SHEET -> {
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(radius))
+                            .background(surfaces.surface).padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Text("TOTAL BALANCE", color = softText, style = MaterialTheme.typography.labelSmall)
+                        Text("₹4,850.00", color = foreground, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text("Across 3 groups", color = softText, style = MaterialTheme.typography.labelSmall)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ThemePreviewTile("OWED", "₹2,400", surfaces.elevatedSurface, surfaces.accent, foreground, Modifier.weight(1f), radius)
+                        ThemePreviewTile("OWE", "₹850", surfaces.elevatedSurface, surfaces.accent, foreground, Modifier.weight(1f), radius)
+                    }
+                }
+                PackLayout.SWIPE_DECK_RADIAL -> {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(
+                            Modifier.size(46.dp).clip(CircleShape)
+                                .background(surfaces.accent.copy(alpha = 0.18f))
+                                .border(1.dp, surfaces.accent, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("↗", color = surfaces.accent, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("QUICK SETTLE", color = softText, style = MaterialTheme.typography.labelSmall)
+                            Text("Swipe to review", color = foreground, style = MaterialTheme.typography.titleMedium)
+                        }
+                        Text("₹850", color = surfaces.accent, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    }
+                }
+                PackLayout.CHAT_FIRST_STREAM -> {
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Box(
+                            Modifier.fillMaxWidth(0.82f).clip(RoundedCornerShape(12.dp))
+                                .background(surfaces.surface).padding(8.dp)
+                        ) { Text("Dinner added to the group", color = foreground, style = MaterialTheme.typography.bodySmall) }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            Box(
+                                Modifier.fillMaxWidth(0.72f).clip(RoundedCornerShape(12.dp))
+                                    .background(surfaces.elevatedSurface).padding(8.dp)
+                            ) { Text("Your share is ₹425", color = foreground, style = MaterialTheme.typography.bodySmall) }
+                        }
+                    }
+                }
+            }
+            Text(
+                "${pack.layout.name.replace('_', ' ')}  ·  ${pack.font.name.replace('_', ' ')}",
+                color = softText,
+                style = MaterialTheme.typography.labelSmall
+            )
+        }
+    }
+}
+
+@Composable
+private fun ThemePreviewTile(
+    title: String,
+    value: String,
+    background: Color,
+    accent: Color,
+    foreground: Color,
+    modifier: Modifier,
+    radius: androidx.compose.ui.unit.Dp
+) {
+    Column(
+        modifier = modifier.clip(RoundedCornerShape((radius.value / 1.7f).dp))
+            .background(background).padding(9.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        Text(title, color = foreground.copy(alpha = 0.65f), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(value, color = accent, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun ThemePreviewLedgerRow(title: String, amount: String, foreground: Color, accent: Color) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, color = foreground, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+        Text(amount, color = accent, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
     }
 }
 
