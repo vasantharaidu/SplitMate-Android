@@ -50,6 +50,10 @@ fun ChartsReportsSection(
     )
 
     Text(if (layout == PanguLayoutStyle.COMPACT_LEDGER) "Report ledger" else if (layout == PanguLayoutStyle.CHART_DASHBOARD) "Analytics dashboard" else "Charts & reports", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
+    val averageExpense = if (expenses.isNotEmpty()) grandTotal / expenses.size else 0.0
+    val largestExpense = expenses.maxByOrNull { it.amount }
+    val leadingCategory = categoryTotals.firstOrNull()
+
     Card(
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = Color(0xFF1D4ED8)),
@@ -59,6 +63,36 @@ fun ChartsReportsSection(
             Text("TOTAL GROUP SPENDING", style = MaterialTheme.typography.labelMedium, color = Color(0xFFDBEAFE))
             Text("₹${"%.2f".format(grandTotal)}", style = MaterialTheme.typography.headlineLarge, color = Color.White)
             Text("${expenses.size} expenses • ${group.members.size} active members", color = Color(0xFFE0F2FE), style = MaterialTheme.typography.bodySmall)
+        }
+    }
+
+    Card(
+        Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(reportRadius),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(Modifier.padding(reportInset), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("At a glance", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("AVERAGE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("₹${"%.0f".format(averageExpense)}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("TOP CATEGORY", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(leadingCategory?.first ?: "—", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("LARGEST", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(largestExpense?.let { "₹${"%.0f".format(it.amount)}" } ?: "—",
+                        style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                }
+            }
+            Text(
+                largestExpense?.let { "Largest entry: ${it.title}" } ?: "Add an expense to build your group insights.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 
