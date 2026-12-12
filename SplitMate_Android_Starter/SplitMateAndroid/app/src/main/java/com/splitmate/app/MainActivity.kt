@@ -1254,6 +1254,9 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                 SettingsSection(
                     crashReport = crashReport,
                     onShareCrashReport = { crashReport?.let { share(it) } },
+                    onShareApp = {
+                        share("Try Pangu — a simple way to split group expenses, track who owes whom, and settle up together.\n\nGet Pangu: https://play.google.com/store/apps/details?id=${context.packageName}")
+                    },
                     onClearCrashReport = {
                         CrashDiagnostics.clearReport(context)
                         crashReport = null
