@@ -148,15 +148,17 @@ fun PanguPersona.formatNudgeText(
     val greeting = recipientName.ifBlank { "there" }
     val sender = senderName.ifBlank { "your group member" }
     return when (this) {
-        PanguPersona.PROFESSIONAL_STANDARD ->
-            "Hi $greeting, a friendly Pangu reminder: ₹$amount is pending to $sender.$upiLine\nPlease review and settle when convenient."
-        PanguPersona.AI_DIPLOMAT ->
-            "Hello $greeting, just a gentle reminder that ₹$amount is pending with $sender. No rush—please settle when convenient.$upiLine"
-        PanguPersona.SPACE_BOUNTY ->
-            "🚀 Pangu settlement ping: ₹$amount is waiting for $sender. Clear this mission when ready.$upiLine"
-        PanguPersona.ZERO_CLICK_AUTOPILOT ->
-            "Pangu reminder: ₹$amount is pending to $sender. Open the group to review and settle.$upiLine"
-        PanguPersona.FRIENDSHIP_SHIELD ->
-            "Hey $greeting! Tiny money reminder, zero friendship pressure 😊 ₹$amount is pending to $sender.$upiLine"
+        PanguPersona.FRIENDLY_COMPANION ->
+            "Hey $greeting, just a friendly reminder: ₹$amount is pending to $sender. No rush—settle when convenient.$upiLine"
+        PanguPersona.PROFESSIONAL_ADVISOR ->
+            "Hello $greeting, your outstanding balance of ₹$amount is payable to $sender. Please review and settle when convenient.$upiLine"
+        PanguPersona.PLAYFUL_FRIEND ->
+            "Hey $greeting! One little ₹$amount settlement to wrap things up with $sender. Friendship first 😊$upiLine"
+        PanguPersona.SMART_ANALYST ->
+            "Balance update for $greeting: ₹$amount remains outstanding to $sender. Review the group details before settling.$upiLine"
+        PanguPersona.CALM_MINIMALIST ->
+            "Hi $greeting. ₹$amount is pending to $sender. Settle when ready.$upiLine"
+        PanguPersona.PREMIUM_CONCIERGE ->
+            "A courteous reminder, $greeting: ₹$amount is awaiting settlement to $sender. Please review at your convenience.$upiLine"
     }
 }
