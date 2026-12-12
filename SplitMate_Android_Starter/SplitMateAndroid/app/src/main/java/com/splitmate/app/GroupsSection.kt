@@ -9,6 +9,10 @@ import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -28,6 +32,11 @@ fun GroupsSection(
     onJoinCodeChange: (String) -> Unit,
     onJoinGroup: () -> Unit
 ) {
+    var searchQuery by remember { mutableStateOf("") }
+    val visibleGroups = remember(groups, searchQuery) {
+        if (searchQuery.isBlank()) groups
+        else groups.filter { it.name.contains(searchQuery.trim(), ignoreCase = true) }
+    }
     val layout = LocalPanguExperience.current.layoutStyle
     val groupRadius = when (layout) {
         PanguLayoutStyle.BENTO_GRID -> 24.dp
@@ -49,6 +58,23 @@ fun GroupsSection(
         Spacer(Modifier.width(8.dp))
         Text("Create new group")
     }
+    OutlinedTextField(
+        value = searchQuery,
+        onValueChange = { searchQuery = it },
+        modifier = Modifier.fillMaxWidth(),
+        singleLine = true,
+        shape = RoundedCornerShape(16.dp),
+        label = { Text("Find a group") },
+        placeholder = { Text("Search by group name") }
+    )
+    if (groups.isNotEmpty()) {
+        Text(
+            "${visibleGroups.size} of ${groups.size} groups",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+
     if (loading) CircularProgressIndicator()
     else if (groups.isEmpty()) {
         Card(
@@ -63,7 +89,20 @@ fun GroupsSection(
             }
         }
     }
-    groups.forEach { item ->
+    if (!loading && groups.isNotEmpty() && visibleGroups.isEmpty()) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+        ) {
+            Text(
+                "No groups match ‘$searchQuery’. Try a different name.",
+                modifier = Modifier.padding(18.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+    visibleGroups.forEach { item ->
         Card(
             onClick = { onOpenGroup(item) },
             modifier = Modifier.fillMaxWidth(),
