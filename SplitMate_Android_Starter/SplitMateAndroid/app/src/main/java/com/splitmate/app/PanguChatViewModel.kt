@@ -41,6 +41,8 @@ class PanguChatViewModel(
 
     private val _groupFlow = MutableStateFlow<PanguGroupDoc?>(null)
     val groupFlow: StateFlow<PanguGroupDoc?> = _groupFlow.asStateFlow()
+    private val _groupSpendPaise = MutableStateFlow(0L)
+    val groupSpendPaise: StateFlow<Long> = _groupSpendPaise.asStateFlow()
 
     private val _uiState = MutableStateFlow(PanguChatUiState())
     val uiState: StateFlow<PanguChatUiState> = _uiState.asStateFlow()
@@ -50,10 +52,18 @@ class PanguChatViewModel(
 
     init {
         observeGroup()
+        observeGroupSpend()
         observeConnectivity()
         loadInitialPage()
     }
 
+    private fun observeGroupSpend() {
+        viewModelScope.launch {
+            repository.observeGroupSpendPaise(groupId)
+                .catch { failure -> _uiState.update { state -> state.copy(error = state.error ?: "Group spend unavailable: ${failure.message}") } }
+                .collectLatest { _groupSpendPaise.value = it }
+        }
+    }
     private fun observeGroup() {
         viewModelScope.launch {
             repository.observeGroup(groupId)
