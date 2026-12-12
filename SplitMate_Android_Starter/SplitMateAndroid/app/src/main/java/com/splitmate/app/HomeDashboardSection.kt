@@ -52,6 +52,7 @@ fun HomeDashboardSection(
     onOpenGroup: (Group) -> Unit
 ) {
     val layout = LocalPanguExperience.current.layoutStyle
+    val pack = LocalPanguPack.current
     val sectionGap = when (layout) {
         PanguLayoutStyle.BENTO_GRID -> 14.dp
         PanguLayoutStyle.CHART_DASHBOARD -> 18.dp
@@ -86,38 +87,19 @@ fun HomeDashboardSection(
             fontWeight = FontWeight.Bold
         )
 
-        GlassCard(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(heroRadius),
-            contentPadding = PaddingValues(20.dp),
-            tintColor = Color(0xFF3978D8)
-        ) {
+        val overviewContent: @Composable () -> Unit = {
             Column(verticalArrangement = Arrangement.spacedBy(if (layout == PanguLayoutStyle.COLLAPSING_HERO_SHEET) 14.dp else 10.dp)) {
                 if (layout == PanguLayoutStyle.COLLAPSING_HERO_SHEET) {
                     Text("YOUR SHARED MONEY", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
-                    Text(
-                        "₹${"%.0f".format(abs(yourBalance))}",
-                        style = MaterialTheme.typography.displaySmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                    Text(
-                        if (yourBalance < -0.01) "Your net amount to settle" else if (yourBalance > 0.01) "Your net amount to receive" else "You are all settled up",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Text("₹${"%.0f".format(abs(yourBalance))}", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.ExtraBold)
+                    Text(if (yourBalance < -0.01) "Your net amount to settle" else if (yourBalance > 0.01) "Your net amount to receive" else "You are all settled up", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("${groups.size} shared groups", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
                         Text("₹${"%.0f".format(totalSpend)} spent", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
                     }
                 } else {
-                    Text("PANGU OVERVIEW", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
-                    Text(
-                        "${groups.size} active ${if (groups.size == 1) "group" else "groups"}",
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Text(if (layout == PanguLayoutStyle.COMPACT_LEDGER) "SHARED LEDGER" else if (layout == PanguLayoutStyle.CHART_DASHBOARD) "LIVE MONEY FLOW" else "PANGU OVERVIEW", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
+                    Text("${groups.size} active ${if (groups.size == 1) "group" else "groups"}", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
                     Text("Shared plans, expenses and balances — together in one clear place.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -125,6 +107,26 @@ fun HomeDashboardSection(
                     OutlinedButton(onClick = onCreateGroup) { Text("＋ New group") }
                 }
             }
+        }
+        when (layout) {
+            PanguLayoutStyle.COMPACT_LEDGER -> Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+                overviewContent()
+                Spacer(Modifier.height(12.dp))
+                HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outline)
+            }
+            PanguLayoutStyle.COLLAPSING_HERO_SHEET -> Box(
+                Modifier.fillMaxWidth().background(pack.surfaces.backgroundBrush, RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp)).padding(20.dp)
+            ) { overviewContent() }
+            PanguLayoutStyle.CHART_DASHBOARD -> Box(
+                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp))
+                    .padding(16.dp)
+            ) { overviewContent() }
+            else -> GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(heroRadius),
+                contentPadding = PaddingValues(20.dp),
+                tintColor = Color(0xFF3978D8)
+            ) { overviewContent() }
         }
 
         val netPosition = balances[currentUid] ?: 0.0
@@ -305,33 +307,22 @@ fun HomeDashboardSection(
         if (expenses.isNotEmpty()) {
             Text("Latest activity", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
             expenses.sortedByDescending { it.createdAt }.take(3).forEach { expense ->
-                GlassCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(heroRadius),
-                    contentPadding = PaddingValues(13.dp),
-                    tintColor = Color(0xFF159B8E)
-                ) {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(11.dp)
-                    ) {
+                val activityRow: @Composable () -> Unit = {
+                    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
                         CategoryIcon(expense.category, 42.dp)
                         Column(Modifier.weight(1f)) {
                             Text(expense.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-                            Text(
-                                "${expense.category} • Paid by ${currentMemberName(expense.paidBy, expense.paidByName)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Text("${expense.category} • Paid by ${currentMemberName(expense.paidBy, expense.paidByName)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Text(
-                            "₹${"%.2f".format(expense.amount)}",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Text("₹${"%.2f".format(expense.amount)}", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
                     }
+                }
+                if (layout == PanguLayoutStyle.COMPACT_LEDGER) {
+                    Column { activityRow(); HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant) }
+                } else if (layout == PanguLayoutStyle.CHAT_FIRST_STREAM) {
+                    Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .45f), RoundedCornerShape(18.dp)).padding(horizontal = 12.dp)) { activityRow() }
+                } else {
+                    GlassCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(heroRadius), contentPadding = PaddingValues(horizontal = 13.dp), tintColor = Color(0xFF159B8E)) { activityRow() }
                 }
             }
         }
