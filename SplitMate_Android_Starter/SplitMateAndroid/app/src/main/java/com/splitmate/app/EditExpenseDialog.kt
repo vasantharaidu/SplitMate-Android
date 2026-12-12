@@ -84,7 +84,9 @@ fun EditExpenseDialog(
     var showTimePicker by remember { mutableStateOf(false) }
     var showSaveConfirmation by remember { mutableStateOf(false) }
     val localTime = remember(expenseDateMillis) { ExpenseTimestamp.localTime(expenseDateMillis) }
-    val dateState = rememberDatePickerState(initialSelectedDateMillis = ExpenseTimestamp.pickerDateMillis(expenseDateMillis))
+    val dateState = key(expenseDateMillis) {
+        rememberDatePickerState(initialSelectedDateMillis = ExpenseTimestamp.pickerDateMillis(expenseDateMillis))
+    }
     val timeState = key(expenseDateMillis) { rememberTimePickerState(
         initialHour = localTime.hour,
         initialMinute = localTime.minute,
@@ -128,10 +130,6 @@ fun EditExpenseDialog(
                         .padding(horizontal = 16.dp, vertical = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                Column(
-                modifier = Modifier.fillMaxWidth().heightIn(max = 620.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
                 Text("Make changes to this expense. Everyone in the group will see the updated details and activity history.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow), shape = MaterialTheme.shapes.large) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -209,7 +207,6 @@ fun EditExpenseDialog(
                         }
                     }
                 )
-            }
                 }
                 HorizontalDivider()
                 Row(
