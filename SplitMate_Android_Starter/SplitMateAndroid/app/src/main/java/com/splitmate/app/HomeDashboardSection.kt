@@ -89,15 +89,34 @@ fun HomeDashboardSection(
             contentPadding = PaddingValues(20.dp),
             tintColor = Color(0xFF3978D8)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("PANGU OVERVIEW", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
-                Text(
-                    "${groups.size} active ${if (groups.size == 1) "group" else "groups"}",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.Bold
-                )
-                Text("Shared plans, expenses and balances — together in one clear place.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(verticalArrangement = Arrangement.spacedBy(if (layout == PanguLayoutStyle.COLLAPSING_HERO_SHEET) 14.dp else 10.dp)) {
+                if (layout == PanguLayoutStyle.COLLAPSING_HERO_SHEET) {
+                    Text("YOUR SHARED MONEY", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
+                    Text(
+                        "₹${"%.0f".format(abs(yourBalance))}",
+                        style = MaterialTheme.typography.displaySmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Text(
+                        if (yourBalance < -0.01) "Your net amount to settle" else if (yourBalance > 0.01) "Your net amount to receive" else "You are all settled up",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("${groups.size} shared groups", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
+                        Text("₹${"%.0f".format(totalSpend)} spent", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
+                    }
+                } else {
+                    Text("PANGU OVERVIEW", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
+                    Text(
+                        "${groups.size} active ${if (groups.size == 1) "group" else "groups"}",
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text("Shared plans, expenses and balances — together in one clear place.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     Button(onClick = onViewGroups) { Text("View groups") }
                     OutlinedButton(onClick = onCreateGroup) { Text("＋ New group") }
