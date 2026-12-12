@@ -158,8 +158,16 @@ fun ExpenseHistorySection(
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(expenseRadius),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                        colors = CardDefaults.cardColors(
+                            containerColor = when (layout) {
+                                PanguLayoutStyle.COMPACT_LEDGER -> Color.Transparent
+                                PanguLayoutStyle.CHAT_FIRST_STREAM -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
+                                else -> MaterialTheme.colorScheme.surface
+                            }
+                        ),
+                        elevation = CardDefaults.cardElevation(
+                            defaultElevation = if (layout == PanguLayoutStyle.COMPACT_LEDGER) 0.dp else 1.dp
+                        )
                     ) {
                         Column(Modifier.padding(expenseInset), verticalArrangement = Arrangement.spacedBy(if (layout == PanguLayoutStyle.COMPACT_LEDGER) 6.dp else 11.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
