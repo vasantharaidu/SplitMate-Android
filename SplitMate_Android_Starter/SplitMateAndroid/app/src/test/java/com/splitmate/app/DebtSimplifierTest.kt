@@ -75,4 +75,25 @@ class DebtSimplifierTest {
 
         assertTrue(result.isEmpty())
     }
+    @Test
+    fun refusesSuggestionsWhenExpenseSplitsLeaveGroupSpendUnallocated() {
+        val result = DebtSimplifier.suggestions(
+            members = listOf(a, b),
+            // The positive balance represents group spend that was not allocated to member shares.
+            balances = mapOf("a" to 8296.50, "b" to -1200.0)
+        )
+
+        assertTrue(result.isEmpty())
+    }
+
+    @Test
+    fun refusesSuggestionsWhenBalanceMapContainsUnknownMember() {
+        val result = DebtSimplifier.suggestions(
+            members = listOf(a, b),
+            balances = mapOf("a" to -40.0, "b" to 40.0, "unknown" to -8296.50)
+        )
+
+        assertTrue(result.isEmpty())
+    }
+
 }
