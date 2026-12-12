@@ -239,7 +239,12 @@ fun SettingsSection(
                 }
             }
 
-            ProfileSectionHeading("Preferences")
+            ProfileSectionHeading("Pangu experience")
+            Text(
+                "Personalise appearance, screen layouts, interactions, writing style and smart suggestions. Preview first and apply your choices when ready.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             ThemeStudioScreen(modifier = Modifier.fillMaxWidth())
             GlassCard(modifier = Modifier.fillMaxWidth(), darkTheme = darkTheme) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
