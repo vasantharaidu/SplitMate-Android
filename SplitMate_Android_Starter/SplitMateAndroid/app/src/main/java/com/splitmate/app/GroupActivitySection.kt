@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -38,6 +39,7 @@ private data class ActivityTimelineEntry(
     val headline: String,
     val summary: String,
     val amount: String? = null,
+    val semanticStatus: String? = null,
     val details: List<String> = emptyList()
 )
 
@@ -141,6 +143,11 @@ fun GroupActivitySection(
                     headline = "${settlement.fromName} paid ${settlement.toName}",
                     summary = if (settlement.status == "pending") "Settlement pending confirmation" else "Settlement recorded",
                     amount = "₹${"%.2f".format(settlement.amount)}",
+                    semanticStatus = when (settlement.status.lowercase()) {
+                        "pending" -> "Awaiting confirmation"
+                        "confirmed", "settled", "completed" -> "Settled"
+                        else -> "Recorded"
+                    },
                     details = listOfNotNull(
                         settlement.status.takeIf { it.isNotBlank() }?.let { "Status: ${it.replaceFirstChar { c -> c.uppercase() }}" }
                     )
@@ -251,11 +258,7 @@ fun GroupActivitySection(
                 val timestamp: @Composable () -> Unit = {
                     Text(dateTimeFormat.format(Date(entry.timestamp)), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                val semanticStatus = when {
-                    entry.category == "Settlements" && entry.summary.contains("pending", ignoreCase = true) -> "Awaiting confirmation"
-                    entry.category == "Settlements" -> "Settled"
-                    else -> entry.category
-                }
+                val semanticStatus = entry.semanticStatus ?: entry.category
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(if (layout == PanguLayoutStyle.COMPACT_LEDGER) 8.dp else 18.dp),
