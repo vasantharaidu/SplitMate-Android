@@ -27,7 +27,12 @@ data class PanguExperience(
     val navChrome: PanguNavChrome,
     val tokens: PanguDesignTokens,
     val typography: Typography,
-    val persona: PanguPersona
+    val persona: PanguPersona,
+    val interactionMode: PanguMotionMode = PanguMotionMode.SMOOTH_MINIMAL,
+    val animationIntensity: PanguAnimationIntensity = PanguAnimationIntensity.EXPRESSIVE,
+    val hapticsEnabled: Boolean = true,
+    val copyLanguage: PanguCopyLanguage = PanguCopyLanguage.MULTILINGUAL,
+    val contextualSuggestions: Boolean = true
 )
 
 private fun panguTypography(font: FontFamily): Typography {
@@ -62,7 +67,7 @@ val LocalPanguExperience = staticCompositionLocalOf {
             20f, false, Color(0xFF22D3EE), Color.White
         ),
         typography = panguTypography(FontFamily.SansSerif),
-        persona = PanguPersona.PROFESSIONAL_STANDARD
+        persona = PanguPersona.FRIENDLY_COMPANION
     )
 }
 
@@ -106,9 +111,10 @@ fun panguExperienceFor(settings: PanguThemeSettings): PanguExperience {
         PanguLayoutMode.SWIPE_DECK -> PanguLayoutStyle.SWIPE_DECK_RADIAL
     }
     val motion = when (settings.motionMode) {
-        PanguMotionMode.GESTURAL_SWIPE -> PanguMotionSpec.KINETIC_SWIPE_FLOW
-        PanguMotionMode.TRAJECTORY_FLOW -> PanguMotionSpec.PULSE_TELEMETRY
-        PanguMotionMode.STANDARD -> if (skin == PanguSkin.SWISS_EDITORIAL) PanguMotionSpec.CRISP_EDITORIAL_SNAP else PanguMotionSpec.FLUID_SPRING
+        PanguMotionMode.SMOOTH_MINIMAL, PanguMotionMode.LIQUID_MOTION -> PanguMotionSpec.FLUID_SPRING
+        PanguMotionMode.DYNAMIC_GESTURE -> PanguMotionSpec.KINETIC_SWIPE_FLOW
+        PanguMotionMode.PULSE_MOTION -> PanguMotionSpec.PULSE_TELEMETRY
+        PanguMotionMode.INSTANT_RESPONSE -> PanguMotionSpec.CRISP_EDITORIAL_SNAP
     }
     val nav = when (skin) {
         PanguSkin.CYBERPUNK_NEON_TECH, PanguSkin.NEON_PULSE -> PanguNavChrome.CYBER_HUD_DOCK
@@ -116,13 +122,7 @@ fun panguExperienceFor(settings: PanguThemeSettings): PanguExperience {
         PanguSkin.CLEAN_LIGHT_BENTO, PanguSkin.FRIENDLY_CANVAS -> PanguNavChrome.SOLID_DOCKED_BAR
         else -> PanguNavChrome.FLOATING_GLASS_PILL
     }
-    val persona = when (settings.persona) {
-        PanguPersona.AI_DIPLOMAT -> PanguPersona.AI_DIPLOMAT
-        PanguPersona.SPACE_BOUNTY -> PanguPersona.SPACE_BOUNTY
-        PanguPersona.ZERO_CLICK_AUTOPILOT -> PanguPersona.ZERO_CLICK_AUTOPILOT
-        PanguPersona.FRIENDSHIP_SHIELD -> PanguPersona.FRIENDSHIP_SHIELD
-        else -> PanguPersona.PROFESSIONAL_STANDARD
-    }
+    val persona = settings.persona
     val gradient = Brush.linearGradient(listOf(palette[0], palette[2], palette[0]))
     return PanguExperience(
         layout, motion, nav,
@@ -133,6 +133,11 @@ fun panguExperienceFor(settings: PanguThemeSettings): PanguExperience {
             skin == PanguSkin.PLAYFUL_NEO_BRUTALIST, palette[2], if (light) Color(0xFF18212B) else Color.White
         ),
         panguTypography(font),
-        persona
+        persona,
+        settings.motionMode,
+        settings.animationIntensity,
+        settings.hapticsEnabled,
+        settings.copyLanguage,
+        settings.contextualSuggestions
     )
 }
