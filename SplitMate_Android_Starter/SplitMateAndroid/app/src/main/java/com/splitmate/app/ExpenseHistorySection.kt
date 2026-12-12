@@ -41,6 +41,15 @@ fun ExpenseHistorySection(
     onEditExpense: (Expense) -> Unit,
     onDeleteExpense: (Expense) -> Unit
 ) {
+    val layout = LocalPanguExperience.current.layoutStyle
+    val expenseRadius = when (layout) {
+        PanguLayoutStyle.BENTO_GRID -> 22.dp
+        PanguLayoutStyle.CHART_DASHBOARD -> 14.dp
+        PanguLayoutStyle.COLLAPSING_HERO_SHEET -> 26.dp
+        PanguLayoutStyle.COMPACT_LEDGER -> 4.dp
+        PanguLayoutStyle.SWIPE_DECK_RADIAL -> 28.dp
+    }
+    val expenseInset = if (layout == PanguLayoutStyle.COMPACT_LEDGER) 9.dp else 14.dp
     val dayFormat = SimpleDateFormat("EEEE, dd MMM yyyy", Locale.getDefault())
     val timeFormat = SimpleDateFormat("hh:mm a", Locale.getDefault())
     val grouped = expenses.sortedByDescending { it.createdAt }.groupBy { dayFormat.format(Date(it.createdAt)) }
@@ -88,13 +97,13 @@ fun ExpenseHistorySection(
                 dayExpenses.forEach { expense ->
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(expenseRadius),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                     ) {
-                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                        Column(Modifier.padding(expenseInset), verticalArrangement = Arrangement.spacedBy(if (layout == PanguLayoutStyle.COMPACT_LEDGER) 6.dp else 11.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-                                CategoryIcon(expense.category, 44.dp)
+                                CategoryIcon(expense.category, if (layout == PanguLayoutStyle.COMPACT_LEDGER) 34.dp else 44.dp)
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Text(expense.title.ifBlank { "Untitled expense" }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                     Text(
@@ -111,7 +120,7 @@ fun ExpenseHistorySection(
                                 Text("₹${"%.2f".format(expense.amount)}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                             }
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
-                            Text("SPLIT BREAKDOWN", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(if (layout == PanguLayoutStyle.COMPACT_LEDGER) "SHARES" else "SPLIT BREAKDOWN", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             expense.shares.entries.sortedByDescending { it.value }.forEach { (memberId, value) ->
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text(
