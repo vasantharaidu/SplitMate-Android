@@ -890,6 +890,8 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                                 }
                             },
                             onWhatsAppNudge = { suggestion, persona ->
+                                // Give immediate feedback; profile lookup can take a moment on mobile data.
+                                android.widget.Toast.makeText(context, "Preparing WhatsApp reminder…", android.widget.Toast.LENGTH_SHORT).show()
                                 scope.launch {
                                     try {
                                         // Profile reads are optional: a privacy rule or legacy profile must not block a reminder.
@@ -907,10 +909,16 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                                             payeeProfile?.getString("upiId").orEmpty(),
                                             suggestion.to.name
                                         )
-                                        if (phone.isBlank()) PanguIntentHelper.shareToWhatsApp(context, nudge)
-                                        else PanguIntentHelper.nudgeMemberOnWhatsApp(context, phone, nudge)
+                                        if (phone.isBlank()) {
+                                            android.widget.Toast.makeText(context, "Choose WhatsApp in the share sheet to send this reminder.", android.widget.Toast.LENGTH_LONG).show()
+                                            PanguIntentHelper.shareToWhatsApp(context, nudge)
+                                        } else {
+                                            PanguIntentHelper.nudgeMemberOnWhatsApp(context, phone, nudge)
+                                            android.widget.Toast.makeText(context, "Reminder prepared. Tap Send in WhatsApp.", android.widget.Toast.LENGTH_SHORT).show()
+                                        }
                                     } catch (e: Exception) {
-                                        message = "Could not prepare WhatsApp reminder: ${e.localizedMessage}"
+                                        message = "Could not prepare WhatsApp reminder: ${e.localizedMessage ?: "check your connection and try again"}"
+                                        android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
                                     }
                                 }
                             }
