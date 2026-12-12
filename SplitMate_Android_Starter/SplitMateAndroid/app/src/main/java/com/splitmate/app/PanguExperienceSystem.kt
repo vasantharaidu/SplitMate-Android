@@ -6,7 +6,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.material3.Typography
 
-enum class PanguLayoutStyle { BENTO_GRID, CHART_DASHBOARD, COLLAPSING_HERO_SHEET, COMPACT_LEDGER, SWIPE_DECK_RADIAL }
+enum class PanguLayoutStyle { BENTO_GRID, CHART_DASHBOARD, COLLAPSING_HERO_SHEET, COMPACT_LEDGER, SWIPE_DECK_RADIAL, CHAT_FIRST_STREAM }
 enum class PanguMotionSpec { FLUID_SPRING, CRISP_EDITORIAL_SNAP, KINETIC_SWIPE_FLOW, PULSE_TELEMETRY }
 enum class PanguNavChrome { FLOATING_GLASS_PILL, SOLID_DOCKED_BAR, HAIRLINE_MINIMAL_TABS, CYBER_HUD_DOCK }
 
@@ -109,7 +109,7 @@ fun panguExperienceFor(settings: PanguThemeSettings): PanguExperience {
         PackLayout.CARDLESS_LEDGER -> PanguLayoutStyle.COMPACT_LEDGER
         PackLayout.CHART_FLOW_DASHBOARD -> PanguLayoutStyle.CHART_DASHBOARD
         PackLayout.COLLAPSING_HERO_SHEET -> PanguLayoutStyle.COLLAPSING_HERO_SHEET
-        PackLayout.CHAT_FIRST_STREAM -> PanguLayoutStyle.SWIPE_DECK_RADIAL
+        PackLayout.CHAT_FIRST_STREAM -> PanguLayoutStyle.CHAT_FIRST_STREAM
     }
     val motion = when (settings.motionMode) {
         PanguMotionMode.SMOOTH_MINIMAL, PanguMotionMode.LIQUID_MOTION -> PanguMotionSpec.FLUID_SPRING
