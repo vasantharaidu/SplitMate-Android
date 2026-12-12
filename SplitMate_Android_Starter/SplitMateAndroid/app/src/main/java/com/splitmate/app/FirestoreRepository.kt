@@ -138,7 +138,7 @@ class FirestoreRepository(
                 amount = document.getDouble("amount") ?: 0.0,
                 paidBy = document.getString("paidBy") ?: "",
                 paidByName = document.getString("paidByName") ?: "",
-                shares = document.get("shares") as? Map<String, Double> ?: emptyMap(),
+                shares = FirestoreValueParser.toDoubleMap(document.get("shares")),
                 createdAt = document.getLong("createdAt") ?: 0L,
                 category = document.getString("category") ?: "Other"
             )
