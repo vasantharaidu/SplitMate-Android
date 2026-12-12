@@ -348,6 +348,7 @@ fun ThemeStudioScreen(
                                         PackLayout.CARDLESS_LEDGER -> PanguLayoutMode.COMPACT_LEDGER
                                         PackLayout.CHART_FLOW_DASHBOARD -> PanguLayoutMode.CHART_DASHBOARD
                                         PackLayout.COLLAPSING_HERO_SHEET -> PanguLayoutMode.HERO_SHEET
+                                        PackLayout.SWIPE_DECK_RADIAL -> PanguLayoutMode.SWIPE_DECK
                                         PackLayout.CHAT_FIRST_STREAM -> PanguLayoutMode.SWIPE_DECK
                                     }
                                 )

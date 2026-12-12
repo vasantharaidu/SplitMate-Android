@@ -110,6 +110,7 @@ fun panguExperienceFor(settings: PanguThemeSettings): PanguExperience {
         PackLayout.CARDLESS_LEDGER -> PanguLayoutStyle.COMPACT_LEDGER
         PackLayout.CHART_FLOW_DASHBOARD -> PanguLayoutStyle.CHART_DASHBOARD
         PackLayout.COLLAPSING_HERO_SHEET -> PanguLayoutStyle.COLLAPSING_HERO_SHEET
+        PackLayout.SWIPE_DECK_RADIAL -> PanguLayoutStyle.SWIPE_DECK_RADIAL
         PackLayout.CHAT_FIRST_STREAM -> PanguLayoutStyle.CHAT_FIRST_STREAM
     }
     val motion = when (settings.motionMode) {

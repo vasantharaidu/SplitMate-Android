@@ -109,7 +109,7 @@ fun PanguBottomNavigation(
                     }
                 }
             }
-            PackLayout.COLLAPSING_HERO_SHEET, PackLayout.CHAT_FIRST_STREAM -> NavigationBar(
+            PackLayout.COLLAPSING_HERO_SHEET, PackLayout.CHAT_FIRST_STREAM, PackLayout.SWIPE_DECK_RADIAL -> NavigationBar(
                 modifier = Modifier.fillMaxWidth(),
                 containerColor = MaterialTheme.colorScheme.surface,
                 contentColor = MaterialTheme.colorScheme.onSurface,
