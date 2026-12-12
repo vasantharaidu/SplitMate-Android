@@ -112,26 +112,25 @@ class MainActivity : ComponentActivity() {
             val themeSettings by PanguThemeSettingsStore.settings(this@MainActivity)
                 .collectAsState(initial = PanguThemeSettings())
             var themeMode by remember { mutableStateOf(preferences.getString("theme_mode", "System") ?: "System") }
-            val activePack = PanguThemePacks.byId(themeSettings.packId)
-            val darkTheme = activePack.surfaces.background.red < 0.2f
+            val activePack = panguThemePackFor(themeSettings)
+            val colors = panguMaterialColorScheme(themeSettings.skin)
+            val darkTheme = colors.background.red < 0.2f
             SideEffect {
                 window.statusBarColor = if (darkTheme) android.graphics.Color.rgb(16, 23, 20) else android.graphics.Color.rgb(240, 247, 243)
                 window.navigationBarColor = if (darkTheme) android.graphics.Color.rgb(16, 23, 20) else android.graphics.Color.rgb(240, 247, 243)
                 WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = !darkTheme
                 WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightNavigationBars = !darkTheme
             }
-            val colors = panguPackColorScheme(activePack)
             MaterialTheme(
                 colorScheme = colors,
                 typography = activePack.typography,
                 shapes = Shapes(small = RoundedCornerShape(12.dp), medium = RoundedCornerShape(18.dp), large = RoundedCornerShape(24.dp), extraLarge = RoundedCornerShape(30.dp))
             ) {
                 androidx.compose.animation.AnimatedContent(
-                    targetState = activePack.id,
+                    targetState = "${activePack.id}:${themeSettings.skin.name}",
                     label = "pangu-theme-pack-transition"
-                ) { packId ->
-                    val pack = PanguThemePacks.byId(packId)
-                    androidx.compose.runtime.CompositionLocalProvider(LocalPanguPack provides pack) {
+                ) {
+                    androidx.compose.runtime.CompositionLocalProvider(LocalPanguPack provides activePack) {
                         PanguEntry(invite, themeMode) { mode ->
                             themeMode = mode
                             preferences.edit().putString("theme_mode", mode).apply()

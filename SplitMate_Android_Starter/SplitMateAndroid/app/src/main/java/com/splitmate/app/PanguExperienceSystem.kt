@@ -35,24 +35,29 @@ data class PanguExperience(
     val contextualSuggestions: Boolean = true
 )
 
-private fun panguTypography(font: FontFamily): Typography {
+fun panguFontFamilyForSkin(skin: PanguSkin): FontFamily = when (skin) {
+    PanguSkin.SWISS_EDITORIAL, PanguSkin.EDITORIAL_LEDGER,
+    PanguSkin.PREMIUM_LUXURY_OBSIDIAN -> FontFamily.Serif
+    PanguSkin.CYBERPUNK_NEON_TECH, PanguSkin.NEO_BANK_DARK,
+    PanguSkin.NEON_PULSE -> FontFamily.Monospace
+    PanguSkin.PLAYFUL_NEO_BRUTALIST, PanguSkin.SOFT_PASTEL_ELEVATED,
+    PanguSkin.FRIENDLY_CANVAS -> FontFamily.Cursive
+    else -> FontFamily.SansSerif
+}
+
+fun panguTypographyForSkin(skin: PanguSkin): Typography {
+    val font = panguFontFamilyForSkin(skin)
     val base = Typography()
+    fun androidx.compose.ui.text.TextStyle.withSkinFont() = copy(fontFamily = font, fontFeatureSettings = "tnum")
     return Typography(
-        displayLarge = base.displayLarge.copy(fontFamily = font),
-        displayMedium = base.displayMedium.copy(fontFamily = font),
-        displaySmall = base.displaySmall.copy(fontFamily = font),
-        headlineLarge = base.headlineLarge.copy(fontFamily = font),
-        headlineMedium = base.headlineMedium.copy(fontFamily = font),
-        headlineSmall = base.headlineSmall.copy(fontFamily = font),
-        titleLarge = base.titleLarge.copy(fontFamily = font),
-        titleMedium = base.titleMedium.copy(fontFamily = font),
-        titleSmall = base.titleSmall.copy(fontFamily = font),
-        bodyLarge = base.bodyLarge.copy(fontFamily = font),
-        bodyMedium = base.bodyMedium.copy(fontFamily = font),
-        bodySmall = base.bodySmall.copy(fontFamily = font),
-        labelLarge = base.labelLarge.copy(fontFamily = font),
-        labelMedium = base.labelMedium.copy(fontFamily = font),
-        labelSmall = base.labelSmall.copy(fontFamily = font)
+        displayLarge = base.displayLarge.withSkinFont(), displayMedium = base.displayMedium.withSkinFont(),
+        displaySmall = base.displaySmall.withSkinFont(), headlineLarge = base.headlineLarge.withSkinFont(),
+        headlineMedium = base.headlineMedium.withSkinFont(), headlineSmall = base.headlineSmall.withSkinFont(),
+        titleLarge = base.titleLarge.withSkinFont(), titleMedium = base.titleMedium.withSkinFont(),
+        titleSmall = base.titleSmall.withSkinFont(), bodyLarge = base.bodyLarge.withSkinFont(),
+        bodyMedium = base.bodyMedium.withSkinFont(), bodySmall = base.bodySmall.withSkinFont(),
+        labelLarge = base.labelLarge.withSkinFont(), labelMedium = base.labelMedium.withSkinFont(),
+        labelSmall = base.labelSmall.withSkinFont()
     )
 }
 
@@ -97,12 +102,8 @@ fun panguExperienceFor(settings: PanguThemeSettings): PanguExperience {
         PanguSkin.FRIENDLY_CANVAS -> listOf(Color(0xFFFFF5EC), Color(0xFFFFFCF8), Color(0xFF6B7FA6), Color(0xFFEEDFD3))
         else -> listOf(Color(0xFF0B1120), Color(0xFF202D40), Color(0xFF22D3EE), Color(0x66FFFFFF))
     }
-    val font = when (skin) {
-        PanguSkin.SWISS_EDITORIAL, PanguSkin.EDITORIAL_LEDGER -> FontFamily.Serif
-        PanguSkin.CYBERPUNK_NEON_TECH, PanguSkin.NEO_BANK_DARK, PanguSkin.NEON_PULSE -> FontFamily.Monospace
-        PanguSkin.PLAYFUL_NEO_BRUTALIST, PanguSkin.SOFT_PASTEL_ELEVATED, PanguSkin.FRIENDLY_CANVAS -> FontFamily.Cursive
-        else -> FontFamily.SansSerif
-    }
+    val skinTypography = panguTypographyForSkin(skin)
+    val skinColors = panguMaterialColorScheme(skin)
     val pack = PanguThemePacks.byId(settings.packId)
     val layout = when (pack.layout) {
         PackLayout.BENTO_GRID -> PanguLayoutStyle.BENTO_GRID
@@ -124,25 +125,59 @@ fun panguExperienceFor(settings: PanguThemeSettings): PanguExperience {
         else -> PanguNavChrome.FLOATING_GLASS_PILL
     }
     val persona = settings.persona
-    val gradient = Brush.linearGradient(listOf(palette[0], palette[2], palette[0]))
+    val skinPack = pack.copy(
+        typography = skinTypography,
+        surfaces = pack.surfaces.copy(
+            background = skinColors.background,
+            surface = skinColors.surface,
+            elevatedSurface = skinColors.surfaceVariant,
+            accent = skinColors.primary,
+            onBackground = skinColors.onBackground,
+            border = skinColors.outline,
+            backgroundBrush = Brush.linearGradient(listOf(
+                skinColors.background, skinColors.primary.copy(alpha = 0.18f), skinColors.background
+            ))
+        )
+    )
     return PanguExperience(
         layout, motion, nav,
         PanguDesignTokens(
-            pack.surfaces.backgroundBrush,
-            pack.surfaces.surface,
-            pack.surfaces.borderWidthDp,
-            Brush.linearGradient(listOf(pack.surfaces.border, pack.surfaces.accent)),
-            pack.surfaces.cornerRadiusDp,
-            pack.surfaces.shadowElevationDp > 0f,
-            pack.surfaces.accent,
-            pack.surfaces.onBackground
+            skinPack.surfaces.backgroundBrush,
+            skinPack.surfaces.surface,
+            skinPack.surfaces.borderWidthDp,
+            Brush.linearGradient(listOf(skinPack.surfaces.border, skinPack.surfaces.accent)),
+            skinPack.surfaces.cornerRadiusDp,
+            skinPack.surfaces.shadowElevationDp > 0f,
+            skinPack.surfaces.accent,
+            skinPack.surfaces.onBackground
         ),
-        pack.typography,
+        skinPack.typography,
         persona,
         settings.motionMode,
         settings.animationIntensity,
         settings.hapticsEnabled,
         settings.copyLanguage,
         settings.contextualSuggestions
+    )
+}
+
+
+/** Selected skin owns colours and type; selected pack continues to own layout and action style. */
+fun panguThemePackFor(settings: PanguThemeSettings): PanguThemePack {
+    val pack = PanguThemePacks.byId(settings.packId)
+    val colors = panguMaterialColorScheme(settings.skin)
+    return pack.copy(
+        typography = panguTypographyForSkin(settings.skin),
+        surfaces = pack.surfaces.copy(
+            background = colors.background,
+            surface = colors.surface,
+            elevatedSurface = colors.surfaceVariant,
+            accent = colors.primary,
+            onBackground = colors.onBackground,
+            border = colors.outline,
+            backgroundBrush = Brush.linearGradient(listOf(
+                colors.background, colors.primary.copy(alpha = 0.18f), colors.background
+            ))
+        )
     )
 }

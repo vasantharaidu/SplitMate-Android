@@ -510,6 +510,7 @@ private fun ThemeStudioLivePreview(
     screen: String
 ) {
     val palette = studioPalette(skin)
+    MaterialTheme(colorScheme = panguMaterialColorScheme(skin), typography = panguTypographyForSkin(skin)) {
     Column(
         modifier = Modifier.fillMaxWidth()
             .clip(RoundedCornerShape((palette.radius + 8).dp))
@@ -580,6 +581,7 @@ private fun ThemeStudioLivePreview(
             color = palette.text.copy(alpha = .72f),
             style = MaterialTheme.typography.labelSmall
         )
+    }
     }
 }
 
@@ -748,7 +750,7 @@ private fun SkinPreviewCard(
                     verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
                     Text("TOTAL BALANCE", color = palette.text.copy(alpha = .65f), fontSize = 7.sp, fontWeight = FontWeight.Bold)
-                    Text("₹4,850.00", color = palette.text, fontSize = 16.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+                    Text("₹4,850.00", color = palette.text, fontSize = 16.sp, fontWeight = FontWeight.Bold, fontFamily = panguFontFamilyForSkin(skin))
                     Text("Across 3 groups", color = palette.text.copy(alpha = .65f), fontSize = 8.sp)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -784,6 +786,28 @@ private fun SkinPreviewCard(
                 }
             }
         }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("Aa", color = palette.text, fontSize = 17.sp, fontWeight = FontWeight.Bold, fontFamily = panguFontFamilyForSkin(skin))
+            Text(
+                when (skin) {
+                    PanguSkin.SWISS_EDITORIAL, PanguSkin.EDITORIAL_LEDGER, PanguSkin.PREMIUM_LUXURY_OBSIDIAN -> "EDITORIAL SERIF"
+                    PanguSkin.CYBERPUNK_NEON_TECH, PanguSkin.NEO_BANK_DARK, PanguSkin.NEON_PULSE -> "MONO"
+                    PanguSkin.PLAYFUL_NEO_BRUTALIST, PanguSkin.SOFT_PASTEL_ELEVATED, PanguSkin.FRIENDLY_CANVAS -> "ROUNDED"
+                    else -> "SANS"
+                },
+                color = palette.text.copy(alpha = 0.72f), fontSize = 8.sp, fontWeight = FontWeight.Bold
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf(palette.background, palette.card, palette.accent, palette.owed, palette.owe).forEach { swatch ->
+                    Box(Modifier.size(12.dp).clip(CircleShape).background(swatch)
+                        .border(0.6.dp, palette.border.copy(alpha = 0.8f), CircleShape))
+                }
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(skin.displayName, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -811,7 +835,7 @@ private fun MiniBalanceTile(
         verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         Text(title, color = palette.text.copy(alpha = .6f), fontSize = 6.sp, fontWeight = FontWeight.Bold)
-        Text(amount, color = amountColor, fontSize = 9.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, maxLines = 1)
+        Text(amount, color = amountColor, fontSize = 9.sp, fontWeight = FontWeight.Bold, fontFamily = panguFontFamilyForSkin(skin), maxLines = 1)
     }
 }
 
