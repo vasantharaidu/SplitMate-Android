@@ -34,6 +34,8 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import java.text.NumberFormat
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
 data class PanguChatTokens(
@@ -139,20 +141,23 @@ private fun PanguChatBody(
 
     val myBalancePaise = group?.netBalances?.get(viewModel.currentUid) ?: 0L
     Column(modifier.fillMaxSize().background(t.background)) {
-        Row(Modifier.fillMaxWidth().background(t.surface).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(group?.name ?: "Group chat", color = t.onSurface,
-                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text("${group?.members?.size ?: 0} members  ·  ${if (state.isOnline) "Online" else "Offline · changes will sync"}",
-                    color = t.muted, style = MaterialTheme.typography.labelSmall)
-                Text(when { myBalancePaise > 0L -> "Net: You are owed ₹${money(myBalancePaise)}"; myBalancePaise < 0L -> "Net: You owe ₹${money(-myBalancePaise)}"; else -> "Net: All settled" },
-                    color = if (myBalancePaise >= 0L) t.creditor else t.debtor,
-                    style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace)
+        Row(Modifier.fillMaxWidth().background(t.surface).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(48.dp).background(t.primary.copy(alpha = .16f), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+                Text((group?.name ?: "G").take(1).uppercase(), color = t.primary, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             }
-            Column(horizontalAlignment = Alignment.End) {
-                Text("GROUP SPEND", color = t.muted, style = MaterialTheme.typography.labelSmall)
-                Text("₹${money(group?.totalSpendPaise ?: 0L)}", color = t.onSurface,
-                    fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, style = PanguTabularStyle)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(group?.name ?: "Group chat", color = t.onSurface, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(Modifier.size(7.dp).background(if (state.isOnline) t.creditor else t.muted, androidx.compose.foundation.shape.CircleShape))
+                    Text("${group?.members?.size ?: 0} members · ${if (state.isOnline) "Connected" else "Offline · syncing later"}", color = t.muted, style = MaterialTheme.typography.labelSmall)
+                }
+                Text(when { myBalancePaise > 0L -> "You are owed ₹${money(myBalancePaise)}"; myBalancePaise < 0L -> "You owe ₹${money(-myBalancePaise)}"; else -> "All settled" }, color = if (myBalancePaise >= 0L) t.creditor else t.debtor, style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace)
+            }
+            Surface(color = t.background, shape = RoundedCornerShape(14.dp)) {
+                Column(Modifier.padding(horizontal = 11.dp, vertical = 8.dp), horizontalAlignment = Alignment.End) {
+                    Text("GROUP SPEND", color = t.muted, style = MaterialTheme.typography.labelSmall)
+                    Text("₹${money(group?.totalSpendPaise ?: 0L)}", color = t.onSurface, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, style = PanguTabularStyle)
+                }
             }
         }
         HorizontalDivider(color = t.outline)
@@ -190,7 +195,8 @@ private fun PanguChatBody(
                 TextButton(onClick = { detectedPaise = null }) { Text("×") }
             }
         }
-        Row(Modifier.fillMaxWidth().background(t.surface).padding(8.dp), verticalAlignment = Alignment.Bottom) {
+        Surface(modifier = Modifier.fillMaxWidth(), color = t.surface, tonalElevation = 3.dp, shadowElevation = 5.dp) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 9.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             Box {
                 IconButton(onClick = { menuExpanded = true }) { Icon(Icons.Default.Add, "More actions", tint = t.primary) }
                 DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
@@ -210,8 +216,10 @@ private fun PanguChatBody(
                         .find(value)?.groupValues?.getOrNull(1)?.replace(",", "")?.toBigDecimalOrNull()
                         ?.movePointRight(2)?.toLong()
                 },
-                modifier = Modifier.weight(1f), placeholder = { Text("Message your group…") },
-                shape = RoundedCornerShape(t.radius), maxLines = 4,
+                modifier = Modifier.weight(1f).heightIn(min = 54.dp), placeholder = { Text("Write a message…") },
+                shape = RoundedCornerShape(24.dp), minLines = 1, maxLines = 5,
+                colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = t.background, unfocusedContainerColor = t.background,
+                    focusedBorderColor = t.primary.copy(alpha = .65f), unfocusedBorderColor = t.outline.copy(alpha = .7f)),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = {
                     if (input.isNotBlank() && !state.isPosting) {
@@ -221,11 +229,15 @@ private fun PanguChatBody(
                     }
                 })
             )
-            IconButton(enabled = input.isNotBlank() && !state.isPosting, onClick = {
+            FilledIconButton(enabled = input.isNotBlank() && !state.isPosting, onClick = {
                 viewModel.postMessage(input)
                 input = ""
                 detectedPaise = null
-            }) { Icon(Icons.AutoMirrored.Filled.Send, "Send", tint = t.primary) }
+            }, modifier = Modifier.size(50.dp), shape = androidx.compose.foundation.shape.CircleShape) {
+                if (state.isPosting) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                else Icon(Icons.AutoMirrored.Filled.Send, "Send")
+            }
+        }
         }
     }
 }
@@ -241,13 +253,22 @@ private fun PanguMessageCard(
     when (message) {
         is ChatMessage.Text -> {
             val mine = message.senderUid == currentUid
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
-                if (!mine) Text(message.senderName, color = t.muted, style = MaterialTheme.typography.labelSmall)
-                Surface(color = if (mine) t.primary.copy(alpha = .16f) else t.surface,
-                    shape = RoundedCornerShape(t.radius), border = BorderStroke(1.dp, t.outline)) {
-                    Column(Modifier.widthIn(max = 310.dp).padding(13.dp)) {
-                        Text(message.text, color = t.onSurface)
-                        if (message.isPending) Text("Sending…", color = t.muted, style = MaterialTheme.typography.labelSmall)
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = if (mine) Alignment.End else Alignment.Start, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (!mine) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Box(Modifier.size(25.dp).background(t.primary.copy(alpha = .16f), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+                        Text(message.senderName.take(1).uppercase(), color = t.primary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                    }
+                    Text(message.senderName, color = t.muted, style = MaterialTheme.typography.labelSmall)
+                }
+                Surface(color = if (mine) t.primary.copy(alpha = .20f) else t.surface,
+                    shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomEnd = if (mine) 5.dp else 18.dp, bottomStart = if (mine) 18.dp else 5.dp),
+                    border = BorderStroke(1.dp, t.outline.copy(alpha = .55f))) {
+                    Column(Modifier.widthIn(max = 320.dp).padding(horizontal = 15.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(message.text, color = t.onSurface, style = MaterialTheme.typography.bodyLarge)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            Text(SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(message.createdAt)) + if (message.isPending) " · Sending…" else "",
+                                color = t.muted, style = MaterialTheme.typography.labelSmall)
+                        }
                     }
                 }
             }
