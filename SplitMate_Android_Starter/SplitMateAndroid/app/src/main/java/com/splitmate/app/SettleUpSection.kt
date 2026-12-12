@@ -39,7 +39,14 @@ fun SettleUpSection(
     val themeSettings by PanguThemeSettingsStore.settings(androidx.compose.ui.platform.LocalContext.current).collectAsState(initial = PanguThemeSettings())
     val activePersona = themeSettings.persona
     val suggestions = DebtSimplifier.suggestions(members, balances)
-    val cardShape = RoundedCornerShape(18.dp)
+    val layout = LocalPanguExperience.current.layoutStyle
+    val cardShape = RoundedCornerShape(when (layout) {
+        PanguLayoutStyle.BENTO_GRID -> 22.dp
+        PanguLayoutStyle.CHART_DASHBOARD -> 14.dp
+        PanguLayoutStyle.COLLAPSING_HERO_SHEET -> 26.dp
+        PanguLayoutStyle.COMPACT_LEDGER -> 5.dp
+        PanguLayoutStyle.SWIPE_DECK_RADIAL -> 28.dp
+    })
     CompositionLocalProvider(LocalPanguPersona provides themeSettings.persona, LocalContentColor provides colors.onSurface) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Balance summary", style = MaterialTheme.typography.titleLarge, color = colors.onSurface)
@@ -49,7 +56,7 @@ fun SettleUpSection(
                 }
             } else suggestions.forEach { suggestion ->
                 Card(Modifier.fillMaxWidth().border(1.dp, colors.primary.copy(alpha = 0.18f), cardShape), shape = cardShape, colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant.copy(alpha = 0.58f))) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Column(Modifier.padding(if (layout == PanguLayoutStyle.COMPACT_LEDGER) 10.dp else 14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text("${suggestion.to.name} gets back ₹${"%.2f".format(suggestion.amount)}", style = MaterialTheme.typography.titleSmall, color = colors.primary)
                         Text("${suggestion.from.name} owes ${suggestion.to.name}", style = MaterialTheme.typography.bodyMedium, color = colors.onSurface)
                     }
