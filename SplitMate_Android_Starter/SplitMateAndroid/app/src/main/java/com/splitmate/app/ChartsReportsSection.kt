@@ -37,6 +37,7 @@ fun ChartsReportsSection(
         PanguLayoutStyle.COLLAPSING_HERO_SHEET -> 28.dp
         PanguLayoutStyle.COMPACT_LEDGER -> 4.dp
         PanguLayoutStyle.SWIPE_DECK_RADIAL -> 30.dp
+        PanguLayoutStyle.CHAT_FIRST_STREAM -> 22.dp
     }
     val reportInset = if (layout == PanguLayoutStyle.COMPACT_LEDGER) 10.dp else 16.dp
     val categoryTotals = expenses.groupBy { it.category }
