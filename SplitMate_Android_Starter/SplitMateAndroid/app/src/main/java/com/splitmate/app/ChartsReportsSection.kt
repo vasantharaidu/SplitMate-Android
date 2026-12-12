@@ -40,6 +40,12 @@ fun ChartsReportsSection(
         PanguLayoutStyle.CHAT_FIRST_STREAM -> 22.dp
     }
     val reportInset = if (layout == PanguLayoutStyle.COMPACT_LEDGER) 10.dp else 16.dp
+    val reportPanelColor = when (layout) {
+        PanguLayoutStyle.COMPACT_LEDGER -> MaterialTheme.colorScheme.surface.copy(alpha = 0f)
+        PanguLayoutStyle.CHAT_FIRST_STREAM -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f)
+        else -> MaterialTheme.colorScheme.surface
+    }
+    val reportPanelElevation = if (layout == PanguLayoutStyle.COMPACT_LEDGER) 0.dp else 2.dp
     val categoryTotals = expenses.groupBy { it.category }
         .mapValues { entry -> entry.value.sumOf { it.amount } }
         .toList()
@@ -70,7 +76,7 @@ fun ChartsReportsSection(
     Card(
         Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(reportRadius),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        colors = CardDefaults.cardColors(containerColor = reportPanelColor), elevation = CardDefaults.cardElevation(defaultElevation = reportPanelElevation)
     ) {
         Column(Modifier.padding(reportInset), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("At a glance", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
@@ -97,7 +103,7 @@ fun ChartsReportsSection(
         }
     }
 
-    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(reportRadius), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(reportRadius), colors = CardDefaults.cardColors(containerColor = reportPanelColor), elevation = CardDefaults.cardElevation(defaultElevation = reportPanelElevation)) {
         Column(Modifier.padding(reportInset), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Category breakdown", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
             if (categoryTotals.isEmpty()) Text("Add an expense to see category insights.", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -127,7 +133,7 @@ fun ChartsReportsSection(
         }
     }
 
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = reportPanelColor), elevation = CardDefaults.cardElevation(defaultElevation = reportPanelElevation)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Member spending", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
             val memberValues = group.members.map { member ->
@@ -151,7 +157,7 @@ fun ChartsReportsSection(
         }
     }
 
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = reportPanelColor), elevation = CardDefaults.cardElevation(defaultElevation = reportPanelElevation)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Monthly totals", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
             val monthly: List<Pair<String, List<Expense>>> = expenses.groupBy {
