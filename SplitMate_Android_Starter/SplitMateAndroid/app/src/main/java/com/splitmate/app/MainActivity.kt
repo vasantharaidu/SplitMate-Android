@@ -449,19 +449,8 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
     }
     fun currentMemberName(memberUid: String, snapshotName: String): String =
         g?.members?.firstOrNull { it.uid == memberUid }?.name?.takeIf { it.isNotBlank() } ?: snapshotName
-    val balances = remember(g, expenses, settlements) {
-        val net = (g?.members ?: emptyList()).associate { it.uid to 0.0 }.toMutableMap()
-        expenses.forEach { expense ->
-            net[expense.paidBy] = (net[expense.paidBy] ?: 0.0) + expense.amount
-            expense.shares.forEach { (memberId, share) ->
-                net[memberId] = (net[memberId] ?: 0.0) - share
-            }
-        }
-        settlements.filter { it.status == "confirmed" }.forEach { settlement ->
-            net[settlement.fromUid] = (net[settlement.fromUid] ?: 0.0) + settlement.amount
-            net[settlement.toUid] = (net[settlement.toUid] ?: 0.0) - settlement.amount
-        }
-        net
+    val balances = remember(settlementMembers, expenses, settlements) {
+        GroupBalanceCalculator.balancesFor(settlementMembers, expenses, settlements)
     }
 
     fun launchChatUpiPayment(
