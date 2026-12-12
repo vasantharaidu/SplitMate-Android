@@ -11,7 +11,15 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.ui.graphics.luminance
 
-enum class PackLayout { BENTO_GRID, CARDLESS_LEDGER, CHART_FLOW_DASHBOARD, COLLAPSING_HERO_SHEET, CHAT_FIRST_STREAM }
+enum class PackLayout { BENTO_GRID, CARDLESS_LEDGER, CHART_FLOW_DASHBOARD, COLLAPSING_HERO_SHEET, SWIPE_DECK_RADIAL, CHAT_FIRST_STREAM }
+enum class PackMotionSpec { FLUID_SPRING, CRISP_EDITORIAL_SNAP, KINETIC_SWIPE_FLOW, PULSE_TELEMETRY }
+enum class PanguAutomationPersona(val title: String, val description: String) {
+    STANDARD("Standard Fintech", "Clear balances and practical shared-expense actions"),
+    AI_DIPLOMAT("AI Diplomat", "Friendship health, gentle reminders and respectful escalation"),
+    SPACE_BOUNTY("Space-Bounty", "Warp credits, bounty alerts and playful payment missions"),
+    ZERO_CLICK_AUTOPILOT("Zero-Click Auto-Pilot", "Reviewable salary-day drafts and autonomous suggestions"),
+    FRIENDSHIP_SHIELD("Friendship Shield", "Safe Zone language and low-value auto-forgive suggestions")
+}
 enum class PackActionStyle { STANDARD_PILLS, SWIPE_AND_RADIAL_DIAL, INLINE_TEXT_LINKS, SLIDERS_AND_KEYPAD, ONE_TAP_CHAT_NUDGE }
 enum class PanguPackFont { GEOMETRIC_SANS, EDITORIAL_SERIF, CONDENSED_UPPERCASE, MONOSPACE_TERMINAL, ROUNDED_PLAYFUL }
 
@@ -25,7 +33,8 @@ data class PanguThemePack(
     val id: String, val name: String, val tagline: String, val layout: PackLayout,
     val actionStyle: PackActionStyle, val typography: Typography, val font: PanguPackFont,
     val surfaces: PanguPackSurfaces,
-    val formatNudge: (memberName: String, amount: Double, upiId: String, payeeName: String) -> String
+    val formatNudge: (memberName: String, amount: Double, upiId: String, payeeName: String) -> String,
+    val motionSpec: PackMotionSpec = PackMotionSpec.FLUID_SPRING
 )
 
 private fun packTypography(font: FontFamily, condensed: Boolean = false): Typography {
@@ -80,18 +89,20 @@ object PanguThemePacks {
     val all = listOf(
         PanguThemePack("liquid_glass", "Liquid Glass", "Frosted glass · Geometric Sans · Bento Grid", PackLayout.BENTO_GRID, PackActionStyle.STANDARD_PILLS, geometric, PanguPackFont.GEOMETRIC_SANS, packSurfaces(Color(0xFF0B1120), Color(0xCC202D40), Color(0xFF26384D), Color(0xFF22D3EE), Color.White, Color(0x667CEBFA), 22f, 12f)) { n,a,u,p -> nudge(n,a,u,p) },
         PanguThemePack("clean_light_bento", "Clean Light Bento", "Crisp white · Geometric Sans · Bento Grid", PackLayout.BENTO_GRID, PackActionStyle.STANDARD_PILLS, geometric, PanguPackFont.GEOMETRIC_SANS, packSurfaces(Color(0xFFF8FAFC), Color.White, Color(0xFFF1F5F9), Color(0xFF2563EB), Color(0xFF18212B), Color(0xFFD8E0EA), 18f, 3f)) { n,a,u,p -> nudge(n,a,u,p) },
-        PanguThemePack("neo_bank_dark", "Neo Bank Dark", "Deep navy · Cyan and amber · Analytics", PackLayout.CHART_FLOW_DASHBOARD, PackActionStyle.STANDARD_PILLS, geometric, PanguPackFont.GEOMETRIC_SANS, packSurfaces(Color(0xFF0B1120), Color(0xFF121D30), Color(0xFF192A40), Color(0xFF22D3EE), Color.White, Color(0xFF33465E), 20f, 5f)) { n,a,u,p -> nudge(n,a,u,p) },
-        PanguThemePack("vibrant_gradient", "Vibrant Gradient", "Violet · Rose · Amber · Rounded Playful", PackLayout.BENTO_GRID, PackActionStyle.STANDARD_PILLS, playful, PanguPackFont.ROUNDED_PLAYFUL, packSurfaces(Color(0xFF241B45), Color(0xFFFDF7FF), Color(0xFFFFE6F0), Color(0xFF9B5DE5), Color(0xFF241B35), Color(0x66D98BCB), 24f, 8f)) { n,a,u,p -> nudge(n,a,u,p,"playful") },
+        PanguThemePack("neo_bank_dark", "Neo-Bank Dark", "Matte charcoal · Emerald and lime · Analytics", PackLayout.CHART_FLOW_DASHBOARD, PackActionStyle.SLIDERS_AND_KEYPAD, geometric, PanguPackFont.GEOMETRIC_SANS, packSurfaces(Color(0xFF0F1419), Color(0xFF182026), Color(0xFF202B32), Color(0xFF10B981), Color.White, Color(0xFF33443D), 20f, 5f)) { n,a,u,p -> nudge(n,a,u,p) },
+        PanguThemePack("vibrant_gradient", "Vibrant Gradient Hero", "Deep indigo · Teal gradient · Overlapping sheet", PackLayout.COLLAPSING_HERO_SHEET, PackActionStyle.STANDARD_PILLS, playful, PanguPackFont.ROUNDED_PLAYFUL, packSurfaces(Color(0xFF1E1B4B), Color(0xFFFDF7FF), Color(0xFFEDE9FE), Color(0xFF0D9488), Color(0xFF201B38), Color(0x66A5B4FC), 24f, 8f)) { n,a,u,p -> nudge(n,a,u,p,"playful") },
         PanguThemePack("swiss_editorial", "Swiss Editorial", "Warm paper · Editorial Serif · Compact Ledger", PackLayout.CARDLESS_LEDGER, PackActionStyle.INLINE_TEXT_LINKS, editorial, PanguPackFont.EDITORIAL_SERIF, packSurfaces(Color(0xFFFAF8F5), Color(0xFFFFFEFC), Color(0xFFF0EDE7), Color(0xFF242424), Color(0xFF20211F), Color(0xFF242424), 4f, 0f)) { n,a,u,p -> nudge(n,a,u,p) },
-        PanguThemePack("soft_pastel", "Soft Pastel", "Lavender · Cream · Rounded Playful", PackLayout.BENTO_GRID, PackActionStyle.STANDARD_PILLS, playful, PanguPackFont.ROUNDED_PLAYFUL, packSurfaces(Color(0xFFF3EFFB), Color(0xFFFFFCF4), Color(0xFFE9E1FA), Color(0xFF8172C8), Color(0xFF393447), Color(0xFFE1D9EF), 26f, 4f)) { n,a,u,p -> nudge(n,a,u,p,"playful") },
-        PanguThemePack("playful_neo_brutalist", "Neo Brutalist", "Cream · Hard black edges · Compact Ledger", PackLayout.CARDLESS_LEDGER, PackActionStyle.SLIDERS_AND_KEYPAD, condensed, PanguPackFont.CONDENSED_UPPERCASE, packSurfaces(Color(0xFFFFFBEB), Color(0xFFFFFEF7), Color(0xFFFFE8A3), Color(0xFF171717), Color(0xFF171717), Color(0xFF171717), 8f, 0f, 2.5f)) { n,a,u,p -> nudge(n,a,u,p,"playful") },
-        PanguThemePack("cyberpunk_hud", "Cyberpunk Neon", "Pitch dark · Teal and magenta · Terminal", PackLayout.CHART_FLOW_DASHBOARD, PackActionStyle.SLIDERS_AND_KEYPAD, terminal, PanguPackFont.MONOSPACE_TERMINAL, packSurfaces(Color(0xFF090A10), Color(0xFF111722), Color(0xFF1A2030), Color(0xFF00F5D4), Color(0xFFF7F7FF), Color(0xFF00D7C0), 12f, 0f)) { n,a,u,p -> nudge(n,a,u,p) },
+        PanguThemePack("soft_pastel", "Soft Pastel Elevated", "Warm sand · Coral · Forest teal · Rounded Playful", PackLayout.BENTO_GRID, PackActionStyle.STANDARD_PILLS, playful, PanguPackFont.ROUNDED_PLAYFUL, packSurfaces(Color(0xFFF5EFE6), Color(0xFFFFFAF2), Color(0xFFEDE3D6), Color(0xFFE07A5F), Color(0xFF343C36), Color(0xFFD8CBBE), 24f, 7f)) { n,a,u,p -> nudge(n,a,u,p,"playful") },
+        PanguThemePack("playful_neo_brutalist", "Playful Neo-Brutalist", "Canary · Coral · Hard edges · Swipe deck", PackLayout.SWIPE_DECK_RADIAL, PackActionStyle.SWIPE_AND_RADIAL_DIAL, condensed, PanguPackFont.CONDENSED_UPPERCASE, packSurfaces(Color(0xFFFDF8E7), Color(0xFFFFFEF7), Color(0xFFFFE8A3), Color(0xFFFACC15), Color(0xFF171717), Color(0xFF171717), 8f, 0f, 2f)) { n,a,u,p -> nudge(n,a,u,p,"playful") },
+        PanguThemePack("cyberpunk_hud", "Cyberpunk Neon Tech", "Pitch dark · Cyan and magenta · Terminal HUD", PackLayout.CHART_FLOW_DASHBOARD, PackActionStyle.ONE_TAP_CHAT_NUDGE, terminal, PanguPackFont.MONOSPACE_TERMINAL, packSurfaces(Color(0xFF060B14), Color(0xFF111722), Color(0xFF1A2030), Color(0xFF00F5D4), Color(0xFFF7F7FF), Color(0xFF00F5D4), 12f, 0f)) { n,a,u,p -> nudge(n,a,u,p) },
         PanguThemePack("organic_sage", "Organic Sage", "Sage · Linen · Editorial Serif", PackLayout.BENTO_GRID, PackActionStyle.STANDARD_PILLS, editorial, PanguPackFont.EDITORIAL_SERIF, packSurfaces(Color(0xFFE9EFE8), Color(0xFFFAFBF7), Color(0xFFE0E9DD), Color(0xFF4A6B53), Color(0xFF26352A), Color(0xFFD0DCCF), 22f, 3f)) { n,a,u,p -> nudge(n,a,u,p) },
-        PanguThemePack("luxury_obsidian", "Luxury Obsidian", "Deep black · Metallic gold · Editorial Serif", PackLayout.COLLAPSING_HERO_SHEET, PackActionStyle.INLINE_TEXT_LINKS, editorial, PanguPackFont.EDITORIAL_SERIF, packSurfaces(Color(0xFF070708), Color(0xFF111113), Color(0xFF1B1A17), Color(0xFFD4AF37), Color(0xFFF5EEDC), Color(0xFF6E5A2C), 18f, 6f)) { n,a,u,p -> nudge(n,a,u,p,"diplomat") }
+        PanguThemePack("luxury_obsidian", "Premium Luxury Obsidian", "Deep velvet · Champagne gold · Editorial Serif", PackLayout.BENTO_GRID, PackActionStyle.INLINE_TEXT_LINKS, editorial, PanguPackFont.EDITORIAL_SERIF, packSurfaces(Color(0xFF09090B), Color(0xFF121215), Color(0xFF1B1A17), Color(0xFFD4AF37), Color(0xFFF5EEDC), Color(0xFF6E5A2C), 20f, 6f)) { n,a,u,p -> nudge(n,a,u,p,"diplomat") }
+        ,
+        PanguThemePack("dynamic_gestural", "Dynamic Gestural", "Midnight navy · Swipe-to-settle · Radial split wheel", PackLayout.SWIPE_DECK_RADIAL, PackActionStyle.SWIPE_AND_RADIAL_DIAL, geometric, PanguPackFont.GEOMETRIC_SANS, packSurfaces(Color(0xFF0D1326), Color(0xFF192544), Color(0xFF24345C), Color(0xFF35D9F5), Color.White, Color(0xFF456BCE), 22f, 10f)).copy(motionSpec = PackMotionSpec.KINETIC_SWIPE_FLOW)
     )
 
     val default: PanguThemePack get() = all.first()
-    fun byId(id: String?): PanguThemePack = all.firstOrNull { it.id == id } ?: when (id) { "dynamic_gestural", "ai_diplomat_chat" -> all.first(); "cyberpunk_hud" -> all[7]; else -> default }
+    fun byId(id: String?): PanguThemePack = all.firstOrNull { it.id == id } ?: when (id) { "ai_diplomat_chat" -> all.first(); "cyberpunk_neon" -> all.firstOrNull { it.id == "cyberpunk_hud" } ?: default; else -> default }
 }
 
 fun panguPackColorScheme(pack: PanguThemePack) = with(pack.surfaces) {

@@ -124,7 +124,12 @@ class MainActivity : ComponentActivity() {
             MaterialTheme(
                 colorScheme = colors,
                 typography = activePack.typography,
-                shapes = Shapes(small = RoundedCornerShape(12.dp), medium = RoundedCornerShape(18.dp), large = RoundedCornerShape(24.dp), extraLarge = RoundedCornerShape(30.dp))
+                shapes = Shapes(
+                    small = RoundedCornerShape((activePack.surfaces.cornerRadiusDp * 0.55f).dp),
+                    medium = RoundedCornerShape((activePack.surfaces.cornerRadiusDp * 0.75f).dp),
+                    large = RoundedCornerShape(activePack.surfaces.cornerRadiusDp.dp),
+                    extraLarge = RoundedCornerShape((activePack.surfaces.cornerRadiusDp + 6f).dp)
+                )
             ) {
                 androidx.compose.animation.AnimatedContent(
                     targetState = "${activePack.id}:${themeSettings.skin.name}",
