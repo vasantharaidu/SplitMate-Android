@@ -251,87 +251,38 @@ fun GroupActivitySection(
                 val timestamp: @Composable () -> Unit = {
                     Text(dateTimeFormat.format(Date(entry.timestamp)), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                when (layout) {
-                    PanguLayoutStyle.COMPACT_LEDGER -> {
-                        Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                                Surface(color = accent.copy(alpha = 0.14f), shape = CircleShape, modifier = Modifier.size(9.dp)) { Spacer(Modifier.size(9.dp)) }
-                                Text(entry.category.uppercase(), style = MaterialTheme.typography.labelSmall, color = accent)
-                                Spacer(Modifier.weight(1f))
-                                entry.amount?.let { Text(it, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface) }
-                            }
-                            Text(entry.headline, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-                            Text(entry.summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            detailToggle()
-                            timestamp()
-                            androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        }
-                    }
-                    PanguLayoutStyle.CHAT_FIRST_STREAM -> {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(0.94f).align(if (index % 2 == 0) Alignment.Start else Alignment.End),
-                            horizontalAlignment = if (index % 2 == 0) Alignment.Start else Alignment.End,
-                            verticalArrangement = Arrangement.spacedBy(7.dp)
-                        ) {
-                            Surface(
-                                color = if (index % 2 == 0) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f) else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
-                                shape = RoundedCornerShape(
-                                    topStart = 20.dp, topEnd = 20.dp,
-                                    bottomEnd = if (index % 2 == 0) 20.dp else 5.dp,
-                                    bottomStart = if (index % 2 == 0) 5.dp else 20.dp
+                val semanticStatus = when {
+                    entry.category == "Settlements" && entry.summary.contains("pending", ignoreCase = true) -> "Awaiting confirmation"
+                    entry.category == "Settlements" -> "Settled"
+                    else -> entry.category
+                }
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(if (layout == PanguLayoutStyle.COMPACT_LEDGER) 8.dp else 18.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (layout == PanguLayoutStyle.COMPACT_LEDGER) Color.Transparent
+                        else MaterialTheme.colorScheme.surface
+                    ),
+                    elevation = CardDefaults.cardElevation(defaultElevation = if (layout == PanguLayoutStyle.COMPACT_LEDGER) 0.dp else 1.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        PanguLedgerRow(
+                            title = entry.headline,
+                            metadata = "${entry.category} • ${entry.summary} • ${dateTimeFormat.format(Date(entry.timestamp))}",
+                            amount = entry.amount,
+                            status = semanticStatus,
+                            leading = {
+                                Text(
+                                    entry.category.take(1).uppercase(),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = accent,
+                                    fontWeight = FontWeight.Bold
                                 )
-                            ) {
-                                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Text(entry.category, style = MaterialTheme.typography.labelMedium, color = accent, modifier = Modifier.weight(1f))
-                                        entry.amount?.let { Text(it, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface) }
-                                    }
-                                    Text(entry.headline, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-                                    Text(entry.summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    detailToggle()
-                                }
                             }
-                            timestamp()
-                        }
-                    }
-                    PanguLayoutStyle.CHART_DASHBOARD -> {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                        ) {
-                            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(entry.category.uppercase(), style = MaterialTheme.typography.labelSmall, color = accent, modifier = Modifier.weight(1f))
-                                    entry.amount?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface) }
-                                }
-                                Text(entry.headline, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-                                Text(entry.summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        )
+                        if (entry.details.isNotEmpty()) {
+                            androidx.compose.foundation.layout.Box(Modifier.padding(horizontal = 12.dp)) {
                                 detailToggle()
-                                timestamp()
-                            }
-                        }
-                    }
-                    else -> {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(if (layout == PanguLayoutStyle.SWIPE_DECK_RADIAL) 28.dp else 22.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                        ) {
-                            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                                    Surface(color = accent.copy(alpha = 0.13f), shape = CircleShape, modifier = Modifier.size(34.dp)) { Spacer(Modifier.size(34.dp)) }
-                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text(entry.category, style = MaterialTheme.typography.labelMedium, color = accent)
-                                        Text(entry.headline, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-                                    }
-                                    entry.amount?.let { Text(it, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface) }
-                                }
-                                Text(entry.summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                detailToggle()
-                                timestamp()
                             }
                         }
                     }
