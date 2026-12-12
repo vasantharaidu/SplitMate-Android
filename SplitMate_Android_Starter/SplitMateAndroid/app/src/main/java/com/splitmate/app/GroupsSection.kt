@@ -28,8 +28,17 @@ fun GroupsSection(
     onJoinCodeChange: (String) -> Unit,
     onJoinGroup: () -> Unit
 ) {
+    val layout = LocalPanguExperience.current.layoutStyle
+    val groupRadius = when (layout) {
+        PanguLayoutStyle.BENTO_GRID -> 24.dp
+        PanguLayoutStyle.CHART_DASHBOARD -> 14.dp
+        PanguLayoutStyle.COLLAPSING_HERO_SHEET -> 28.dp
+        PanguLayoutStyle.COMPACT_LEDGER -> 6.dp
+        PanguLayoutStyle.SWIPE_DECK_RADIAL -> 30.dp
+    }
+    val groupInset = if (layout == PanguLayoutStyle.COMPACT_LEDGER) 11.dp else 16.dp
     Text("Your groups", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
-    Text("All your shared spaces in one place.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text("when (layout) { PanguLayoutStyle.BENTO_GRID -> "Your shared spaces, arranged at a glance."; PanguLayoutStyle.CHART_DASHBOARD -> "Track the activity and scale of every shared space."; PanguLayoutStyle.COLLAPSING_HERO_SHEET -> "Everything your group is sharing, together."; PanguLayoutStyle.COMPACT_LEDGER -> "A concise register of your shared spaces."; PanguLayoutStyle.SWIPE_DECK_RADIAL -> "Explore each shared space and jump back in." }", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Button(
         onClick = onCreateGroup,
         enabled = !loading && !isSubmitting,
@@ -58,16 +67,16 @@ fun GroupsSection(
         Card(
             onClick = { onOpenGroup(item) },
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.86f)),
-            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+            shape = RoundedCornerShape(groupRadius),
+            colors = CardDefaults.cardColors(containerColor = LocalPanguExperience.current.tokens.cardColor.copy(alpha = 0.88f)),
+            elevation = CardDefaults.cardElevation(defaultElevation = if (layout == PanguLayoutStyle.COLLAPSING_HERO_SHEET) 5.dp else 0.dp)
         ) {
             Row(
-                Modifier.fillMaxWidth().padding(16.dp),
+                Modifier.fillMaxWidth().padding(groupInset),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Box(Modifier.size(50.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(if (layout == PanguLayoutStyle.COMPACT_LEDGER) 38.dp else 50.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(if (layout == PanguLayoutStyle.COMPACT_LEDGER) 8.dp else 16.dp)), contentAlignment = Alignment.Center) {
                     Icon(Icons.Default.Groups, contentDescription = null, tint = Color(0xFF087F5B), modifier = Modifier.size(25.dp))
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
