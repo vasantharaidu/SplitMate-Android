@@ -66,5 +66,12 @@ fun PanguLayoutPageFrame(
             verticalArrangement = Arrangement.spacedBy(22.dp),
             content = content
         )
+        PanguLayoutStyle.CHAT_FIRST_STREAM -> Column(
+            modifier = modifier
+                .background(colors.surface.copy(alpha = 0.28f), RoundedCornerShape(22.dp))
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            content = content
+        )
     }
 }
