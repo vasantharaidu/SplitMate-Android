@@ -979,7 +979,8 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                                         val nudge = PanguThemePacks.byId(panguSettings.packId).formatNudge(
                                             debtor.name,
                                             amountPaise / 100.0,
-                                            upiId
+                                            upiId,
+                                            payee.name
                                         )
                                         if (phone.isBlank()) PanguIntentHelper.shareToWhatsApp(context, nudge)
                                         else PanguIntentHelper.nudgeMemberOnWhatsApp(context, phone, nudge)
