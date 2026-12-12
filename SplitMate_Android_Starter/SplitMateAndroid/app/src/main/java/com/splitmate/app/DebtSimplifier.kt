@@ -15,6 +15,16 @@ object DebtSimplifier {
         members: List<Friend>,
         balances: Map<String, Double>
     ): List<SettlementSuggestion> {
+        // A valid expense ledger must net to zero across all members. If it does not,
+        // a missing/invalid expense split could turn total group spend into a false debt.
+        val netTotal = balances.values.sum()
+        if (!netTotal.isFinite() || kotlin.math.abs(netTotal) >= MIN_SETTLEMENT_AMOUNT) {
+            return emptyList()
+        }
+
+        val memberIds = members.mapTo(hashSetOf()) { it.uid }
+        if (balances.keys.any { it !in memberIds }) return emptyList()
+
         val debtors = members.mapNotNull { member ->
             (-(balances[member.uid] ?: 0.0))
                 .takeIf { it > MIN_SETTLEMENT_AMOUNT }
