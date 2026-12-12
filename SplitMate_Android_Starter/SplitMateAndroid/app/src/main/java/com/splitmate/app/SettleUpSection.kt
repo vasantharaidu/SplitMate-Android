@@ -44,7 +44,12 @@ fun SettleUpSection(
     val pack = LocalPanguPack.current
     val themeSettings by PanguThemeSettingsStore.settings(androidx.compose.ui.platform.LocalContext.current).collectAsState(initial = PanguThemeSettings())
     val activePersona = themeSettings.persona
-    val suggestions = DebtSimplifier.suggestions(members, balances)
+    val knownMemberIds = remember(members) { members.mapTo(hashSetOf()) { it.uid } }
+    val balanceReconciles = balances.values.sum().let {
+        it.isFinite() && kotlin.math.abs(it) < 0.01 &&
+            balances.keys.all { memberId -> memberId in knownMemberIds }
+    }
+    val suggestions = if (balanceReconciles) DebtSimplifier.suggestions(members, balances) else emptyList()
     val pending = settlements.filter { it.status == "pending" }.sortedByDescending { it.createdAt }
     val layout = LocalPanguExperience.current.layoutStyle
     val cardShape = RoundedCornerShape(when (layout) {
@@ -58,7 +63,20 @@ fun SettleUpSection(
     CompositionLocalProvider(LocalPanguPersona provides themeSettings.persona, LocalContentColor provides colors.onSurface) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Balance summary", style = MaterialTheme.typography.titleLarge, color = colors.onSurface)
-            if (suggestions.isEmpty()) {
+            if (!balanceReconciles) {
+                Card(
+                    Modifier.fillMaxWidth().border(1.dp, colors.error.copy(alpha = 0.35f), cardShape),
+                    shape = cardShape,
+                    colors = CardDefaults.cardColors(containerColor = colors.errorContainer.copy(alpha = 0.45f))
+                ) {
+                    Text(
+                        "Settlement amount could not be verified because one or more expense splits do not reconcile. Review the expense splits before sending a payment reminder.",
+                        Modifier.padding(16.dp),
+                        color = colors.onErrorContainer,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+            } else if (suggestions.isEmpty()) {
                 Card(Modifier.fillMaxWidth().border(1.dp, colors.primary.copy(alpha = 0.24f), cardShape), shape = cardShape, colors = CardDefaults.cardColors(containerColor = colors.primaryContainer.copy(alpha = 0.42f))) {
                     Text("All balances are settled.", Modifier.padding(16.dp), color = colors.onSurface)
                 }
@@ -71,7 +89,9 @@ fun SettleUpSection(
                 }
             }
             Text("Settle up", style = MaterialTheme.typography.titleLarge, color = colors.onSurface)
-            if (suggestions.isEmpty()) Text("There are no pending payments.", color = colors.onSurfaceVariant)
+            if (!balanceReconciles) {
+                Text("Nudges and UPI requests are paused until the balances match the recorded expense splits.", color = colors.error)
+            } else if (suggestions.isEmpty()) Text("There are no pending payments.", color = colors.onSurfaceVariant)
             suggestions.forEach { suggestion ->
                 val requestPending = pending.any {
                     it.fromUid == suggestion.from.uid && it.toUid == suggestion.to.uid &&
