@@ -81,29 +81,32 @@ fun GroupsSection(
 
     if (loading) CircularProgressIndicator()
     else if (groups.isEmpty()) {
-        Card(
-            Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.86f))
-        ) {
-            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Default.Groups, contentDescription = null, tint = Color(0xFF2563EB), modifier = Modifier.size(32.dp))
+        val emptyContent: @Composable () -> Unit = {
+            Column(Modifier.fillMaxWidth().padding(vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Default.Groups, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
                 Text("No groups yet", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
                 Text("Create a group or join one using a secure invitation token.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+        if (layout == PanguLayoutStyle.COMPACT_LEDGER) {
+            Column(Modifier.fillMaxWidth()) { emptyContent(); HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outline) }
+        } else if (layout == PanguLayoutStyle.CHAT_FIRST_STREAM) {
+            Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .48f)) { emptyContent() }
+        } else {
+            Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(groupRadius), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = .86f))) { emptyContent() }
+        }
     }
     if (!loading && groups.isNotEmpty() && visibleGroups.isEmpty()) {
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
-        ) {
-            Text(
-                "No groups match ‘$searchQuery’. Try a different name.",
-                modifier = Modifier.padding(18.dp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+        val message = "No groups match ‘$searchQuery’. Try a different name."
+        if (layout == PanguLayoutStyle.COMPACT_LEDGER) {
+            Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+                Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outline)
+            }
+        } else {
+            Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .45f)) {
+                Text(message, modifier = Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
     if (layout == PanguLayoutStyle.SWIPE_DECK_RADIAL) {
@@ -167,20 +170,22 @@ private fun GroupLayoutCard(
             Icon(Icons.Default.ArrowForward, contentDescription = "Open", tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-    if (layout == PanguLayoutStyle.COMPACT_LEDGER) {
-        Column(modifier = modifier.fillMaxWidth().clickable { onOpenGroup(item) }) {
+    when (layout) {
+        PanguLayoutStyle.COMPACT_LEDGER -> Column(modifier = modifier.fillMaxWidth().clickable { onOpenGroup(item) }) {
             cardContent()
-            HorizontalDivider(thickness = 1.dp, color = experience.tokens.borderBrush.let { MaterialTheme.colorScheme.outlineVariant })
+            HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
         }
-    } else {
-        Card(
+        PanguLayoutStyle.CHAT_FIRST_STREAM -> Surface(
+            modifier = modifier.fillMaxWidth().clickable { onOpenGroup(item) },
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .48f)
+        ) { cardContent() }
+        else -> Card(
             onClick = { onOpenGroup(item) },
             modifier = modifier,
             shape = RoundedCornerShape(radius),
             colors = CardDefaults.cardColors(containerColor = experience.tokens.cardColor.copy(alpha = 0.88f)),
             elevation = CardDefaults.cardElevation(defaultElevation = if (layout == PanguLayoutStyle.COLLAPSING_HERO_SHEET) 5.dp else experience.tokens.cornerRadiusDp.dp.takeIf { experience.tokens.hardShadow }?.div(4f) ?: 0.dp)
-        ) {
-            cardContent()
-        }
+        ) { cardContent() }
     }
 }
