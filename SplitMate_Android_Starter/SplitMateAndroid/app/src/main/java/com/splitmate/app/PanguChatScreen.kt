@@ -87,6 +87,7 @@ private fun PanguChatBody(
     val context = androidx.compose.ui.platform.LocalContext.current
     val messages by viewModel.messagesFlow.collectAsState()
     val group by viewModel.groupFlow.collectAsState()
+    val groupSpendPaise by viewModel.groupSpendPaise.collectAsState()
     val state by viewModel.uiState.collectAsState()
     val listState = rememberLazyListState()
     var input by remember { mutableStateOf("") }
@@ -156,7 +157,7 @@ private fun PanguChatBody(
             Surface(color = t.background, shape = RoundedCornerShape(14.dp)) {
                 Column(Modifier.padding(horizontal = 11.dp, vertical = 8.dp), horizontalAlignment = Alignment.End) {
                     Text("GROUP SPEND", color = t.muted, style = MaterialTheme.typography.labelSmall)
-                    Text("₹${money(group?.totalSpendPaise ?: 0L)}", color = t.onSurface, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, style = PanguTabularStyle)
+                    Text("₹${money(groupSpendPaise)}", color = t.onSurface, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, style = PanguTabularStyle)
                 }
             }
         }
