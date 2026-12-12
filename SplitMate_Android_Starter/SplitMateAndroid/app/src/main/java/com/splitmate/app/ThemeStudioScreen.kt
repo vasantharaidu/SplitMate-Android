@@ -349,35 +349,7 @@ fun ThemeStudioScreen(
                         }
                     }
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    PanguSkin.entries.take(10).forEach { skin ->
-                        SkinPreviewCard(
-                            skin = skin,
-                            selected = draft.skin == skin,
-                            onClick = { draft = draft.copy(skin = skin) }
-                        )
-                    }
-                }
-            }
-            "Layout" -> {
-                StudioSectionTitle("Layout structure", "Choose a screen structure independently of its colours")
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PanguLayoutMode.entries.forEach { mode ->
-                        androidx.compose.material3.FilterChip(
-                            selected = draft.layoutMode == mode,
-                            onClick = { draft = draft.copy(layoutMode = mode) },
-                            label = { Text(mode.displayName) }
-                        )
-                        if (draft.layoutMode == mode) {
-                            Text(mode.description, style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                }
-                LayoutStructurePreview(draft.layoutMode)
+
             }
             "Interaction" -> {
                 StudioSectionTitle("Interaction & motion", "Set movement, feedback and accessibility behaviour")
