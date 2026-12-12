@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -668,11 +670,44 @@ private fun LayoutStructurePreview(mode: PanguLayoutMode) {
                 }
             }
             PanguLayoutMode.SWIPE_DECK -> {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PreviewBlock("UP NEXT", "Trip expenses", Modifier.weight(1f), accent, soft, text, 88)
-                    PreviewBlock("QUICK ACTION", "Settle up →", Modifier.weight(1f), accent, soft, text, 88)
+                val pagerState = rememberPagerState(pageCount = { 3 })
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    HorizontalPager(
+                        state = pagerState,
+                        pageSpacing = 10.dp,
+                        contentPadding = PaddingValues(horizontal = 18.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) { page ->
+                        val cards = listOf(
+                            "UP NEXT" to ("Trip expenses" to "4 members · ₹8,450"),
+                            "YOUR BALANCE" to ("Owed to you" to "₹2,400"),
+                            "QUICK ACTION" to ("Settle up" to "Review pending payments")
+                        )
+                        val card = cards[page]
+                        PreviewBlock(
+                            card.first,
+                            card.second.first + "\n" + card.second.second,
+                            Modifier.fillMaxWidth(), accent, soft, text, 104
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        repeat(3) { index ->
+                            Box(
+                                Modifier.padding(horizontal = 3.dp)
+                                    .size(width = if (pagerState.currentPage == index) 18.dp else 6.dp, height = 6.dp)
+                                    .clip(CircleShape)
+                                    .background(if (pagerState.currentPage == index) accent else accent.copy(alpha = .28f))
+                            )
+                        }
+                    }
+                    Text("Swipe to preview each focused card", Modifier.fillMaxWidth(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Text("Swipe cards to review · tap for details", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
