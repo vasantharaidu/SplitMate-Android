@@ -117,38 +117,36 @@ fun HomeDashboardSection(
                 HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outline)
             }
             PanguLayoutStyle.COLLAPSING_HERO_SHEET -> Column(Modifier.fillMaxWidth()) {
-                Box(Modifier.fillMaxWidth()) {
-                    Column(
-                        Modifier.fillMaxWidth()
-                            .background(pack.surfaces.backgroundBrush, RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp))
-                            .padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 54.dp)
-                    ) { overviewContent() }
-                    Surface(
-                        modifier = Modifier.align(Alignment.BottomCenter).offset(y = 22.dp).padding(horizontal = 12.dp),
-                        shape = RoundedCornerShape(24.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        shadowElevation = 7.dp,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .25f))
-                    ) {
-                        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Column {
-                                    Text("SHARED GROUPS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text(groups.size.toString(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                                }
-                                Column(horizontalAlignment = Alignment.End) {
-                                    Text("TOTAL SPEND", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text("₹${"%.0f".format(totalSpend)}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                                }
+                Column(
+                    Modifier.fillMaxWidth()
+                        .background(pack.surfaces.backgroundBrush, RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp))
+                        .padding(start = 20.dp, end = 20.dp, top = 26.dp, bottom = 24.dp)
+                ) { overviewContent() }
+                Surface(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).offset(y = (-8).dp),
+                    shape = RoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    shadowElevation = 7.dp,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .25f))
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Column {
+                                Text("SHARED GROUPS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(groups.size.toString(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                             }
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                                Button(onClick = onViewGroups, modifier = Modifier.weight(1f)) { Text("View groups") }
-                                OutlinedButton(onClick = onCreateGroup, modifier = Modifier.weight(1f)) { Text("＋ New group") }
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text("TOTAL SPEND", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("₹${"%.0f".format(totalSpend)}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                             }
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Button(onClick = onViewGroups, modifier = Modifier.weight(1f)) { Text("View groups") }
+                            OutlinedButton(onClick = onCreateGroup, modifier = Modifier.weight(1f)) { Text("＋ New group") }
                         }
                     }
                 }
-                Spacer(Modifier.height(26.dp))
+                Spacer(Modifier.height(4.dp))
             }
             PanguLayoutStyle.CHART_DASHBOARD -> Box(
                 Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp))
