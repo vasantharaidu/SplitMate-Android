@@ -54,8 +54,8 @@ private fun nudge(name: String, amount: Double, upi: String, payeeName: String, 
     val payment = upi.trim().takeIf { it.isNotBlank() }?.let { vpa ->
         runCatching {
             val exactAmountUri = UpiQrCode.paymentUri(vpa, payeeName, amountPaise)
-            "\\nPay exactly $money to ${payeeName.ifBlank { "your group member" }} using this UPI link:\\n$exactAmountUri"
-        }.getOrElse { "\\nUPI ID: $vpa (enter the exact amount $money)." }
+            "\nPay exactly $money to ${payeeName.ifBlank { "your group member" }} using this UPI link:\n$exactAmountUri"
+        }.getOrElse { "\nUPI ID: $vpa (enter the exact amount $money)." }
     }.orEmpty()
     return when (tone) {
         "diplomat" -> "Hello $member, a friendly reminder that $money is pending for our shared expense. Please settle it whenever convenient.$payment Thank you."
