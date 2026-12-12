@@ -169,7 +169,7 @@ fun HomeDashboardSection(
                 horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Box(Modifier.size(112.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(progress = { ringProgress }, modifier = Modifier.fillMaxWidth(), strokeWidth = 9.dp)
+                    CircularProgressIndicator(progress = { ringProgress }, modifier = Modifier.size(112.dp), strokeWidth = 9.dp)
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("₹${"%.0f".format(abs(yourBalance))}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Text("NET", style = MaterialTheme.typography.labelSmall)
