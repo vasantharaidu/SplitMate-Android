@@ -33,7 +33,15 @@ fun GroupOverviewCard(
     balances: Map<String, Double>
 ) {
     val colors = MaterialTheme.colorScheme
-    val shape = MaterialTheme.shapes.extraLarge
+    val layout = LocalPanguExperience.current.layoutStyle
+    val shape = RoundedCornerShape(when (layout) {
+        PanguLayoutStyle.BENTO_GRID -> 26.dp
+        PanguLayoutStyle.CHART_DASHBOARD -> 16.dp
+        PanguLayoutStyle.COLLAPSING_HERO_SHEET -> 30.dp
+        PanguLayoutStyle.COMPACT_LEDGER -> 6.dp
+        PanguLayoutStyle.SWIPE_DECK_RADIAL -> 32.dp
+    })
+    val inset = if (layout == PanguLayoutStyle.COMPACT_LEDGER) 12.dp else 18.dp
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = shape,
@@ -50,8 +58,8 @@ fun GroupOverviewCard(
                         )
                     )
                 )
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(inset),
+            verticalArrangement = Arrangement.spacedBy(if (layout == PanguLayoutStyle.COMPACT_LEDGER) 8.dp else 14.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
