@@ -892,14 +892,19 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                             onWhatsAppNudge = { suggestion, persona ->
                                 scope.launch {
                                     try {
-                                        val debtorProfile = db.collection("users").document(suggestion.from.uid).get().await()
-                                        val payeeProfile = db.collection("users").document(suggestion.to.uid).get().await()
-                                        val phone = debtorProfile.getString("mobileNumber")
-                                            ?: debtorProfile.getString("phoneNumber").orEmpty()
+                                        // Profile reads are optional: a privacy rule or legacy profile must not block a reminder.
+                                        val debtorProfile = runCatching {
+                                            db.collection("users").document(suggestion.from.uid).get().await()
+                                        }.getOrNull()
+                                        val payeeProfile = runCatching {
+                                            db.collection("users").document(suggestion.to.uid).get().await()
+                                        }.getOrNull()
+                                        val phone = debtorProfile?.getString("mobileNumber").orEmpty()
+                                            .ifBlank { debtorProfile?.getString("phoneNumber").orEmpty() }
                                         val nudge = PanguThemePacks.byId(panguSettings.packId).formatNudge(
                                             suggestion.from.name,
                                             kotlin.math.round(suggestion.amount * 100.0).toLong() / 100.0,
-                                            payeeProfile.getString("upiId").orEmpty(),
+                                            payeeProfile?.getString("upiId").orEmpty(),
                                             suggestion.to.name
                                         )
                                         if (phone.isBlank()) PanguIntentHelper.shareToWhatsApp(context, nudge)
@@ -976,11 +981,16 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                                     try {
                                         val debtor = suggestion.from
                                         val payee = suggestion.to
-                                        val debtorProfile = db.collection("users").document(debtor.uid).get().await()
-                                        val payeeProfile = db.collection("users").document(payee.uid).get().await()
-                                        val phone = debtorProfile.getString("mobileNumber")
-                                            ?: debtorProfile.getString("phoneNumber").orEmpty()
-                                        val upiId = payeeProfile.getString("upiId").orEmpty()
+                                        // Profile reads are optional: a privacy rule or legacy profile must not block a reminder.
+                                        val debtorProfile = runCatching {
+                                            db.collection("users").document(debtor.uid).get().await()
+                                        }.getOrNull()
+                                        val payeeProfile = runCatching {
+                                            db.collection("users").document(payee.uid).get().await()
+                                        }.getOrNull()
+                                        val phone = debtorProfile?.getString("mobileNumber").orEmpty()
+                                            .ifBlank { debtorProfile?.getString("phoneNumber").orEmpty() }
+                                        val upiId = payeeProfile?.getString("upiId").orEmpty()
                                         val amountPaise = kotlin.math.round(suggestion.amount * 100.0).toLong()
                                         val nudge = PanguThemePacks.byId(panguSettings.packId).formatNudge(
                                             debtor.name,
