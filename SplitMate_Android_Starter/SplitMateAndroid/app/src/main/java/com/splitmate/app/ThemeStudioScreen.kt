@@ -292,7 +292,7 @@ fun ThemeStudioScreen(
     var previewScreen by androidx.compose.runtime.remember {
         androidx.compose.runtime.mutableStateOf("Home")
     }
-    val sections = listOf("Appearance", "Layout", "Interaction", "AI Persona", "Intelligence")
+    val sections = listOf("Appearance", "Interaction", "AI Persona", "Intelligence")
     val hasChanges = draft != settings
 
     Column(
@@ -323,7 +323,7 @@ fun ThemeStudioScreen(
 
         when (activeSection) {
             "Appearance" -> {
-                StudioSectionTitle("Visual skins", "10 launch styles · five additional styles planned")
+                StudioSectionTitle("Complete theme presets", "Choose one identity for colours, typography, surfaces and layout")
                 StudioSectionTitle("Complete theme packs", "Each pack synchronizes screen layout, type and action behaviour")
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     PanguThemePacks.all.forEach { pack ->
