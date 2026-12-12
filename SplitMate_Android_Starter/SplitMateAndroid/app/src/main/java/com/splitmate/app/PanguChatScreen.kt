@@ -14,6 +14,7 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
@@ -211,7 +212,14 @@ private fun PanguChatBody(
                 },
                 modifier = Modifier.weight(1f), placeholder = { Text("Message your group…") },
                 shape = RoundedCornerShape(t.radius), maxLines = 4,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send)
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                keyboardActions = KeyboardActions(onSend = {
+                    if (input.isNotBlank() && !state.isPosting) {
+                        viewModel.postMessage(input)
+                        input = ""
+                        detectedPaise = null
+                    }
+                })
             )
             IconButton(enabled = input.isNotBlank() && !state.isPosting, onClick = {
                 viewModel.postMessage(input)
