@@ -52,6 +52,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.core.view.WindowCompat
 import androidx.compose.ui.unit.dp
@@ -986,7 +988,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                         ) {
                             Button(
                                 onClick = {
-                                    showAddExpenseForm = !showAddExpenseForm
+                                    showAddExpenseForm = true
                                     if (showAddExpenseForm) {
                                         selectedMemberIds = g.members.map { it.uid }.toSet()
                                         expenseDateMillis = System.currentTimeMillis()
@@ -1006,10 +1008,40 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Spacer(Modifier.width(8.dp))
-                                Text(if (showAddExpenseForm) "Close expense form" else "Add expense", style = MaterialTheme.typography.titleMedium)
+                                Text("Add expense", style = MaterialTheme.typography.titleMedium)
                             }
                         }
                         if (showAddExpenseForm) {
+                            androidx.compose.runtime.key(g.id) {
+                            Dialog(
+                                onDismissRequest = { if (!busy) showAddExpenseForm = false },
+                                properties = DialogProperties(
+                                    usePlatformDefaultWidth = false,
+                                    decorFitsSystemWindows = false
+                                )
+                            ) {
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth().fillMaxHeight(0.94f).padding(horizontal = 10.dp, vertical = 8.dp),
+                                    shape = RoundedCornerShape(28.dp),
+                                    color = MaterialTheme.colorScheme.surface,
+                                    tonalElevation = 8.dp
+                                ) {
+                                    Column(Modifier.fillMaxSize()) {
+                                        Row(
+                                            Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Column(Modifier.weight(1f)) {
+                                                Text("Add expense", style = MaterialTheme.typography.titleLarge)
+                                                Text(g.name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                            TextButton(enabled = !busy, onClick = { showAddExpenseForm = false }) { Text("Close") }
+                                        }
+                                        HorizontalDivider()
+                                        Column(
+                                            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp)
+                                        ) {
                             val total = amountText.toDoubleOrNull() ?: 0.0
                             val selectedMembers = g.members.filter { it.uid in selectedMemberIds }
                             val entered = selectedMembers.sumOf { customShares[it.uid]?.toDoubleOrNull() ?: 0.0 }
@@ -1095,7 +1127,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                                                 actorName = actorName,
                                                 expenseDateMillis = expenseDateMillis
                                             )
-                                            title = ""; amountText = ""; customShares = emptyMap(); selectedMemberIds = g.members.map { it.uid }.toSet(); expenseDateMillis = System.currentTimeMillis(); refreshGroupData(g); message = "Expense saved and group activity recorded"
+                                            title = ""; amountText = ""; customShares = emptyMap(); selectedMemberIds = g.members.map { it.uid }.toSet(); expenseDateMillis = System.currentTimeMillis(); showAddExpenseForm = false; refreshGroupData(g); message = "Expense saved and group activity recorded"
                                         } catch (e: Exception) {
                                             val code = (e as? com.google.firebase.firestore.FirebaseFirestoreException)?.code?.name ?: e.javaClass.simpleName
                                             message = "Save failed [$code]. Group=${g.id}; signed-in UID=${debugAuthUid}; app UID=${uid}; payer=${debugPayerId}; members=${debugMemberIds}; split keys=${debugShareKeys}. ${e.localizedMessage}"
@@ -1104,6 +1136,11 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                                     }
                                 }
                             )
+                                        }
+                                    }
+                                }
+                            }
+                            }
                         }
                     ExpenseHistorySection(
                         group = g,
