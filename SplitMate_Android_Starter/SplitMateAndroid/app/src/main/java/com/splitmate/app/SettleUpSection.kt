@@ -14,10 +14,14 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.Slider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
@@ -36,6 +40,7 @@ fun SettleUpSection(
     onWhatsAppNudge: (SettlementSuggestion, PanguPersona) -> Unit = { _, _ -> }
 ) {
     val colors = MaterialTheme.colorScheme
+    val pack = LocalPanguPack.current
     val themeSettings by PanguThemeSettingsStore.settings(androidx.compose.ui.platform.LocalContext.current).collectAsState(initial = PanguThemeSettings())
     val activePersona = themeSettings.persona
     val suggestions = DebtSimplifier.suggestions(members, balances)
@@ -78,12 +83,45 @@ fun SettleUpSection(
                             Text("A request for this amount is awaiting recipient confirmation.", style = MaterialTheme.typography.bodySmall, color = colors.tertiary)
                         }
                         if (suggestion.from.uid == currentUid) {
-                            Button(enabled = !busy && !requestPending, onClick = { onPayViaUpi(suggestion) }, modifier = Modifier.fillMaxWidth(), shape = cardShape) {
-                                Text("Pay ₹${"%.2f".format(suggestion.amount)} via UPI")
+                            when (pack.actionStyle) {
+                                PackActionStyle.INLINE_TEXT_LINKS -> TextButton(
+                                    enabled = !busy && !requestPending,
+                                    onClick = { onPayViaUpi(suggestion) },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("[ PAY UPI · ₹${"%.2f".format(suggestion.amount)} ]") }
+                                PackActionStyle.SWIPE_AND_RADIAL_DIAL -> {
+                                    var swipeProgress by remember(suggestion.from.uid, suggestion.to.uid) { mutableFloatStateOf(0f) }
+                                    Text("Swipe right to open UPI settlement", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                                    Slider(
+                                        value = swipeProgress,
+                                        onValueChange = { swipeProgress = it },
+                                        onValueChangeFinished = {
+                                            if (swipeProgress >= 0.96f && !busy && !requestPending) onPayViaUpi(suggestion)
+                                            swipeProgress = 0f
+                                        },
+                                        enabled = !busy && !requestPending
+                                    )
+                                }
+                                else -> Button(enabled = !busy && !requestPending, onClick = { onPayViaUpi(suggestion) }, modifier = Modifier.fillMaxWidth(), shape = cardShape) {
+                                    Text(if (pack.actionStyle == PackActionStyle.ONE_TAP_CHAT_NUDGE) "Open secure UPI payment" else "Pay ₹${"%.2f".format(suggestion.amount)} via UPI")
+                                }
                             }
                         }
-                        OutlinedButton(enabled = !busy && !requestPending, onClick = { onWhatsAppNudge(suggestion, activePersona) }, modifier = Modifier.fillMaxWidth(), shape = cardShape) {
-                            Text("WhatsApp Nudge")
+                        when (pack.actionStyle) {
+                            PackActionStyle.INLINE_TEXT_LINKS -> TextButton(
+                                enabled = !busy && !requestPending,
+                                onClick = { onWhatsAppNudge(suggestion, activePersona) },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("[ NUDGE ]") }
+                            PackActionStyle.ONE_TAP_CHAT_NUDGE -> Button(
+                                enabled = !busy && !requestPending,
+                                onClick = { onWhatsAppNudge(suggestion, activePersona) },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = cardShape
+                            ) { Text("Send a considerate WhatsApp nudge") }
+                            else -> OutlinedButton(enabled = !busy && !requestPending, onClick = { onWhatsAppNudge(suggestion, activePersona) }, modifier = Modifier.fillMaxWidth(), shape = cardShape) {
+                                Text("WhatsApp Nudge")
+                            }
                         }
                         Button(enabled = !busy && !requestPending, onClick = { onRecordSettlement(suggestion) }, modifier = Modifier.fillMaxWidth(), shape = cardShape) {
                             Text(if (requestPending) "Request pending" else "Request settlement")
