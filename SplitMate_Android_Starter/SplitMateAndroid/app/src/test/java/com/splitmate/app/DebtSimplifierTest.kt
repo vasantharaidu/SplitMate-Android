@@ -90,7 +90,7 @@ class DebtSimplifierTest {
     fun refusesSuggestionsWhenBalanceMapContainsUnknownMember() {
         val result = DebtSimplifier.suggestions(
             members = listOf(a, b),
-            balances = mapOf("a" to -40.0, "b" to 40.0, "unknown" to -8296.50)
+            balances = mapOf("a" to -40.0, "b" to 40.0, "unknown" to 0.0)
         )
 
         assertTrue(result.isEmpty())
