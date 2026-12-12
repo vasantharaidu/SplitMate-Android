@@ -7,6 +7,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Typography
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.ui.graphics.luminance
 
 enum class PackLayout { BENTO_GRID, CARDLESS_LEDGER, CHART_FLOW_DASHBOARD, COLLAPSING_HERO_SHEET, CHAT_FIRST_STREAM }
 enum class PackActionStyle { STANDARD_PILLS, SWIPE_AND_RADIAL_DIAL, INLINE_TEXT_LINKS, SLIDERS_AND_KEYPAD, ONE_TAP_CHAT_NUDGE }
@@ -81,6 +84,21 @@ object PanguThemePacks {
 
     val default: PanguThemePack get() = all.first()
     fun byId(id: String?): PanguThemePack = all.firstOrNull { it.id == id } ?: default
+}
+
+fun panguPackColorScheme(pack: PanguThemePack) = with(pack.surfaces) {
+    val light = background.luminance() > 0.45f
+    if (light) lightColorScheme(
+        primary = accent, onPrimary = if (accent.luminance() > 0.45f) Color(0xFF101010) else Color.White,
+        secondary = accent, tertiary = Color(0xFF269B78), background = background, surface = surface,
+        surfaceVariant = elevatedSurface, onBackground = onBackground, onSurface = onBackground,
+        onSurfaceVariant = onBackground.copy(alpha = 0.72f), outline = border
+    ) else darkColorScheme(
+        primary = accent, onPrimary = background, secondary = accent, tertiary = Color(0xFF63D7A6),
+        background = background, surface = surface, surfaceVariant = elevatedSurface,
+        onBackground = onBackground, onSurface = onBackground,
+        onSurfaceVariant = onBackground.copy(alpha = 0.72f), outline = border
+    )
 }
 
 val LocalPanguPack = staticCompositionLocalOf { PanguThemePacks.default }
