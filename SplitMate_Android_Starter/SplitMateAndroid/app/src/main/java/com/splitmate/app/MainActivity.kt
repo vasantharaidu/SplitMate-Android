@@ -550,9 +550,11 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
             Modifier.fillMaxHeight().widthIn(max = 1120.dp).fillMaxWidth()
                 .align(Alignment.TopCenter)
                 .then(if (page == Page.DETAILS && groupSection == "Chat") Modifier else Modifier.verticalScroll(rememberScrollState()))
-                .padding(horizontal = 18.dp, vertical = 16.dp),
+                .padding(if (page == Page.DETAILS && groupSection == "Chat") PaddingValues(horizontal = 4.dp, vertical = 4.dp) else PaddingValues(horizontal = 18.dp, vertical = 16.dp)),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+        val isMessengerScreen = page == Page.DETAILS && groupSection == "Chat"
+        if (!isMessengerScreen) {
         PanguAppHeader(
             isLoading = loading,
             notificationCount = (memberEvents.map { it.createdAt } + expenseEvents.map { it.createdAt } + customActivityEvents.map { it.createdAt } + settlements.map { it.createdAt }).count { it > notificationReadAt },
@@ -615,7 +617,11 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
         if (message.isNotBlank() && !message.startsWith("Cloud synced")) {
             Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
         }
-        PanguLayoutPageFrame(layoutStyle = panguExperience.layoutStyle, modifier = Modifier.fillMaxWidth()) {
+        }
+        PanguLayoutPageFrame(
+            layoutStyle = panguExperience.layoutStyle,
+            modifier = Modifier.fillMaxWidth().then(if (isMessengerScreen) Modifier.fillMaxHeight() else Modifier)
+        ) {
         when (page) {
             Page.HOME -> {
                 HomeDashboardSection(
@@ -665,6 +671,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
             Page.DETAILS -> {
                 if (g == null) { Text("Select a group."); Button(onClick = { page = Page.GROUPS }) { Text("Groups") } }
                 else {
+                    if (groupSection != "Chat") {
                     Text(g.name, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
                     OutlinedButton(
                         onClick = {
@@ -694,6 +701,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                         settlements = settlements,
                         balances = balances
                     )
+                    }
                     ScrollableTabRow(
                         selectedTabIndex = listOf("Overview", "Activity", "Members", "Chat").indexOf(groupSection).coerceAtLeast(0),
                         edgePadding = 0.dp,
