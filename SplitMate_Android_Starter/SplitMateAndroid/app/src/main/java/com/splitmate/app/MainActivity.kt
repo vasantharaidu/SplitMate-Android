@@ -81,6 +81,7 @@ import kotlin.math.abs
 import com.splitmate.app.ui.components.GlassMeshBackground
 import com.splitmate.app.notifications.NotificationPermissionHandler
 import com.splitmate.app.notifications.PanguTopicManager
+import com.splitmate.app.notifications.PanguLocalNotifications
 
 private fun newInviteToken(): String = ByteArray(32).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
 
@@ -440,6 +441,42 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, notificationGroupFlow: Mutab
         }
         loading = false
     }
+    // Free foreground notifications: observe expense events for groups the signed-in member can access.
+    // The first snapshot is a baseline, so joining/reopening the app never re-notifies old expenses.
+    DisposableEffect(groups, uid, signedIn) {
+        val registrations = mutableListOf<com.google.firebase.firestore.ListenerRegistration>()
+        if (signedIn && uid.isNotBlank()) {
+            groups.forEach { group ->
+                var receivedInitialSnapshot = false
+                val registration = db.collection("groups").document(group.id)
+                    .collection("expenseEvents")
+                    .addSnapshotListener { snapshot, error ->
+                        if (error != null || snapshot == null) return@addSnapshotListener
+                        if (!receivedInitialSnapshot) {
+                            receivedInitialSnapshot = true
+                            return@addSnapshotListener
+                        }
+                        snapshot.documentChanges
+                            .filter { it.type == com.google.firebase.firestore.DocumentChange.Type.ADDED }
+                            .forEach { change ->
+                                val event = change.document
+                                val actorUid = event.getString("actorUid").orEmpty()
+                                val action = event.getString("action").orEmpty()
+                                if (action == "added" && actorUid.isNotBlank() && actorUid != uid) {
+                                    PanguLocalNotifications.showNewExpense(
+                                        context = context,
+                                        groupId = group.id,
+                                        eventId = event.id
+                                    )
+                                }
+                            }
+                    }
+                registrations += registration
+            }
+        }
+        onDispose { registrations.forEach { it.remove() } }
+    }
+
     LaunchedEffect(selected?.id) { selected?.id?.let { prefs.edit().putString("last_group_id", it).apply() } }
     LaunchedEffect(inviteCode) {
         if (!inviteCode.isNullOrBlank()) { joinCode = inviteCode!!; pendingInvite = true; selected = null; page = Page.HOME; inviteFlow.value = null; message = "Invite link received. Confirm your name and join." }
