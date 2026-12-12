@@ -112,22 +112,14 @@ class MainActivity : ComponentActivity() {
             val themeSettings by PanguThemeSettingsStore.settings(this@MainActivity)
                 .collectAsState(initial = PanguThemeSettings())
             var themeMode by remember { mutableStateOf(preferences.getString("theme_mode", "System") ?: "System") }
-            val darkTheme = themeSettings.skin !in setOf(
-                PanguSkin.CLEAN_LIGHT_BENTO,
-                PanguSkin.SWISS_EDITORIAL,
-                PanguSkin.SOFT_PASTEL_ELEVATED,
-                PanguSkin.PLAYFUL_NEO_BRUTALIST,
-                PanguSkin.ORGANIC_SAGE_MINIMAL,
-                PanguSkin.EDITORIAL_LEDGER,
-                PanguSkin.FRIENDLY_CANVAS
-            )
+            val activePack = PanguThemePacks.byId(themeSettings.packId)
+            val darkTheme = activePack.surfaces.background.red < 0.2f
             SideEffect {
                 window.statusBarColor = if (darkTheme) android.graphics.Color.rgb(16, 23, 20) else android.graphics.Color.rgb(240, 247, 243)
                 window.navigationBarColor = if (darkTheme) android.graphics.Color.rgb(16, 23, 20) else android.graphics.Color.rgb(240, 247, 243)
                 WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = !darkTheme
                 WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightNavigationBars = !darkTheme
             }
-            val activePack = PanguThemePacks.byId(themeSettings.packId)
             val colors = panguPackColorScheme(activePack)
             MaterialTheme(
                 colorScheme = colors,
