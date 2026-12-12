@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -110,10 +112,27 @@ fun GroupsSection(
         }
     }
     if (layout == PanguLayoutStyle.SWIPE_DECK_RADIAL) {
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(end = 8.dp)) {
-            items(visibleGroups, key = { it.id }) { item ->
-                GroupLayoutCard(item, groupRadius, groupInset, onOpenGroup, Modifier.width(286.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                "SWIPE TO EXPLORE  •  ${visibleGroups.size} GROUPS",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = FontWeight.Bold
+            )
+            LazyRow(
+                state = deckState,
+                flingBehavior = deckFling,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                contentPadding = PaddingValues(horizontal = 4.dp)
+            ) {
+                items(visibleGroups, key = { it.id }) { item ->
+                    GroupLayoutCard(item, groupRadius, groupInset, onOpenGroup, Modifier.width(292.dp))
+                }
             }
+            PanguSwipeDeckIndicator(
+                count = visibleGroups.size,
+                selectedIndex = deckState.firstVisibleItemIndex.coerceIn(0, (visibleGroups.size - 1).coerceAtLeast(0))
+            )
         }
     } else {
         visibleGroups.forEach { item ->
