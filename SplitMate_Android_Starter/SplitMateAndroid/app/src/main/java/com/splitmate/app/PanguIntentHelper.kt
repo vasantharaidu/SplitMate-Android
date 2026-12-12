@@ -120,20 +120,31 @@ object PanguIntentHelper {
     }
 
     fun nudgeMemberOnWhatsApp(context: Context, phoneWithCountryCode: String, message: String) {
-        val digits = phoneWithCountryCode.filter(Char::isDigit)
-        if (digits.isBlank()) {
+        val raw = phoneWithCountryCode.trim()
+        val digits = raw.filter(Char::isDigit)
+        // Pangu is INR/UPI-first: accept common Indian local numbers as well as E.164 numbers.
+        val whatsappNumber = when {
+            digits.length == 10 -> "91$digits"
+            digits.length == 11 && digits.startsWith("0") -> "91${digits.drop(1)}"
+            digits.length in 11..15 -> digits
+            else -> null
+        }
+        if (whatsappNumber == null) {
+            // A profile may contain a local/unverified number. Let the member choose the
+            // correct WhatsApp recipient instead of opening a broken wa.me URL.
             shareToWhatsApp(context, message)
             return
         }
-        val uri = Uri.parse("https://wa.me/$digits?text=${Uri.encode(message)}")
+
+        val uri = Uri.parse("https://wa.me/$whatsappNumber").buildUpon()
+            .appendQueryParameter("text", message)
+            .build()
         val intent = Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        try {
-            context.startActivity(intent)
-        } catch (_: ActivityNotFoundException) {
-            Toast.makeText(context, "No browser or WhatsApp app can open this reminder.", Toast.LENGTH_LONG).show()
-        } catch (_: SecurityException) {
-            Toast.makeText(context, "Could not open the WhatsApp reminder.", Toast.LENGTH_LONG).show()
-        }
+        runCatching { context.startActivity(intent) }
+            .onFailure {
+                // Keep the reminder usable even when the device cannot resolve the deep link.
+                shareToWhatsApp(context, message)
+            }
     }
 }
 
