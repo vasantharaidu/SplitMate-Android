@@ -100,6 +100,7 @@ fun SettingsSection(
 ) {
     var showDeleteConfirmation by remember { mutableStateOf(false) }
     var editingProfile by remember { mutableStateOf(false) }
+    var selectedSettingsSection by remember { mutableStateOf("Profile") }
     val darkTheme = MaterialTheme.colorScheme.background.red < 0.2f
     val name = displayName.trim().ifBlank { "Pangu Member" }
     val initials = name.split(" ").filter { it.isNotBlank() }.take(2).mapNotNull { it.firstOrNull()?.uppercaseChar() }.joinToString("").ifBlank { "P" }
@@ -119,6 +120,20 @@ fun SettingsSection(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            Text("Settings", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text("Your account, app experience and support", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SettingsDestinationButton("Profile", "Account details", Icons.Outlined.Person, selectedSettingsSection == "Profile", { selectedSettingsSection = "Profile" }, Modifier.weight(1f))
+                    SettingsDestinationButton("Theme studio", "Make Pangu yours", Icons.Outlined.Palette, selectedSettingsSection == "Theme studio", { selectedSettingsSection = "Theme studio" }, Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SettingsDestinationButton("App update", "Version & updates", Icons.Outlined.SystemUpdateAlt, selectedSettingsSection == "App update", { selectedSettingsSection = "App update" }, Modifier.weight(1f))
+                    SettingsDestinationButton("Crash diagnosis", "Local error report", Icons.Outlined.HelpOutline, selectedSettingsSection == "Crash diagnosis", { selectedSettingsSection = "Crash diagnosis" }, Modifier.weight(1f))
+                }
+                SettingsDestinationButton("Help", "Contact & support", Icons.Outlined.HelpOutline, selectedSettingsSection == "Help", { selectedSettingsSection = "Help" }, Modifier.fillMaxWidth())
+            }
+            if (selectedSettingsSection == "Profile") {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("Your profile", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                 Text("Manage your Pangu account and preferences", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -239,6 +254,8 @@ fun SettingsSection(
                 }
             }
 
+            }
+            if (selectedSettingsSection == "Theme studio") {
             ProfileSectionHeading("Pangu experience")
             Text(
                 "Personalise appearance, screen layouts, interactions, writing style and smart suggestions. Preview first and apply your choices when ready.",
@@ -254,6 +271,8 @@ fun SettingsSection(
                 }
             }
 
+            }
+            if (selectedSettingsSection == "App update") {
             ProfileSectionHeading("App updates")
             GlassCard(modifier = Modifier.fillMaxWidth(), darkTheme = darkTheme) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -278,6 +297,8 @@ fun SettingsSection(
                 }
             }
 
+            }
+            if (selectedSettingsSection == "Crash diagnosis") {
             ProfileSectionHeading("Crash diagnostics")
             GlassCard(modifier = Modifier.fillMaxWidth(), darkTheme = darkTheme) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -315,6 +336,8 @@ fun SettingsSection(
                 }
             }
 
+            }
+            if (selectedSettingsSection == "Help") {
             ProfileSectionHeading("Help")
             GlassCard(modifier = Modifier.fillMaxWidth(), darkTheme = darkTheme) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -324,6 +347,8 @@ fun SettingsSection(
                 }
             }
 
+            }
+            if (selectedSettingsSection == "Profile") {
             ProfileSectionHeading("Account actions")
             GlassCard(modifier = Modifier.fillMaxWidth(), darkTheme = darkTheme) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -349,6 +374,7 @@ fun SettingsSection(
                     Text("Signing out does not delete your groups, expenses or settlements.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
+            }
         }
     }
 
@@ -367,6 +393,35 @@ fun SettingsSection(
                 TextButton(onClick = { showDeleteConfirmation = false }, enabled = !busy) { Text("Cancel") }
             }
         )
+    }
+}
+
+@Composable
+private fun SettingsDestinationButton(
+    title: String,
+    subtitle: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val content: @Composable () -> Unit = {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(subtitle, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+            }
+        }
+    }
+    if (selected) {
+        Button(onClick = onClick, modifier = modifier.heightIn(min = 64.dp)) { content() }
+    } else {
+        OutlinedButton(onClick = onClick, modifier = modifier.heightIn(min = 64.dp)) { content() }
     }
 }
 
