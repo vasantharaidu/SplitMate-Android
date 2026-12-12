@@ -57,6 +57,7 @@ fun HomeDashboardSection(
         PanguLayoutStyle.COLLAPSING_HERO_SHEET -> 22.dp
         PanguLayoutStyle.COMPACT_LEDGER -> 8.dp
         PanguLayoutStyle.SWIPE_DECK_RADIAL -> 20.dp
+        PanguLayoutStyle.CHAT_FIRST_STREAM -> 12.dp
     }
     val heroRadius = when (layout) {
         PanguLayoutStyle.BENTO_GRID -> 24.dp
@@ -64,6 +65,7 @@ fun HomeDashboardSection(
         PanguLayoutStyle.COLLAPSING_HERO_SHEET -> 32.dp
         PanguLayoutStyle.COMPACT_LEDGER -> 6.dp
         PanguLayoutStyle.SWIPE_DECK_RADIAL -> 30.dp
+        PanguLayoutStyle.CHAT_FIRST_STREAM -> 18.dp
     }
     val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
     val greeting = if (hour < 12) "morning" else if (hour < 17) "afternoon" else "evening"
@@ -77,7 +79,7 @@ fun HomeDashboardSection(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Text(
-            when (layout) { PanguLayoutStyle.BENTO_GRID -> "Everything shared, at a glance."; PanguLayoutStyle.CHART_DASHBOARD -> "Your shared money, measured."; PanguLayoutStyle.COLLAPSING_HERO_SHEET -> "A clearer view of what you share."; PanguLayoutStyle.COMPACT_LEDGER -> "Your shared ledger."; PanguLayoutStyle.SWIPE_DECK_RADIAL -> "Your groups. Your flow." },
+            when (layout) { PanguLayoutStyle.BENTO_GRID -> "Everything shared, at a glance."; PanguLayoutStyle.CHART_DASHBOARD -> "Your shared money, measured."; PanguLayoutStyle.COLLAPSING_HERO_SHEET -> "A clearer view of what you share."; PanguLayoutStyle.COMPACT_LEDGER -> "Your shared ledger."; PanguLayoutStyle.SWIPE_DECK_RADIAL -> "Your groups. Your flow."; PanguLayoutStyle.CHAT_FIRST_STREAM -> "Shared money, in conversation." },
             style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.onSurface,
             fontWeight = FontWeight.Bold
@@ -235,7 +237,7 @@ fun HomeDashboardSection(
                 Text("Recent groups", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
                 TextButton(onClick = onViewGroups) { Text("See all") }
             }
-            if (layout == PanguLayoutStyle.SWIPE_DECK_RADIAL) {
+            if (layout == PanguLayoutStyle.SWIPE_DECK_RADIAL || layout == PanguLayoutStyle.CHAT_FIRST_STREAM) {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(end = 8.dp)) {
                     items(groups.take(3), key = { it.id }) { group ->
                         RecentGroupDeckCard(group, heroRadius, onOpenGroup, Modifier.width(280.dp))
