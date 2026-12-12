@@ -38,6 +38,7 @@ fun PanguExperiencePanel(
         PanguLayoutStyle.COLLAPSING_HERO_SHEET -> 28.dp
         PanguLayoutStyle.COMPACT_LEDGER -> 8.dp
         PanguLayoutStyle.SWIPE_DECK_RADIAL -> 30.dp
+        PanguLayoutStyle.CHAT_FIRST_STREAM -> 22.dp
     }
     val inset = when (style) {
         PanguLayoutStyle.COMPACT_LEDGER -> 10.dp
@@ -49,6 +50,7 @@ fun PanguExperiencePanel(
         PanguLayoutStyle.COMPACT_LEDGER -> MaterialTheme.colorScheme.surface.copy(alpha = .24f)
         PanguLayoutStyle.CHART_DASHBOARD -> MaterialTheme.colorScheme.surface.copy(alpha = .94f)
         PanguLayoutStyle.SWIPE_DECK_RADIAL -> tokens.cardColor.copy(alpha = .78f)
+        PanguLayoutStyle.CHAT_FIRST_STREAM -> tokens.cardColor.copy(alpha = .56f)
         PanguLayoutStyle.BENTO_GRID -> tokens.cardColor.copy(alpha = .92f)
     }
     Surface(
@@ -64,11 +66,13 @@ fun PanguExperiencePanel(
             PanguLayoutStyle.COMPACT_LEDGER -> null
             PanguLayoutStyle.CHART_DASHBOARD -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .65f))
             PanguLayoutStyle.SWIPE_DECK_RADIAL -> BorderStroke(1.dp, accent.copy(alpha = .32f))
+            PanguLayoutStyle.CHAT_FIRST_STREAM -> BorderStroke(1.dp, accent.copy(alpha = .24f))
             else -> BorderStroke(tokens.borderWidth.dp, tokens.borderBrush)
         },
         shadowElevation = when (style) {
             PanguLayoutStyle.COLLAPSING_HERO_SHEET -> 8.dp
             PanguLayoutStyle.SWIPE_DECK_RADIAL -> 5.dp
+            PanguLayoutStyle.CHAT_FIRST_STREAM -> 2.dp
             else -> 0.dp
         }
     ) {
