@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -181,28 +184,15 @@ fun HomeDashboardSection(
                 Text("Recent groups", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
                 TextButton(onClick = onViewGroups) { Text("See all") }
             }
-            groups.take(3).forEach { group ->
-                GlassCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(heroRadius),
-                    contentPadding = PaddingValues(14.dp),
-                    tintColor = Color(0xFF4D83CF),
-                    onClick = { onOpenGroup(group) }
-                ) {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Box(Modifier.size(46.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = .12f), RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Groups, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        }
-                        Column(Modifier.weight(1f)) {
-                            Text(group.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
-                            Text("${group.members.size} members", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Icon(Icons.Default.ArrowForward, contentDescription = "Open group", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (layout == PanguLayoutStyle.SWIPE_DECK_RADIAL) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(end = 8.dp)) {
+                    items(groups.take(3), key = { it.id }) { group ->
+                        RecentGroupDeckCard(group, heroRadius, onOpenGroup, Modifier.width(280.dp))
                     }
+                }
+            } else {
+                groups.take(3).forEach { group ->
+                    RecentGroupDeckCard(group, heroRadius, onOpenGroup, Modifier.fillMaxWidth())
                 }
             }
         }
@@ -239,6 +229,34 @@ fun HomeDashboardSection(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun RecentGroupDeckCard(
+    group: Group,
+    radius: androidx.compose.ui.unit.Dp,
+    onOpenGroup: (Group) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    GlassCard(
+        modifier = modifier,
+        shape = RoundedCornerShape(radius),
+        contentPadding = PaddingValues(14.dp),
+        tintColor = Color(0xFF4D83CF),
+        onClick = { onOpenGroup(group) }
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(46.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = .12f), RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.Groups, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            }
+            Column(Modifier.weight(1f)) {
+                Text(group.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
+                Text("${group.members.size} members", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(Icons.Default.ArrowForward, contentDescription = "Open group", tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
