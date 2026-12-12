@@ -39,6 +39,7 @@ fun SettleUpSection(
     val themeSettings by PanguThemeSettingsStore.settings(androidx.compose.ui.platform.LocalContext.current).collectAsState(initial = PanguThemeSettings())
     val activePersona = themeSettings.persona
     val suggestions = DebtSimplifier.suggestions(members, balances)
+    val pending = settlements.filter { it.status == "pending" }.sortedByDescending { it.createdAt }
     val layout = LocalPanguExperience.current.layoutStyle
     val cardShape = RoundedCornerShape(when (layout) {
         PanguLayoutStyle.BENTO_GRID -> 22.dp
@@ -65,23 +66,31 @@ fun SettleUpSection(
             Text("Settle up", style = MaterialTheme.typography.titleLarge, color = colors.onSurface)
             if (suggestions.isEmpty()) Text("There are no pending payments.", color = colors.onSurfaceVariant)
             suggestions.forEach { suggestion ->
+                val requestPending = pending.any {
+                    it.fromUid == suggestion.from.uid && it.toUid == suggestion.to.uid &&
+                        kotlin.math.abs(it.amount - suggestion.amount) < 0.01
+                }
                 Card(Modifier.fillMaxWidth().border(1.dp, colors.primary.copy(alpha = 0.20f), cardShape), shape = cardShape, colors = CardDefaults.cardColors(containerColor = colors.surface.copy(alpha = 0.94f))) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("${suggestion.from.name} pays ${suggestion.to.name}", style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
                         Text("₹${"%.2f".format(suggestion.amount)}", style = MaterialTheme.typography.headlineSmall, color = colors.primary)
+                        if (requestPending) {
+                            Text("A request for this amount is awaiting recipient confirmation.", style = MaterialTheme.typography.bodySmall, color = colors.tertiary)
+                        }
                         if (suggestion.from.uid == currentUid) {
-                            Button(enabled = !busy, onClick = { onPayViaUpi(suggestion) }, modifier = Modifier.fillMaxWidth(), shape = cardShape) {
+                            Button(enabled = !busy && !requestPending, onClick = { onPayViaUpi(suggestion) }, modifier = Modifier.fillMaxWidth(), shape = cardShape) {
                                 Text("Pay ₹${"%.2f".format(suggestion.amount)} via UPI")
                             }
                         }
-                        OutlinedButton(enabled = !busy, onClick = { onWhatsAppNudge(suggestion, activePersona) }, modifier = Modifier.fillMaxWidth(), shape = cardShape) {
+                        OutlinedButton(enabled = !busy && !requestPending, onClick = { onWhatsAppNudge(suggestion, activePersona) }, modifier = Modifier.fillMaxWidth(), shape = cardShape) {
                             Text("WhatsApp Nudge")
                         }
-                        Button(enabled = !busy, onClick = { onRecordSettlement(suggestion) }, modifier = Modifier.fillMaxWidth(), shape = cardShape) { Text("Request / record manually") }
+                        Button(enabled = !busy && !requestPending, onClick = { onRecordSettlement(suggestion) }, modifier = Modifier.fillMaxWidth(), shape = cardShape) {
+                            Text(if (requestPending) "Request pending" else "Request settlement")
+                        }
                     }
                 }
             }
-            val pending = settlements.filter { it.status == "pending" }.sortedByDescending { it.createdAt }
             if (pending.isNotEmpty()) {
                 Text("Payment confirmations", style = MaterialTheme.typography.titleLarge, color = colors.onSurface)
                 pending.forEach { settlement ->
