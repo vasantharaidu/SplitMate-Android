@@ -44,7 +44,7 @@ val LocalPanguTokens = staticCompositionLocalOf {
     PanguChatTokens(Color.Black, Color.DarkGray, Color.Cyan, Color.White, Color.LightGray,
         Color.Gray, Color(0xFF43B581), Color(0xFFE57373))
 }
-val LocalPanguPersona = staticCompositionLocalOf { PanguPersona.PROFESSIONAL_STANDARD }
+val LocalPanguPersona = staticCompositionLocalOf { PanguPersona.FRIENDLY_COMPANION }
 private val PanguTabularStyle = TextStyle(fontFeatureSettings = "tnum")
 
 @Composable
@@ -303,11 +303,12 @@ private fun PanguMessageCard(
         is ChatMessage.AIDiplomatNudge -> {
             val persona = LocalPanguPersona.current
             val heading = when (persona) {
-                PanguPersona.AI_DIPLOMAT -> "🤝 Friendly diplomatic note"
-                PanguPersona.SPACE_BOUNTY -> "🚀 Galactic balance alert"
-                PanguPersona.ZERO_CLICK_AUTOPILOT -> "⚡ Auto-Pilot update"
-                PanguPersona.FRIENDSHIP_SHIELD -> "🛡 Friendship Shield"
-                PanguPersona.PROFESSIONAL_STANDARD -> "Pangu assistant"
+                PanguPersona.FRIENDLY_COMPANION -> "A friendly note from Pangu"
+                PanguPersona.PROFESSIONAL_ADVISOR -> "Pangu assistant"
+                PanguPersona.PLAYFUL_FRIEND -> "A little Pangu nudge"
+                PanguPersona.SMART_ANALYST -> "Pangu balance insight"
+                PanguPersona.CALM_MINIMALIST -> "Pangu reminder"
+                PanguPersona.PREMIUM_CONCIERGE -> "Your Pangu concierge"
             }
             Surface(color = t.primary.copy(alpha = .09f), shape = RoundedCornerShape(t.radius),
                 border = BorderStroke(1.dp, t.primary.copy(alpha = .35f))) {
