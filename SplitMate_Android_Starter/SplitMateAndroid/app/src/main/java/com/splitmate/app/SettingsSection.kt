@@ -69,6 +69,7 @@ import com.splitmate.app.ui.components.GlassCard
 fun SettingsSection(
     crashReport: String?,
     onShareCrashReport: () -> Unit,
+    onShareApp: () -> Unit,
     onClearCrashReport: () -> Unit,
     displayName: String,
     themeMode: String,
@@ -132,7 +133,10 @@ fun SettingsSection(
                     SettingsDestinationButton("App update", "Version & updates", Icons.Outlined.SystemUpdateAlt, selectedSettingsSection == "App update", { selectedSettingsSection = "App update" }, Modifier.weight(1f))
                     SettingsDestinationButton("Crash diagnosis", "Local error report", Icons.Outlined.HelpOutline, selectedSettingsSection == "Crash diagnosis", { selectedSettingsSection = "Crash diagnosis" }, Modifier.weight(1f))
                 }
-                SettingsDestinationButton("Help", "Contact & support", Icons.Outlined.HelpOutline, selectedSettingsSection == "Help", { selectedSettingsSection = "Help" }, Modifier.fillMaxWidth())
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SettingsDestinationButton("Help", "Contact & support", Icons.Outlined.HelpOutline, selectedSettingsSection == "Help", { selectedSettingsSection = "Help" }, Modifier.weight(1f))
+                    SettingsDestinationButton("Share app", "Invite friends to Pangu", Icons.Outlined.Share, selectedSettingsSection == "Share app", { selectedSettingsSection = "Share app" }, Modifier.weight(1f))
+                }
             }
             if (selectedSettingsSection == "Profile") {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -338,6 +342,25 @@ fun SettingsSection(
             }
 
             }
+            if (selectedSettingsSection == "Share app") {
+                ProfileSectionHeading("Share Pangu")
+                GlassCard(modifier = Modifier.fillMaxWidth(), darkTheme = darkTheme) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        ProfileInfoRow(Icons.Outlined.Share, "Bring your group together", "Invite friends to split shared expenses and keep balances clear.")
+                        Text(
+                            "Share Pangu using your phone's apps. Your friends can choose how to open the invitation.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Button(onClick = onShareApp, modifier = Modifier.fillMaxWidth()) {
+                            Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Share Pangu")
+                        }
+                    }
+                }
+            }
+
             if (selectedSettingsSection == "Help") {
             ProfileSectionHeading("Help")
             GlassCard(modifier = Modifier.fillMaxWidth(), darkTheme = darkTheme) {
