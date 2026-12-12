@@ -168,104 +168,54 @@ private fun GroupLayoutCard(
     onOpenGroup: (Group) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val experience = LocalPanguExperience.current
-    val layout = experience.layoutStyle
-    val cardContent: @Composable () -> Unit = {
-        Row(
-            Modifier.fillMaxWidth().padding(inset),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Box(
-                Modifier.size(if (layout == PanguLayoutStyle.COMPACT_LEDGER) 34.dp else 50.dp)
-                    .background(MaterialTheme.colorScheme.surfaceVariant,
-                        RoundedCornerShape(if (layout == PanguLayoutStyle.COMPACT_LEDGER) 6.dp else 16.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Default.Groups, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(25.dp))
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(item.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
-                Text("${item.members.size} active members • Secure invite ready", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Icon(Icons.Default.ArrowForward, contentDescription = "Open", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+    val layout = LocalPanguExperience.current.layoutStyle
+    val row = @Composable {
+        PanguLedgerRow(
+            title = item.name,
+            metadata = "${item.members.size} members • Shared group",
+            amount = null,
+            status = "Active group",
+            leading = {
+                Icon(
+                    Icons.Default.Groups,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(23.dp)
+                )
+            },
+            onClick = { onOpenGroup(item) }
+        )
     }
     when (layout) {
-        PanguLayoutStyle.COMPACT_LEDGER -> Column(modifier = modifier.fillMaxWidth().clickable { onOpenGroup(item) }) {
-            cardContent()
+        PanguLayoutStyle.COMPACT_LEDGER -> Column(
+            modifier = modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(0.dp)
+        ) {
+            row()
             HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
         }
         PanguLayoutStyle.CHAT_FIRST_STREAM -> Surface(
-            modifier = modifier.fillMaxWidth().clickable { onOpenGroup(item) },
+            modifier = modifier.fillMaxWidth(),
             shape = RoundedCornerShape(18.dp),
             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .48f)
-        ) { cardContent() }
+        ) { row() }
         PanguLayoutStyle.CHART_DASHBOARD -> Card(
-            onClick = { onOpenGroup(item) },
-            modifier = modifier,
+            modifier = modifier.fillMaxWidth(),
             shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-        ) {
-            Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Box(
-                        Modifier.size(42.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(12.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Default.Groups, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
-                    }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(item.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
-                        Text("GROUP ACTIVITY", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Icon(Icons.Default.ArrowForward, contentDescription = "Open group", tint = MaterialTheme.colorScheme.primary)
-                }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Members", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(item.members.size.toString(), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
-                }
-                LinearProgressIndicator(
-                    progress = { (item.members.size / 12f).coerceIn(0.08f, 1f) },
-                    modifier = Modifier.fillMaxWidth().height(5.dp)
-                )
-            }
-        }
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        ) { row() }
         PanguLayoutStyle.COLLAPSING_HERO_SHEET -> Surface(
-            modifier = modifier.fillMaxWidth().clickable { onOpenGroup(item) },
-            shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp, bottomStart = 12.dp, bottomEnd = 12.dp),
-            color = experience.tokens.cardColor.copy(alpha = 0.92f),
-            shadowElevation = 4.dp
-        ) {
-            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Box(
-                        Modifier.size(54.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f), RoundedCornerShape(18.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Default.Groups, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
-                    }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(item.name, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
-                        Text("Your shared space", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Icon(Icons.Default.ArrowForward, contentDescription = "Open group", tint = MaterialTheme.colorScheme.primary)
-                }
-                Surface(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f), shape = RoundedCornerShape(14.dp)) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("People sharing together", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("${item.members.size}", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-        }
+            modifier = modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            color = LocalPanguExperience.current.tokens.cardColor.copy(alpha = .92f),
+            shadowElevation = 3.dp
+        ) { row() }
         else -> Card(
-            onClick = { onOpenGroup(item) },
-            modifier = modifier,
+            modifier = modifier.fillMaxWidth(),
             shape = RoundedCornerShape(radius),
-            colors = CardDefaults.cardColors(containerColor = experience.tokens.cardColor.copy(alpha = 0.88f)),
-            elevation = CardDefaults.cardElevation(defaultElevation = if (layout == PanguLayoutStyle.COLLAPSING_HERO_SHEET) 5.dp else experience.tokens.cornerRadiusDp.dp.takeIf { experience.tokens.hardShadow }?.div(4f) ?: 0.dp)
-        ) { cardContent() }
+            colors = CardDefaults.cardColors(containerColor = LocalPanguExperience.current.tokens.cardColor.copy(alpha = .88f)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        ) { row() }
     }
 }
