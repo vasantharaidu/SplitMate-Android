@@ -62,6 +62,7 @@ fun AddExpenseSection(
     val dateFormatter = remember { SimpleDateFormat("EEE, dd MMM yyyy", Locale.getDefault()) }
     val timeFormatter = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
     val experience = LocalPanguExperience.current
+    val pack = LocalPanguPack.current
     val compactLayout = experience.layoutStyle == PanguLayoutStyle.COMPACT_LEDGER
     val sectionGap = if (compactLayout) 9.dp else 14.dp
     val cardPadding = if (compactLayout) 14.dp else 18.dp
@@ -110,6 +111,54 @@ fun AddExpenseSection(
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal)
                 )
                 Text("Enter the full amount paid", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (pack.actionStyle == PackActionStyle.ONE_TAP_CHAT_NUDGE) {
+                    Text("Quick amounts", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("100", "250", "500").forEach { quick ->
+                            FilterChip(
+                                selected = amountText == quick,
+                                onClick = { onAmountChange(quick) },
+                                label = { Text("₹$quick") }
+                            )
+                        }
+                        FilterChip(
+                            selected = splitMode == "Equal",
+                            onClick = { onSplitModeChange("Equal") },
+                            label = { Text("Equal") }
+                        )
+                    }
+                }
+                if (pack.actionStyle == PackActionStyle.SLIDERS_AND_KEYPAD) {
+                    Text("Amount keypad", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf(".", "0", "⌫")).forEach { keyRow ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                keyRow.forEach { key ->
+                                    OutlinedButton(
+                                        onClick = {
+                                            val next = if (key == "⌫") amountText.dropLast(1) else amountText + key
+                                            if (isValidDecimalInput(next)) onAmountChange(next)
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                        contentPadding = PaddingValues(vertical = 8.dp)
+                                    ) { Text(key, style = MaterialTheme.typography.titleMedium) }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (pack.actionStyle == PackActionStyle.SWIPE_AND_RADIAL_DIAL) {
+                    Text("Split dial", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("Equal", "Custom", "Percentage").forEach { mode ->
+                            FilterChip(
+                                selected = splitMode == mode,
+                                onClick = { onSplitModeChange(if (mode == "Percentage") "Custom" else mode); if (mode == "Percentage") onCustomModeChange("Percentage") },
+                                label = { Text(mode) }
+                            )
+                        }
+                    }
+                }
             }
         }
 
