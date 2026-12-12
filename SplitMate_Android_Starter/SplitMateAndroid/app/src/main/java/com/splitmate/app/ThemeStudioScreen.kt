@@ -114,7 +114,8 @@ data class PanguThemeSettings(
     val animationIntensity: PanguAnimationIntensity = PanguAnimationIntensity.EXPRESSIVE,
     val hapticsEnabled: Boolean = true,
     val copyLanguage: PanguCopyLanguage = PanguCopyLanguage.MULTILINGUAL,
-    val contextualSuggestions: Boolean = true
+    val contextualSuggestions: Boolean = true,
+    val packId: String = PanguThemePacks.default.id
 )
 
 object PanguThemeSettingsStore {
@@ -126,6 +127,7 @@ object PanguThemeSettingsStore {
     private val hapticsKey = booleanPreferencesKey("haptics_enabled")
     private val languageKey = stringPreferencesKey("copy_language")
     private val suggestionsKey = booleanPreferencesKey("contextual_suggestions")
+    private val packIdKey = stringPreferencesKey("theme_pack_id")
 
     fun settings(context: Context): Flow<PanguThemeSettings> =
         context.panguThemeDataStore.data.map { preferences ->
@@ -159,7 +161,8 @@ object PanguThemeSettingsStore {
                 copyLanguage = preferences[languageKey]?.let { value ->
                     PanguCopyLanguage.entries.firstOrNull { it.name == value }
                 } ?: PanguCopyLanguage.MULTILINGUAL,
-                contextualSuggestions = preferences[suggestionsKey] ?: true
+                contextualSuggestions = preferences[suggestionsKey] ?: true,
+                packId = PanguThemePacks.byId(preferences[packIdKey]).id
             )
         }
 
@@ -189,6 +192,7 @@ object PanguThemeSettingsStore {
             preferences[hapticsKey] = settings.hapticsEnabled
             preferences[languageKey] = settings.copyLanguage.name
             preferences[suggestionsKey] = settings.contextualSuggestions
+            preferences[packIdKey] = PanguThemePacks.byId(settings.packId).id
         }
     }
 }
@@ -317,6 +321,31 @@ fun ThemeStudioScreen(
         when (activeSection) {
             "Appearance" -> {
                 StudioSectionTitle("Visual skins", "10 launch styles · five additional styles planned")
+                StudioSectionTitle("Complete theme packs", "Each pack synchronizes screen layout, type and action behaviour")
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PanguThemePacks.all.forEach { pack ->
+                        val selectedPack = draft.packId == pack.id
+                        Surface(
+                            modifier = Modifier.fillMaxWidth().clickable { draft = draft.copy(packId = pack.id) },
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (selectedPack) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                            border = androidx.compose.foundation.BorderStroke(
+                                if (selectedPack) 2.dp else 1.dp,
+                                if (selectedPack) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                            )
+                        ) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text(pack.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                    if (selectedPack) Text("SELECTED", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                }
+                                Text(pack.tagline, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("${pack.layout.name.replace('_', ' ')}  ·  ${pack.font.name.replace('_', ' ')}  ·  ${pack.actionStyle.name.replace('_', ' ')}",
+                                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                    }
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
