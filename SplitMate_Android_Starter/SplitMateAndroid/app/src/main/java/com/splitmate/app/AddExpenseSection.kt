@@ -249,14 +249,25 @@ fun AddExpenseSection(
             }
         )
 
-        Button(
-            enabled = !busy && canSubmit,
-            onClick = { showSubmitConfirmation = true },
-            modifier = Modifier.fillMaxWidth().height(54.dp),
-            shape = MaterialTheme.shapes.large
-        ) {
-            if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-            else Text("＋  Save expense", style = MaterialTheme.typography.titleMedium)
+        if (pack.actionStyle == PackActionStyle.INLINE_TEXT_LINKS) {
+            TextButton(
+                enabled = !busy && canSubmit,
+                onClick = { showSubmitConfirmation = true },
+                modifier = Modifier.fillMaxWidth().height(50.dp)
+            ) {
+                if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                else Text("[ SAVE EXPENSE ]", style = MaterialTheme.typography.titleMedium)
+            }
+        } else {
+            Button(
+                enabled = !busy && canSubmit,
+                onClick = { showSubmitConfirmation = true },
+                modifier = Modifier.fillMaxWidth().height(54.dp),
+                shape = MaterialTheme.shapes.large
+            ) {
+                if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                else Text("＋  Save expense", style = MaterialTheme.typography.titleMedium)
+            }
         }
         Spacer(Modifier.height(12.dp))
     }
