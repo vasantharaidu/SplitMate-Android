@@ -28,6 +28,37 @@ class PanguChatRepository(private val db: FirebaseFirestore = FirebaseFirestore.
         }
         awaitClose { registration.remove() }
     }
+    fun observeGroupSpendPaise(groupId: String): Flow<Long> = callbackFlow {
+        var chatSpendPaise = 0L
+        var regularExpenseSpendPaise = 0L
+        fun emitTotal() {
+            val total = runCatching { Math.addExact(chatSpendPaise, regularExpenseSpendPaise) }
+                .getOrElse { Long.MAX_VALUE }
+            trySend(total)
+        }
+        val groupRegistration = groupRef(groupId).addSnapshotListener { snapshot, error ->
+            if (error != null) { close(error); return@addSnapshotListener }
+            if (snapshot != null && snapshot.exists()) {
+                chatSpendPaise = snapshot.getLong("totalSpendPaise") ?: 0L
+                emitTotal()
+            }
+        }
+        val expenseRegistration = groupRef(groupId).collection("expenses")
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) { close(error); return@addSnapshotListener }
+                if (snapshot != null) {
+                    regularExpenseSpendPaise = snapshot.documents.fold(0L) { total, document ->
+                        val amountRupees = (document.get("amount") as? Number)?.toDouble() ?: 0.0
+                        Math.addExact(total, (amountRupees * 100.0).toLong())
+                    }
+                    emitTotal()
+                }
+            }
+        awaitClose {
+            groupRegistration.remove()
+            expenseRegistration.remove()
+        }
+    }
 
     suspend fun getMessagesPaginated(
         groupId: String, limit: Long = 20L, lastDocument: DocumentSnapshot? = null
