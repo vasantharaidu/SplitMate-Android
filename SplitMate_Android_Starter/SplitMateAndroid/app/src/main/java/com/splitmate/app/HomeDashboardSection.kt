@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Icon
@@ -127,18 +128,69 @@ fun HomeDashboardSection(
         }
 
         val netPosition = balances[currentUid] ?: 0.0
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            PanguExperienceMetric("Groups", groups.size.toString(), Modifier.weight(1f))
-            PanguExperienceMetric("Recorded spend", "₹${"%.0f".format(totalSpend)}", Modifier.weight(1.25f), MaterialTheme.colorScheme.tertiary)
+        if (layout == PanguLayoutStyle.BENTO_GRID) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PanguExperienceMetric("Groups", groups.size.toString(), Modifier.weight(1f))
+                PanguExperienceMetric("Recorded spend", "₹${"%.0f".format(totalSpend)}", Modifier.weight(1f), MaterialTheme.colorScheme.tertiary)
+            }
             PanguExperienceMetric(
                 if (netPosition < -0.01) "You owe" else "You are owed",
                 "₹${"%.0f".format(abs(netPosition))}",
-                Modifier.weight(1.15f),
+                Modifier.fillMaxWidth(),
                 if (netPosition < -0.01) Color(0xFFDC5656) else Color(0xFF087F5B)
             )
+        } else if (layout == PanguLayoutStyle.CHAT_FIRST_STREAM) {
+            Row(
+                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(18.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(if (netPosition < -0.01) "You owe" else "You are owed", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                Text("₹${"%.2f".format(abs(netPosition))}", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSecondaryContainer, fontWeight = FontWeight.Bold)
+            }
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PanguExperienceMetric("Groups", groups.size.toString(), Modifier.weight(1f))
+                PanguExperienceMetric("Recorded spend", "₹${"%.0f".format(totalSpend)}", Modifier.weight(1.25f), MaterialTheme.colorScheme.tertiary)
+                PanguExperienceMetric(
+                    if (netPosition < -0.01) "You owe" else "You are owed",
+                    "₹${"%.0f".format(abs(netPosition))}",
+                    Modifier.weight(1.15f),
+                    if (netPosition < -0.01) Color(0xFFDC5656) else Color(0xFF087F5B)
+                )
+            }
+        }
+
+        if (layout == PanguLayoutStyle.CHART_DASHBOARD) {
+            val ringProgress = (abs(yourBalance) / (totalSpend.coerceAtLeast(1.0))).toFloat().coerceIn(0.04f, 1f)
+            Row(
+                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(20.dp)).padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Box(Modifier.size(112.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(progress = { ringProgress }, modifier = Modifier.fillMaxWidth(), strokeWidth = 9.dp)
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("₹${"%.0f".format(abs(yourBalance))}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("NET", style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Balance health", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(if (yourBalance < -0.01) "Amount to settle" else if (yourBalance > 0.01) "Amount to receive" else "All settled", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Based on recorded shared expenses", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            val debtPlan = selectedGroup?.let { DebtSimplifier.suggestions(it.members, balances) }.orEmpty()
+            if (debtPlan.isNotEmpty()) {
+                Text("Who pays whom", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                debtPlan.forEach { debt ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("${debt.from.name}  →  ${debt.to.name}", style = MaterialTheme.typography.bodyMedium)
+                        Text("₹${"%.2f".format(debt.amount)}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
         }
 
         if (layout == PanguLayoutStyle.CHART_DASHBOARD && expenses.isNotEmpty()) {
