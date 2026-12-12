@@ -234,22 +234,27 @@ fun GroupActivitySection(
                 }
                 val detailToggle: @Composable () -> Unit = {
                     if (entry.details.isNotEmpty()) {
-                        Surface(
-                            onClick = { expanded = !expanded },
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                            shape = RoundedCornerShape(12.dp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                            Surface(
+                                onClick = { expanded = !expanded },
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                shape = RoundedCornerShape(12.dp)
                             ) {
-                                Text(
-                                    if (expanded) "Hide details" else "View details (${entry.details.size})",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Text(if (expanded) "−" else "+", color = MaterialTheme.colorScheme.primary)
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        if (expanded) "Hide details" else "View details (${entry.details.size})",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Text(if (expanded) "−" else "+", color = MaterialTheme.colorScheme.primary)
+                                }
                             }
                         }
                         if (expanded) detailContent()
