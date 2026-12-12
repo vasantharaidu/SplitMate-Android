@@ -40,6 +40,7 @@ fun GroupOverviewCard(
         PanguLayoutStyle.COLLAPSING_HERO_SHEET -> 30.dp
         PanguLayoutStyle.COMPACT_LEDGER -> 6.dp
         PanguLayoutStyle.SWIPE_DECK_RADIAL -> 32.dp
+        PanguLayoutStyle.CHAT_FIRST_STREAM -> 24.dp
     })
     val inset = if (layout == PanguLayoutStyle.COMPACT_LEDGER) 12.dp else 18.dp
     Card(
