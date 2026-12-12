@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -67,9 +68,19 @@ enum class PanguSkin(val displayName: String, val description: String) {
 }
 
 enum class PanguMotionMode(val displayName: String) {
-    STANDARD("Standard"),
-    GESTURAL_SWIPE("Gestural Swipe"),
-    TRAJECTORY_FLOW("Trajectory Flow")
+    SMOOTH_MINIMAL("Smooth Minimal"),
+    LIQUID_MOTION("Liquid Motion"),
+    DYNAMIC_GESTURE("Dynamic Gesture"),
+    PULSE_MOTION("Pulse Motion"),
+    INSTANT_RESPONSE("Instant Response")
+}
+
+enum class PanguAnimationIntensity(val displayName: String) {
+    SUBTLE("Subtle"), BALANCED("Balanced"), EXPRESSIVE("Expressive")
+}
+
+enum class PanguCopyLanguage(val displayName: String) {
+    ENGLISH("English"), TAMIL("Tamil"), TANGLISH("Tanglish"), MULTILINGUAL("English + Tamil + Tanglish")
 }
 
 enum class PanguLayoutMode(val displayName: String, val description: String) {
@@ -81,18 +92,23 @@ enum class PanguLayoutMode(val displayName: String, val description: String) {
 }
 
 enum class PanguPersona(val displayName: String) {
-    PROFESSIONAL_STANDARD("Standard"),
-    AI_DIPLOMAT("AI Diplomat"),
-    SPACE_BOUNTY("Space-Bounty"),
-    ZERO_CLICK_AUTOPILOT("Auto-Pilot"),
-    FRIENDSHIP_SHIELD("Friendship Shield")
+    FRIENDLY_COMPANION("Friendly Companion"),
+    PROFESSIONAL_ADVISOR("Professional Advisor"),
+    PLAYFUL_FRIEND("Playful Friend"),
+    SMART_ANALYST("Smart Analyst"),
+    CALM_MINIMALIST("Calm Minimalist"),
+    PREMIUM_CONCIERGE("Premium Concierge")
 }
 
 data class PanguThemeSettings(
     val skin: PanguSkin = PanguSkin.LIQUID_GLASS,
-    val motionMode: PanguMotionMode = PanguMotionMode.STANDARD,
-    val persona: PanguPersona = PanguPersona.PROFESSIONAL_STANDARD,
-    val layoutMode: PanguLayoutMode = PanguLayoutMode.BENTO_GRID
+    val motionMode: PanguMotionMode = PanguMotionMode.SMOOTH_MINIMAL,
+    val persona: PanguPersona = PanguPersona.FRIENDLY_COMPANION,
+    val layoutMode: PanguLayoutMode = PanguLayoutMode.BENTO_GRID,
+    val animationIntensity: PanguAnimationIntensity = PanguAnimationIntensity.EXPRESSIVE,
+    val hapticsEnabled: Boolean = true,
+    val copyLanguage: PanguCopyLanguage = PanguCopyLanguage.MULTILINGUAL,
+    val contextualSuggestions: Boolean = true
 )
 
 object PanguThemeSettingsStore {
@@ -100,6 +116,10 @@ object PanguThemeSettingsStore {
     private val motionKey = stringPreferencesKey("motion_mode")
     private val personaKey = stringPreferencesKey("copy_persona")
     private val layoutKey = stringPreferencesKey("layout_mode")
+    private val intensityKey = stringPreferencesKey("animation_intensity")
+    private val hapticsKey = booleanPreferencesKey("haptics_enabled")
+    private val languageKey = stringPreferencesKey("copy_language")
+    private val suggestionsKey = booleanPreferencesKey("contextual_suggestions")
 
     fun settings(context: Context): Flow<PanguThemeSettings> =
         context.panguThemeDataStore.data.map { preferences ->
@@ -108,14 +128,32 @@ object PanguThemeSettingsStore {
                     PanguSkin.entries.firstOrNull { it.name == value }
                 } ?: PanguSkin.LIQUID_GLASS,
                 motionMode = preferences[motionKey]?.let { value ->
-                    PanguMotionMode.entries.firstOrNull { it.name == value }
-                } ?: PanguMotionMode.STANDARD,
+                    PanguMotionMode.entries.firstOrNull { it.name == value } ?: when (value) {
+                        "GESTURAL_SWIPE" -> PanguMotionMode.DYNAMIC_GESTURE
+                        "TRAJECTORY_FLOW" -> PanguMotionMode.PULSE_MOTION
+                        else -> PanguMotionMode.SMOOTH_MINIMAL
+                    }
+                } ?: PanguMotionMode.SMOOTH_MINIMAL,
                 persona = preferences[personaKey]?.let { value ->
-                    PanguPersona.entries.firstOrNull { it.name == value }
-                } ?: PanguPersona.PROFESSIONAL_STANDARD,
+                    PanguPersona.entries.firstOrNull { it.name == value } ?: when (value) {
+                        "AI_DIPLOMAT" -> PanguPersona.PROFESSIONAL_ADVISOR
+                        "SPACE_BOUNTY" -> PanguPersona.PLAYFUL_FRIEND
+                        "ZERO_CLICK_AUTOPILOT" -> PanguPersona.SMART_ANALYST
+                        "FRIENDSHIP_SHIELD" -> PanguPersona.CALM_MINIMALIST
+                        else -> PanguPersona.FRIENDLY_COMPANION
+                    }
+                } ?: PanguPersona.FRIENDLY_COMPANION,
                 layoutMode = preferences[layoutKey]?.let { value ->
                     PanguLayoutMode.entries.firstOrNull { it.name == value }
-                } ?: PanguLayoutMode.BENTO_GRID
+                } ?: PanguLayoutMode.BENTO_GRID,
+                animationIntensity = preferences[intensityKey]?.let { value ->
+                    PanguAnimationIntensity.entries.firstOrNull { it.name == value }
+                } ?: PanguAnimationIntensity.EXPRESSIVE,
+                hapticsEnabled = preferences[hapticsKey] ?: true,
+                copyLanguage = preferences[languageKey]?.let { value ->
+                    PanguCopyLanguage.entries.firstOrNull { it.name == value }
+                } ?: PanguCopyLanguage.MULTILINGUAL,
+                contextualSuggestions = preferences[suggestionsKey] ?: true
             )
         }
 
@@ -133,6 +171,19 @@ object PanguThemeSettingsStore {
 
     suspend fun saveLayoutMode(context: Context, mode: PanguLayoutMode) {
         context.panguThemeDataStore.edit { it[layoutKey] = mode.name }
+    }
+
+    suspend fun saveExperienceSettings(context: Context, settings: PanguThemeSettings) {
+        context.panguThemeDataStore.edit { preferences ->
+            preferences[skinKey] = settings.skin.name
+            preferences[motionKey] = settings.motionMode.name
+            preferences[personaKey] = settings.persona.name
+            preferences[layoutKey] = settings.layoutMode.name
+            preferences[intensityKey] = settings.animationIntensity.name
+            preferences[hapticsKey] = settings.hapticsEnabled
+            preferences[languageKey] = settings.copyLanguage.name
+            preferences[suggestionsKey] = settings.contextualSuggestions
+        }
     }
 }
 
@@ -234,12 +285,12 @@ fun ThemeStudioScreen(
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            StudioSectionTitle("Visual skins", "15 styles · tap a phone to preview and apply")
+            StudioSectionTitle("Visual skins", "10 launch styles · 5 more themes planned")
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                PanguSkin.entries.forEach { skin ->
+                PanguSkin.entries.take(10).forEach { skin ->
                     SkinPreviewCard(
                         skin = skin,
                         selected = settings.skin == skin,
@@ -286,9 +337,11 @@ fun ThemeStudioScreen(
             )
             Text(
                 when (settings.motionMode) {
-                    PanguMotionMode.STANDARD -> "Crisp transitions and steady balance updates."
-                    PanguMotionMode.GESTURAL_SWIPE -> "Swipe-oriented cards and interactive split gestures."
-                    PanguMotionMode.TRAJECTORY_FLOW -> "Animated debt routes and receipt-to-member flows."
+                    PanguMotionMode.SMOOTH_MINIMAL -> "Gentle transitions and clear, steady feedback."
+                    PanguMotionMode.LIQUID_MOTION -> "Fluid spring transitions and soft card movement."
+                    PanguMotionMode.DYNAMIC_GESTURE -> "Gesture-led cards with accessible tap alternatives."
+                    PanguMotionMode.PULSE_MOTION -> "Expressive activity and progress feedback."
+                    PanguMotionMode.INSTANT_RESPONSE -> "Fast feedback with no decorative movement."
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -568,11 +621,12 @@ private fun <T> StudioSegmentedSelector(
 @Composable
 private fun ReminderPreviewBubble(persona: PanguPersona, palette: StudioPalette) {
     val message = when (persona) {
-        PanguPersona.PROFESSIONAL_STANDARD -> "Hi! A friendly reminder to settle your ₹450 group payment when you get a moment."
-        PanguPersona.AI_DIPLOMAT -> "A gentle diplomatic ping: ₹450 is still pending. Friendship Health Meter: 94%. No pressure!"
-        PanguPersona.SPACE_BOUNTY -> "⚠ Wanted in 3 Sectors. ₹450 Black Hole Debt detected. Deploy Photon Nudge!"
-        PanguPersona.ZERO_CLICK_AUTOPILOT -> "Auto-Pilot Active: ₹450 settlement identified. Tap to complete the UPI transfer."
-        PanguPersona.FRIENDSHIP_SHIELD -> "Tiny ₹450 reminder. Drama Level: 0.0%. Friendship remains fully protected."
+        PanguPersona.FRIENDLY_COMPANION -> "A friendly reminder: ₹450 is pending whenever you're ready."
+        PanguPersona.PROFESSIONAL_ADVISOR -> "Your outstanding group balance is ₹450."
+        PanguPersona.PLAYFUL_FRIEND -> "One little ₹450 settlement to wrap things up!"
+        PanguPersona.SMART_ANALYST -> "₹450 remains outstanding. Review the settlement details."
+        PanguPersona.CALM_MINIMALIST -> "₹450 pending."
+        PanguPersona.PREMIUM_CONCIERGE -> "A settlement of ₹450 awaits your attention."
     }
     Surface(
         modifier = Modifier.fillMaxWidth(),
