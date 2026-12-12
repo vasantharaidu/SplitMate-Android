@@ -46,10 +46,11 @@ fun GroupsSection(
         PanguLayoutStyle.COLLAPSING_HERO_SHEET -> 28.dp
         PanguLayoutStyle.COMPACT_LEDGER -> 6.dp
         PanguLayoutStyle.SWIPE_DECK_RADIAL -> 30.dp
+        PanguLayoutStyle.CHAT_FIRST_STREAM -> 22.dp
     }
     val groupInset = if (layout == PanguLayoutStyle.COMPACT_LEDGER) 11.dp else 16.dp
     Text("Your groups", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
-    Text(when (layout) { PanguLayoutStyle.BENTO_GRID -> "Your shared spaces, arranged at a glance."; PanguLayoutStyle.CHART_DASHBOARD -> "Track the activity and scale of every shared space."; PanguLayoutStyle.COLLAPSING_HERO_SHEET -> "Everything your group is sharing, together."; PanguLayoutStyle.COMPACT_LEDGER -> "A concise register of your shared spaces."; PanguLayoutStyle.SWIPE_DECK_RADIAL -> "Explore each shared space and jump back in." }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(when (layout) { PanguLayoutStyle.BENTO_GRID -> "Your shared spaces, arranged at a glance."; PanguLayoutStyle.CHART_DASHBOARD -> "Track the activity and scale of every shared space."; PanguLayoutStyle.COLLAPSING_HERO_SHEET -> "Everything your group is sharing, together."; PanguLayoutStyle.COMPACT_LEDGER -> "A concise register of your shared spaces."; PanguLayoutStyle.SWIPE_DECK_RADIAL -> "Explore each shared space and jump back in."; PanguLayoutStyle.CHAT_FIRST_STREAM -> "Your groups, threaded like a conversation." }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Button(
         onClick = onCreateGroup,
         enabled = !loading && !isSubmitting,
