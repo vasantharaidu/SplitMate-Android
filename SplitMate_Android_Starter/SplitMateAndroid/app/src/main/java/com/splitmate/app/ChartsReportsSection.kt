@@ -30,6 +30,15 @@ fun ChartsReportsSection(
     expenses: List<Expense>,
     onExportReports: () -> Unit
 ) {
+    val layout = LocalPanguExperience.current.layoutStyle
+    val reportRadius = when (layout) {
+        PanguLayoutStyle.BENTO_GRID -> 24.dp
+        PanguLayoutStyle.CHART_DASHBOARD -> 12.dp
+        PanguLayoutStyle.COLLAPSING_HERO_SHEET -> 28.dp
+        PanguLayoutStyle.COMPACT_LEDGER -> 4.dp
+        PanguLayoutStyle.SWIPE_DECK_RADIAL -> 30.dp
+    }
+    val reportInset = if (layout == PanguLayoutStyle.COMPACT_LEDGER) 10.dp else 16.dp
     val categoryTotals = expenses.groupBy { it.category }
         .mapValues { entry -> entry.value.sumOf { it.amount } }
         .toList()
@@ -40,11 +49,11 @@ fun ChartsReportsSection(
         Color(0xFF0B8F70), Color(0xFFD97706), Color(0xFFDB2777)
     )
 
-    Text("Charts & reports", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
+    Text(if (layout == PanguLayoutStyle.COMPACT_LEDGER) "Report ledger" else if (layout == PanguLayoutStyle.CHART_DASHBOARD) "Analytics dashboard" else "Charts & reports", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
     Card(
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = Color(0xFF1D4ED8)),
-        shape = RoundedCornerShape(26.dp)
+        shape = RoundedCornerShape(reportRadius)
     ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("TOTAL GROUP SPENDING", style = MaterialTheme.typography.labelMedium, color = Color(0xFFDBEAFE))
@@ -53,8 +62,8 @@ fun ChartsReportsSection(
         }
     }
 
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(reportRadius), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.padding(reportInset), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Category breakdown", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
             if (categoryTotals.isEmpty()) Text("Add an expense to see category insights.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             categoryTotals.forEachIndexed { index, (name, value) ->
