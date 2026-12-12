@@ -9,6 +9,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import android.provider.Settings
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.offset
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,12 +29,19 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 fun Modifier.panguItemEntrance(index: Int): Modifier = composed {
-    val spec = LocalPanguExperience.current.motionSpec
-    val delay = (index.coerceAtLeast(0) * 42).coerceAtMost(360)
+    val experience = LocalPanguExperience.current
+    val spec = experience.motionSpec
+    val context = LocalContext.current
+    val systemMotionEnabled = runCatching {
+        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
+    }.getOrDefault(true)
+    val motionEnabled = systemMotionEnabled && experience.animationIntensity != PanguAnimationIntensity.SUBTLE &&
+        experience.interactionMode != PanguMotionMode.INSTANT_RESPONSE
+    val delay = if (motionEnabled) (index.coerceAtLeast(0) * 42).coerceAtMost(360) else 0
     val target = 1f
     val alpha by animateFloatAsState(
         targetValue = target,
-        animationSpec = when (spec) {
+        animationSpec = if (!motionEnabled) tween(0) else when (spec) {
             PanguMotionSpec.CRISP_EDITORIAL_SNAP -> tween(120, delayMillis = 0)
             PanguMotionSpec.PULSE_TELEMETRY -> tween(420, delayMillis = delay)
             else -> spring(dampingRatio = 0.78f, stiffness = 420f)
@@ -40,7 +49,7 @@ fun Modifier.panguItemEntrance(index: Int): Modifier = composed {
     )
     val scale by animateFloatAsState(
         targetValue = 1f,
-        animationSpec = if (spec == PanguMotionSpec.FLUID_SPRING) spring(dampingRatio = 0.62f, stiffness = 360f) else tween(120),
+        animationSpec = if (!motionEnabled) tween(0) else if (spec == PanguMotionSpec.FLUID_SPRING) spring(dampingRatio = if (experience.animationIntensity == PanguAnimationIntensity.EXPRESSIVE) 0.55f else 0.72f, stiffness = 360f) else tween(120),
         label = "panguItemScale"
     )
     val slide = when (spec) {
