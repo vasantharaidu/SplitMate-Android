@@ -128,7 +128,7 @@ class MainActivity : ComponentActivity() {
                 WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightNavigationBars = !darkTheme
             }
             val activePack = PanguThemePacks.byId(themeSettings.packId)
-            val colors = panguMaterialColorScheme(themeSettings.skin)
+            val colors = panguPackColorScheme(activePack)
             MaterialTheme(
                 colorScheme = colors,
                 typography = activePack.typography,
