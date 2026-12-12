@@ -689,7 +689,13 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                         group = g,
                         expenses = expenses,
                         settlements = settlements,
-                        balances = balances
+                        balances = balances,
+                        members = settlementMembers,
+                        currentUid = uid,
+                        onOpenSettleUp = {
+                            groupSection = "Activity"
+                            activitySection = "Settle up"
+                        }
                     )
                     }
                     ScrollableTabRow(
