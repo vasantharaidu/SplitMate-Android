@@ -49,6 +49,7 @@ fun GroupActivitySection(
     settlements: List<Settlement>,
     members: List<Friend>
 ) {
+    val layout = LocalPanguExperience.current.layoutStyle
     val dateTimeFormat = remember { SimpleDateFormat("dd MMM yyyy • hh:mm a", Locale.getDefault()) }
     val dateFormat = remember { SimpleDateFormat("dd MMM yyyy", Locale.getDefault()) }
     val memberNames = remember(members) { members.associate { it.uid to it.name }.filterValues { it.isNotBlank() } }
@@ -217,9 +218,24 @@ fun GroupActivitySection(
                 }
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                    shape = RoundedCornerShape(
+                        when (layout) {
+                            PanguLayoutStyle.COMPACT_LEDGER -> 0.dp
+                            PanguLayoutStyle.CHAT_FIRST_STREAM -> 26.dp
+                            PanguLayoutStyle.CHART_DASHBOARD -> 12.dp
+                            else -> 20.dp
+                        }
+                    ),
+                    colors = CardDefaults.cardColors(
+                        containerColor = when (layout) {
+                            PanguLayoutStyle.COMPACT_LEDGER -> Color.Transparent
+                            PanguLayoutStyle.CHAT_FIRST_STREAM -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
+                            else -> MaterialTheme.colorScheme.surface
+                        }
+                    ),
+                    elevation = CardDefaults.cardElevation(
+                        defaultElevation = if (layout == PanguLayoutStyle.COMPACT_LEDGER) 0.dp else 1.dp
+                    )
                 ) {
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(14.dp),
