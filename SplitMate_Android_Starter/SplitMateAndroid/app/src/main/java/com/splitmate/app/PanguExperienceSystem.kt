@@ -71,7 +71,7 @@ val LocalPanguExperience = staticCompositionLocalOf {
             Color(0xFF202D40), 1f, Brush.linearGradient(listOf(Color(0x66FFFFFF), Color(0x3322D3EE))),
             20f, false, Color(0xFF22D3EE), Color.White
         ),
-        typography = panguTypography(FontFamily.SansSerif),
+        typography = panguTypographyForSkin(PanguSkin.CLEAN_LIGHT_BENTO),
         persona = PanguPersona.FRIENDLY_COMPANION
     )
 }
