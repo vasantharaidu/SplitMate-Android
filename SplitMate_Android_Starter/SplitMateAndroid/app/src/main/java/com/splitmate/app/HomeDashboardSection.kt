@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -76,6 +78,8 @@ fun HomeDashboardSection(
     val greeting = if (hour < 12) "morning" else if (hour < 17) "afternoon" else "evening"
     val totalSpend = expenses.sumOf { it.amount }
     val yourBalance = balances[currentUid] ?: 0.0
+    val deckState = rememberLazyListState()
+    val deckFling = rememberSnapFlingBehavior(lazyListState = deckState)
 
     Column(verticalArrangement = Arrangement.spacedBy(sectionGap), modifier = Modifier.fillMaxWidth()) {
         Text(
@@ -323,11 +327,26 @@ fun HomeDashboardSection(
                 TextButton(onClick = onViewGroups) { Text("See all") }
             }
             if (layout == PanguLayoutStyle.SWIPE_DECK_RADIAL || layout == PanguLayoutStyle.CHAT_FIRST_STREAM) {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(end = 8.dp)) {
+                Text(
+                    "SWIPE TO EXPLORE  •  ${groups.size} GROUPS",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.Bold
+                )
+                LazyRow(
+                    state = deckState,
+                    flingBehavior = deckFling,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    contentPadding = PaddingValues(horizontal = 4.dp)
+                ) {
                     items(groups.take(3), key = { it.id }) { group ->
-                        RecentGroupDeckCard(group, heroRadius, onOpenGroup, Modifier.width(280.dp))
+                        RecentGroupDeckCard(group, heroRadius, onOpenGroup, Modifier.width(292.dp))
                     }
                 }
+                PanguSwipeDeckIndicator(
+                    count = groups.take(3).size,
+                    selectedIndex = deckState.firstVisibleItemIndex.coerceIn(0, (groups.take(3).size - 1).coerceAtLeast(0))
+                )
             } else {
                 groups.take(3).forEach { group ->
                     RecentGroupDeckCard(group, heroRadius, onOpenGroup, Modifier.fillMaxWidth())
