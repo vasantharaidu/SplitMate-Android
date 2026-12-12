@@ -696,7 +696,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                         enabled = !busy,
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Leave this group", color = MaterialTheme.colorScheme.error) }
-                    if (groupSection != "Chat") GroupOverviewCard(
+                    if (groupSection == "Overview") GroupOverviewCard(
                         group = g,
                         expenses = expenses,
                         settlements = settlements,
@@ -704,12 +704,12 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                     )
                     }
                     ScrollableTabRow(
-                        selectedTabIndex = listOf("Overview", "Activity", "Members", "Chat").indexOf(groupSection).coerceAtLeast(0),
+                        selectedTabIndex = listOf("Overview", "Activity", "Member", "Chat", "Chart").indexOf(groupSection).coerceAtLeast(0),
                         edgePadding = 0.dp,
                         containerColor = Color.Transparent,
                         contentColor = MaterialTheme.colorScheme.primary
                     ) {
-                        listOf("Overview", "Activity", "Members", "Chat").forEach { section ->
+                        listOf("Overview", "Activity", "Member", "Chat", "Chart").forEach { section ->
                             Tab(
                                 selected = groupSection == section,
                                 onClick = {
@@ -750,6 +750,13 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                         }
                     }
                     Spacer(Modifier.height(6.dp))
+                    if (groupSection == "Chart") {
+                        ChartsReportsSection(
+                            group = g,
+                            expenses = expenses,
+                            onExportReports = { page = Page.EXPORT }
+                        )
+                    }
                     if (groupSection == "Chat") {
                         val chatViewModel = remember(g.id, uid) {
                             PanguChatViewModel(
@@ -820,7 +827,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
                             }
                         )
                     }
-                    if (groupSection == "Members") {
+                    if (groupSection == "Member") {
                         GroupMembersSection(
                             group = g,
                             currentUid = uid,
