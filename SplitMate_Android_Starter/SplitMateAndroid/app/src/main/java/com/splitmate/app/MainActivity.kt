@@ -108,7 +108,7 @@ class MainActivity : ComponentActivity() {
         // Keep system status/navigation bars in their own inset areas while Compose draws edge-to-edge.
         WindowCompat.setDecorFitsSystemWindows(window, false)
         invite.value = intent?.data?.getQueryParameter("code")
-        notificationGroup.value = intent?.data?.takeIf { it.scheme == "pangu" && it.host == "group" }?.lastPathSegment
+        notificationGroup.value = intent?.data?.takeIf { it.scheme == "pangu" && it.host == "group" }?.lastPathSegment ?: intent?.getStringExtra("groupId")
         FirebaseApp.initializeApp(this)
         PanguChatRepository.configurePersistentCache()
         setContent {
@@ -147,7 +147,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent); setIntent(intent)
         invite.value = intent.data?.getQueryParameter("code")
-        notificationGroup.value = intent.data?.takeIf { it.scheme == "pangu" && it.host == "group" }?.lastPathSegment
+        notificationGroup.value = intent.data?.takeIf { it.scheme == "pangu" && it.host == "group" }?.lastPathSegment ?: intent.getStringExtra("groupId")
     }
 }
 
@@ -448,7 +448,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, notificationGroupFlow: Mutab
         val targetId = notificationGroupId
         if (!targetId.isNullOrBlank() && groups.isNotEmpty()) {
             val target = groups.firstOrNull { it.id == targetId }
-            if (target != null) openGroup(target) else message = "This group is unavailable for the signed-in account."
+            if (target != null) { openGroup(target); groupSection = "Chat" } else message = "This group is unavailable for the signed-in account."
             notificationGroupFlow.value = null
         }
     }
