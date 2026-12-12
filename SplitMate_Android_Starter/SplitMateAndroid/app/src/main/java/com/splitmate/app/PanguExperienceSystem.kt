@@ -103,12 +103,13 @@ fun panguExperienceFor(settings: PanguThemeSettings): PanguExperience {
         PanguSkin.PLAYFUL_NEO_BRUTALIST, PanguSkin.SOFT_PASTEL_ELEVATED, PanguSkin.FRIENDLY_CANVAS -> FontFamily.Cursive
         else -> FontFamily.SansSerif
     }
-    val layout = when (settings.layoutMode) {
-        PanguLayoutMode.BENTO_GRID -> PanguLayoutStyle.BENTO_GRID
-        PanguLayoutMode.CHART_DASHBOARD -> PanguLayoutStyle.CHART_DASHBOARD
-        PanguLayoutMode.HERO_SHEET -> PanguLayoutStyle.COLLAPSING_HERO_SHEET
-        PanguLayoutMode.COMPACT_LEDGER -> PanguLayoutStyle.COMPACT_LEDGER
-        PanguLayoutMode.SWIPE_DECK -> PanguLayoutStyle.SWIPE_DECK_RADIAL
+    val pack = PanguThemePacks.byId(settings.packId)
+    val layout = when (pack.layout) {
+        PackLayout.BENTO_GRID -> PanguLayoutStyle.BENTO_GRID
+        PackLayout.CARDLESS_LEDGER -> PanguLayoutStyle.COMPACT_LEDGER
+        PackLayout.CHART_FLOW_DASHBOARD -> PanguLayoutStyle.CHART_DASHBOARD
+        PackLayout.COLLAPSING_HERO_SHEET -> PanguLayoutStyle.COLLAPSING_HERO_SHEET
+        PackLayout.CHAT_FIRST_STREAM -> PanguLayoutStyle.SWIPE_DECK_RADIAL
     }
     val motion = when (settings.motionMode) {
         PanguMotionMode.SMOOTH_MINIMAL, PanguMotionMode.LIQUID_MOTION -> PanguMotionSpec.FLUID_SPRING
@@ -127,12 +128,16 @@ fun panguExperienceFor(settings: PanguThemeSettings): PanguExperience {
     return PanguExperience(
         layout, motion, nav,
         PanguDesignTokens(
-            Brush.verticalGradient(listOf(palette[0], palette[1], palette[0])),
-            palette[1], if (skin in setOf(PanguSkin.SWISS_EDITORIAL, PanguSkin.EDITORIAL_LEDGER, PanguSkin.ORGANIC_SAGE_MINIMAL)) 1f else 1.25f,
-            Brush.linearGradient(listOf(palette[3], palette[2])), if (skin in setOf(PanguSkin.SWISS_EDITORIAL, PanguSkin.EDITORIAL_LEDGER)) 4f else if (skin == PanguSkin.PLAYFUL_NEO_BRUTALIST) 10f else 20f,
-            skin == PanguSkin.PLAYFUL_NEO_BRUTALIST, palette[2], if (light) Color(0xFF18212B) else Color.White
+            pack.surfaces.backgroundBrush,
+            pack.surfaces.surface,
+            pack.surfaces.borderWidthDp,
+            Brush.linearGradient(listOf(pack.surfaces.border, pack.surfaces.accent)),
+            pack.surfaces.cornerRadiusDp,
+            pack.surfaces.shadowElevationDp > 0f,
+            pack.surfaces.accent,
+            pack.surfaces.onBackground
         ),
-        panguTypography(font),
+        pack.typography,
         persona,
         settings.motionMode,
         settings.animationIntensity,
