@@ -329,7 +329,30 @@ fun ThemeStudioScreen(
                     PanguThemePacks.all.forEach { pack ->
                         val selectedPack = draft.packId == pack.id
                         Surface(
-                            modifier = Modifier.fillMaxWidth().clickable { draft = draft.copy(packId = pack.id) },
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                draft = draft.copy(
+                                    packId = pack.id,
+                                    skin = when (pack.id) {
+                                        "clean_light_bento" -> PanguSkin.CLEAN_LIGHT_BENTO
+                                        "neo_bank_dark" -> PanguSkin.NEO_BANK_DARK
+                                        "vibrant_gradient" -> PanguSkin.VIBRANT_GRADIENT_HERO
+                                        "swiss_editorial" -> PanguSkin.SWISS_EDITORIAL
+                                        "soft_pastel" -> PanguSkin.SOFT_PASTEL_ELEVATED
+                                        "playful_neo_brutalist" -> PanguSkin.PLAYFUL_NEO_BRUTALIST
+                                        "cyberpunk_hud", "cyberpunk_neon" -> PanguSkin.CYBERPUNK_NEON_TECH
+                                        "organic_sage" -> PanguSkin.ORGANIC_SAGE_MINIMAL
+                                        "luxury_obsidian" -> PanguSkin.PREMIUM_LUXURY_OBSIDIAN
+                                        else -> PanguSkin.LIQUID_GLASS
+                                    },
+                                    layoutMode = when (pack.layout) {
+                                        PackLayout.BENTO_GRID -> PanguLayoutMode.BENTO_GRID
+                                        PackLayout.CARDLESS_LEDGER -> PanguLayoutMode.COMPACT_LEDGER
+                                        PackLayout.CHART_FLOW_DASHBOARD -> PanguLayoutMode.CHART_DASHBOARD
+                                        PackLayout.COLLAPSING_HERO_SHEET -> PanguLayoutMode.HERO_SHEET
+                                        PackLayout.CHAT_FIRST_STREAM -> PanguLayoutMode.SWIPE_DECK
+                                    }
+                                )
+                            },
                             shape = RoundedCornerShape(16.dp),
                             color = if (selectedPack) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
                             border = androidx.compose.foundation.BorderStroke(
