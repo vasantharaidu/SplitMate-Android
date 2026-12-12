@@ -127,14 +127,24 @@ class MainActivity : ComponentActivity() {
                 WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = !darkTheme
                 WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightNavigationBars = !darkTheme
             }
+            val activePack = PanguThemePacks.byId(themeSettings.packId)
             val colors = panguMaterialColorScheme(themeSettings.skin)
             MaterialTheme(
                 colorScheme = colors,
+                typography = activePack.typography,
                 shapes = Shapes(small = RoundedCornerShape(12.dp), medium = RoundedCornerShape(18.dp), large = RoundedCornerShape(24.dp), extraLarge = RoundedCornerShape(30.dp))
             ) {
-                PanguEntry(invite, themeMode) { mode ->
-                    themeMode = mode
-                    preferences.edit().putString("theme_mode", mode).apply()
+                androidx.compose.animation.AnimatedContent(
+                    targetState = activePack.id,
+                    label = "pangu-theme-pack-transition"
+                ) { packId ->
+                    val pack = PanguThemePacks.byId(packId)
+                    androidx.compose.runtime.CompositionLocalProvider(LocalPanguPack provides pack) {
+                        PanguEntry(invite, themeMode) { mode ->
+                            themeMode = mode
+                            preferences.edit().putString("theme_mode", mode).apply()
+                        }
+                    }
                 }
             }
         }
