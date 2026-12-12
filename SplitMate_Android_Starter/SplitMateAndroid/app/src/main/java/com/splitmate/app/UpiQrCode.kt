@@ -18,14 +18,33 @@ import com.google.zxing.MultiFormatWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
+import java.util.Locale
 
 internal object UpiQrCode {
-    fun paymentUri(upiId: String, payeeName: String): String {
+    fun paymentUri(
+        upiId: String,
+        payeeName: String,
+        amountPaise: Long? = null,
+        note: String = "Pangu group settlement"
+    ): String {
         require(upiId.matches(Regex("^[A-Za-z0-9._-]{2,256}@[A-Za-z0-9.-]{2,64}$"))) {
             "A valid UPI ID is required to create a payment QR."
         }
+        require(amountPaise == null || amountPaise > 0L) {
+            "A positive payment amount is required."
+        }
         fun encode(value: String) = URLEncoder.encode(value, StandardCharsets.UTF_8.toString())
-        return "upi://pay?pa=${encode(upiId)}&pn=${encode(payeeName.trim().take(80))}&cu=INR"
+        val parameters = mutableListOf(
+            "pa=${encode(upiId)}",
+            "pn=${encode(payeeName.trim().take(80))}"
+        )
+        if (amountPaise != null) {
+            val amount = String.format(Locale.US, "%.2f", amountPaise / 100.0)
+            parameters += "am=${encode(amount)}"
+            parameters += "tn=${encode(note.trim().take(50))}"
+        }
+        parameters += "cu=INR"
+        return "upi://pay?${parameters.joinToString("&")}"
     }
 
     fun bitmap(payload: String, size: Int = 720): Bitmap {

@@ -25,7 +25,7 @@ data class PanguThemePack(
     val id: String, val name: String, val tagline: String, val layout: PackLayout,
     val actionStyle: PackActionStyle, val typography: Typography, val font: PanguPackFont,
     val surfaces: PanguPackSurfaces,
-    val formatNudge: (memberName: String, amount: Double, upiId: String) -> String
+    val formatNudge: (memberName: String, amount: Double, upiId: String, payeeName: String) -> String
 )
 
 private fun packTypography(font: FontFamily, condensed: Boolean = false): Typography {
@@ -47,10 +47,16 @@ private fun packTypography(font: FontFamily, condensed: Boolean = false): Typogr
     )
 }
 
-private fun nudge(name: String, amount: Double, upi: String, tone: String = "friendly"): String {
+private fun nudge(name: String, amount: Double, upi: String, payeeName: String, tone: String = "friendly"): String {
     val money = "₹" + String.format(java.util.Locale("en", "IN"), "%,.2f", amount)
     val member = name.trim().ifBlank { "there" }
-    val payment = upi.trim().takeIf { it.isNotBlank() }?.let { " UPI ID: $it." }.orEmpty()
+    val amountPaise = kotlin.math.round(amount * 100.0).toLong()
+    val payment = upi.trim().takeIf { it.isNotBlank() }?.let { vpa ->
+        runCatching {
+            val exactAmountUri = UpiQrCode.paymentUri(vpa, payeeName, amountPaise)
+            "\\nPay exactly $money to ${payeeName.ifBlank { "your group member" }} using this UPI link:\\n$exactAmountUri"
+        }.getOrElse { "\\nUPI ID: $vpa (enter the exact amount $money)." }
+    }.orEmpty()
     return when (tone) {
         "diplomat" -> "Hello $member, a friendly reminder that $money is pending for our shared expense. Please settle it whenever convenient.$payment Thank you."
         "playful" -> "Hey $member! Our shared tab says $money is still pending. Let's close the loop when you get a moment!$payment"
@@ -72,14 +78,14 @@ object PanguThemePacks {
     private val playful = packTypography(FontFamily.Cursive)
 
     val all = listOf(
-        PanguThemePack("liquid_glass", "Liquid Glass", "Frosted depth with fluid balance cards", PackLayout.BENTO_GRID, PackActionStyle.STANDARD_PILLS, geometric, PanguPackFont.GEOMETRIC_SANS, packSurfaces(Color(0xFF0B1120), Color(0xCC202D40), Color(0xFF26384D), Color(0xFF22D3EE), Color.White, Color(0x667CEBFA), 24f, 12f)) { n,a,u -> nudge(n,a,u) },
-        PanguThemePack("clean_light_bento", "Clean Light Bento", "Bright, calm and highly scannable", PackLayout.BENTO_GRID, PackActionStyle.STANDARD_PILLS, condensed, PanguPackFont.CONDENSED_UPPERCASE, packSurfaces(Color(0xFFF5F8F7), Color.White, Color(0xFFEAF2EF), Color(0xFF167D62), Color(0xFF17231F), Color(0xFFD9E4DF), 20f, 3f)) { n,a,u -> nudge(n,a,u) },
-        PanguThemePack("swiss_editorial", "Swiss Editorial", "Paper-like ledger with typographic precision", PackLayout.CARDLESS_LEDGER, PackActionStyle.INLINE_TEXT_LINKS, editorial, PanguPackFont.EDITORIAL_SERIF, packSurfaces(Color(0xFFF1EFE9), Color(0xFFF1EFE9), Color(0xFFE8E4DA), Color(0xFF1E2924), Color(0xFF20211F), Color(0xFFB9B5AA), 4f, 0f)) { n,a,u -> nudge(n,a,u) },
-        PanguThemePack("dynamic_gestural", "Dynamic Gestural", "Motion-led cards and tactile actions", PackLayout.CHAT_FIRST_STREAM, PackActionStyle.SWIPE_AND_RADIAL_DIAL, geometric, PanguPackFont.GEOMETRIC_SANS, packSurfaces(Color(0xFF10162A), Color(0xFF1B2946), Color(0xFF24395C), Color(0xFF54D9F2), Color(0xFFF5FAFF), Color(0xFF45618E), 28f, 8f)) { n,a,u -> nudge(n,a,u,"playful") },
-        PanguThemePack("cyberpunk_hud", "Cyberpunk HUD", "Terminal precision with live telemetry", PackLayout.CHART_FLOW_DASHBOARD, PackActionStyle.SLIDERS_AND_KEYPAD, terminal, PanguPackFont.MONOSPACE_TERMINAL, packSurfaces(Color(0xFF050A12), Color(0xFF0E1B29), Color(0xFF142638), Color(0xFF00F5D4), Color(0xFFE9FFFF), Color(0xFF00BFA8), 10f, 0f, 1.5f)) { n,a,u -> nudge(n,a,u) },
-        PanguThemePack("playful_neo_brutalist", "Playful Neo-Brutalist", "Bold blocks, friendly type and direct controls", PackLayout.BENTO_GRID, PackActionStyle.SLIDERS_AND_KEYPAD, playful, PanguPackFont.ROUNDED_PLAYFUL, packSurfaces(Color(0xFFFFF8E8), Color.White, Color(0xFFFFE7A3), Color(0xFF202020), Color(0xFF171717), Color(0xFF171717), 12f, 0f, 2f)) { n,a,u -> nudge(n,a,u,"playful") },
-        PanguThemePack("luxury_obsidian", "Luxury Obsidian", "Quiet premium surfaces with gold accents", PackLayout.COLLAPSING_HERO_SHEET, PackActionStyle.INLINE_TEXT_LINKS, editorial, PanguPackFont.EDITORIAL_SERIF, packSurfaces(Color(0xFF09090B), Color(0xFF141417), Color(0xFF1D1B18), Color(0xFFD4AF37), Color(0xFFF5EEDC), Color(0xFF6E5A2C), 18f, 6f)) { n,a,u -> nudge(n,a,u,"diplomat") },
-        PanguThemePack("ai_diplomat_chat", "AI Diplomat Chat", "Conversation-first settlements with considerate nudges", PackLayout.CHAT_FIRST_STREAM, PackActionStyle.ONE_TAP_CHAT_NUDGE, geometric, PanguPackFont.GEOMETRIC_SANS, packSurfaces(Color(0xFF101C25), Color(0xFF192B36), Color(0xFF203B47), Color(0xFF7ED6C1), Color(0xFFF0FAF7), Color(0xFF426B6B), 24f, 7f)) { n,a,u -> nudge(n,a,u,"diplomat") }
+        PanguThemePack("liquid_glass", "Liquid Glass", "Frosted depth with fluid balance cards", PackLayout.BENTO_GRID, PackActionStyle.STANDARD_PILLS, geometric, PanguPackFont.GEOMETRIC_SANS, packSurfaces(Color(0xFF0B1120), Color(0xCC202D40), Color(0xFF26384D), Color(0xFF22D3EE), Color.White, Color(0x667CEBFA), 24f, 12f)) { n,a,u,p -> nudge(n,a,u,p) },
+        PanguThemePack("clean_light_bento", "Clean Light Bento", "Bright, calm and highly scannable", PackLayout.BENTO_GRID, PackActionStyle.STANDARD_PILLS, condensed, PanguPackFont.CONDENSED_UPPERCASE, packSurfaces(Color(0xFFF5F8F7), Color.White, Color(0xFFEAF2EF), Color(0xFF167D62), Color(0xFF17231F), Color(0xFFD9E4DF), 20f, 3f)) { n,a,u,p -> nudge(n,a,u,p) },
+        PanguThemePack("swiss_editorial", "Swiss Editorial", "Paper-like ledger with typographic precision", PackLayout.CARDLESS_LEDGER, PackActionStyle.INLINE_TEXT_LINKS, editorial, PanguPackFont.EDITORIAL_SERIF, packSurfaces(Color(0xFFF1EFE9), Color(0xFFF1EFE9), Color(0xFFE8E4DA), Color(0xFF1E2924), Color(0xFF20211F), Color(0xFFB9B5AA), 4f, 0f)) { n,a,u,p -> nudge(n,a,u,p) },
+        PanguThemePack("dynamic_gestural", "Dynamic Gestural", "Motion-led cards and tactile actions", PackLayout.CHAT_FIRST_STREAM, PackActionStyle.SWIPE_AND_RADIAL_DIAL, geometric, PanguPackFont.GEOMETRIC_SANS, packSurfaces(Color(0xFF10162A), Color(0xFF1B2946), Color(0xFF24395C), Color(0xFF54D9F2), Color(0xFFF5FAFF), Color(0xFF45618E), 28f, 8f)) { n,a,u,p -> nudge(n,a,u,p,"playful") },
+        PanguThemePack("cyberpunk_hud", "Cyberpunk HUD", "Terminal precision with live telemetry", PackLayout.CHART_FLOW_DASHBOARD, PackActionStyle.SLIDERS_AND_KEYPAD, terminal, PanguPackFont.MONOSPACE_TERMINAL, packSurfaces(Color(0xFF050A12), Color(0xFF0E1B29), Color(0xFF142638), Color(0xFF00F5D4), Color(0xFFE9FFFF), Color(0xFF00BFA8), 10f, 0f, 1.5f)) { n,a,u,p -> nudge(n,a,u,p) },
+        PanguThemePack("playful_neo_brutalist", "Playful Neo-Brutalist", "Bold blocks, friendly type and direct controls", PackLayout.BENTO_GRID, PackActionStyle.SLIDERS_AND_KEYPAD, playful, PanguPackFont.ROUNDED_PLAYFUL, packSurfaces(Color(0xFFFFF8E8), Color.White, Color(0xFFFFE7A3), Color(0xFF202020), Color(0xFF171717), Color(0xFF171717), 12f, 0f, 2f)) { n,a,u,p -> nudge(n,a,u,p,"playful") },
+        PanguThemePack("luxury_obsidian", "Luxury Obsidian", "Quiet premium surfaces with gold accents", PackLayout.COLLAPSING_HERO_SHEET, PackActionStyle.INLINE_TEXT_LINKS, editorial, PanguPackFont.EDITORIAL_SERIF, packSurfaces(Color(0xFF09090B), Color(0xFF141417), Color(0xFF1D1B18), Color(0xFFD4AF37), Color(0xFFF5EEDC), Color(0xFF6E5A2C), 18f, 6f)) { n,a,u,p -> nudge(n,a,u,p,"diplomat") },
+        PanguThemePack("ai_diplomat_chat", "AI Diplomat Chat", "Conversation-first settlements with considerate nudges", PackLayout.CHAT_FIRST_STREAM, PackActionStyle.ONE_TAP_CHAT_NUDGE, geometric, PanguPackFont.GEOMETRIC_SANS, packSurfaces(Color(0xFF101C25), Color(0xFF192B36), Color(0xFF203B47), Color(0xFF7ED6C1), Color(0xFFF0FAF7), Color(0xFF426B6B), 24f, 7f)) { n,a,u,p -> nudge(n,a,u,p,"diplomat") }
     )
 
     val default: PanguThemePack get() = all.first()

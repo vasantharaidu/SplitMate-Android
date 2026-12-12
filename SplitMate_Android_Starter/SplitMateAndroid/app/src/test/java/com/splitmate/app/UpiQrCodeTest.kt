@@ -14,6 +14,18 @@ class UpiQrCodeTest {
         assertFalse(uri.contains("am="))
     }
 
+    @Test fun createsExactAmountPaymentUri() {
+        val uri = UpiQrCode.paymentUri("member@bank", "Pangu Member", 75000L)
+        assertTrue(uri.contains("am=750.00"))
+        assertTrue(uri.contains("tn=Pangu+group+settlement"))
+        assertTrue(uri.endsWith("cu=INR"))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsZeroExactPaymentAmount() {
+        UpiQrCode.paymentUri("member@bank", "Pangu Member", 0L)
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun rejectsInvalidUpiHandle() {
         UpiQrCode.paymentUri("not-a-upi-id", "Member")
