@@ -29,11 +29,11 @@ private fun canOpenPangu(user: com.google.firebase.auth.FirebaseUser?): Boolean 
 }
 
 @Composable
-fun PanguEntry(inviteFlow: kotlinx.coroutines.flow.MutableStateFlow<String?>, themeMode: String, onThemeModeChange: (String) -> Unit) {
+fun PanguEntry(inviteFlow: kotlinx.coroutines.flow.MutableStateFlow<String?>, notificationGroupFlow: kotlinx.coroutines.flow.MutableStateFlow<String?>, themeMode: String, onThemeModeChange: (String) -> Unit) {
     val auth = remember { FirebaseAuth.getInstance() }
     var signedIn by remember { mutableStateOf(canOpenPangu(auth.currentUser)) }
     if (signedIn) {
-        PanguApp(inviteFlow, themeMode, onThemeModeChange)
+        PanguApp(inviteFlow, notificationGroupFlow, themeMode, onThemeModeChange)
     } else {
         PanguAuthScreen(onAuthenticated = { signedIn = true })
     }

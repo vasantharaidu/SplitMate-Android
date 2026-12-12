@@ -99,12 +99,14 @@ private fun isVersionNewer(candidate: String, current: String): Boolean {
 
 class MainActivity : ComponentActivity() {
     private val invite = MutableStateFlow<String?>(null)
+    private val notificationGroup = MutableStateFlow<String?>(null)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         CrashDiagnostics.install(this)
         // Keep system status/navigation bars in their own inset areas while Compose draws edge-to-edge.
         WindowCompat.setDecorFitsSystemWindows(window, false)
         invite.value = intent?.data?.getQueryParameter("code")
+        notificationGroup.value = intent?.data?.takeIf { it.scheme == "pangu" && it.host == "group" }?.lastPathSegment
         FirebaseApp.initializeApp(this)
         PanguChatRepository.configurePersistentCache()
         setContent {
@@ -131,7 +133,7 @@ class MainActivity : ComponentActivity() {
                     label = "pangu-theme-pack-transition"
                 ) {
                     androidx.compose.runtime.CompositionLocalProvider(LocalPanguPack provides activePack) {
-                        PanguEntry(invite, themeMode) { mode ->
+                        PanguEntry(invite, notificationGroup, themeMode) { mode ->
                             themeMode = mode
                             preferences.edit().putString("theme_mode", mode).apply()
                         }
@@ -141,14 +143,16 @@ class MainActivity : ComponentActivity() {
         }
     }
     override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent); setIntent(intent); invite.value = intent.data?.getQueryParameter("code")
+        super.onNewIntent(intent); setIntent(intent)
+        invite.value = intent.data?.getQueryParameter("code")
+        notificationGroup.value = intent.data?.takeIf { it.scheme == "pangu" && it.host == "group" }?.lastPathSegment
     }
 }
 
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterialApi::class)
 @Composable
-fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeModeChange: (String) -> Unit) {
+fun PanguApp(inviteFlow: MutableStateFlow<String?>, notificationGroupFlow: MutableStateFlow<String?>, themeMode: String, onThemeModeChange: (String) -> Unit) {
     val auth = remember { FirebaseAuth.getInstance() }
     val db = remember { FirebaseFirestore.getInstance() }
     val repository = remember { FirestoreRepository(db) }
@@ -158,6 +162,8 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
     val prefs = remember { context.getSharedPreferences("pangu_preferences", android.content.Context.MODE_PRIVATE) }
     val scope = rememberCoroutineScope()
     val inviteCode by inviteFlow.collectAsState()
+    val notificationGroupId by notificationGroupFlow.collectAsState()
+    val requestNotificationPermission = NotificationPermissionHandler()
     var uid by remember { mutableStateOf(auth.currentUser?.uid.orEmpty()) }
     var signedIn by remember { mutableStateOf(auth.currentUser != null) }
     var showAccountAuth by remember { mutableStateOf(false) }
@@ -290,6 +296,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
     suspend fun refreshGroups(): List<Group> {
         val list = repository.getGroupsForMember(uid)
         groups = list
+        PanguTopicManager.syncSubscriptions(context, list.map { it.id })
         return list
     }
 
@@ -392,6 +399,10 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
             try {
                 uid = auth.currentUser?.uid ?: error("No signed-in account")
                 val signedInUser = auth.currentUser
+                val latestFcmToken = context.getSharedPreferences("pangu_prefs", android.content.Context.MODE_PRIVATE).getString("fcm_token", null)
+                if (!latestFcmToken.isNullOrBlank()) {
+                    db.collection("users").document(uid).set(mapOf("fcm_token" to latestFcmToken), SetOptions.merge()).await()
+                }
                 val userProfilePrefs = prefs.getString("display_name_$uid", "").orEmpty()
                 myName = signedInUser?.displayName?.takeIf { it.isNotBlank() }
                     ?: userProfilePrefs.takeIf { it.isNotBlank() }
@@ -430,6 +441,14 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, themeMode: String, onThemeMo
     LaunchedEffect(selected?.id) { selected?.id?.let { prefs.edit().putString("last_group_id", it).apply() } }
     LaunchedEffect(inviteCode) {
         if (!inviteCode.isNullOrBlank()) { joinCode = inviteCode!!; pendingInvite = true; selected = null; page = Page.HOME; inviteFlow.value = null; message = "Invite link received. Confirm your name and join." }
+    }
+    LaunchedEffect(notificationGroupId, groups) {
+        val targetId = notificationGroupId
+        if (!targetId.isNullOrBlank() && groups.isNotEmpty()) {
+            val target = groups.firstOrNull { it.id == targetId }
+            if (target != null) openGroup(target) else message = "This group is unavailable for the signed-in account."
+            notificationGroupFlow.value = null
+        }
     }
 
     if (!signedIn || showAccountAuth) {
