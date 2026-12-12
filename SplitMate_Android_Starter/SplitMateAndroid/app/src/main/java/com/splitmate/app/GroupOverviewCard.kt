@@ -112,6 +112,13 @@ fun GroupOverviewCard(
                     foreground = colors.onTertiaryContainer
                 )
             }
+            val pendingConfirmations = settlements.count { it.status == "pending" }
+            Text(
+                if (pendingConfirmations == 0) "No payments waiting for confirmation"
+                else "$pendingConfirmations payment${if (pendingConfirmations == 1) "" else "s"} waiting for confirmation",
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.onSurfaceVariant
+            )
         }
     }
 }
