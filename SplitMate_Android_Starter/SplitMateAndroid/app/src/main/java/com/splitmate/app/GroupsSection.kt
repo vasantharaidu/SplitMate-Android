@@ -43,6 +43,8 @@ fun GroupsSection(
         else groups.filter { it.name.contains(searchQuery.trim(), ignoreCase = true) }
     }
     val layout = LocalPanguExperience.current.layoutStyle
+    val deckState = rememberLazyListState()
+    val deckFling = rememberSnapFlingBehavior(lazyListState = deckState)
     val groupRadius = when (layout) {
         PanguLayoutStyle.BENTO_GRID -> 24.dp
         PanguLayoutStyle.CHART_DASHBOARD -> 14.dp
