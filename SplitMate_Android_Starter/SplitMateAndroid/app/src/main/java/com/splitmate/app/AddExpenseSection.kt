@@ -61,6 +61,10 @@ fun AddExpenseSection(
     var showSubmitConfirmation by remember { mutableStateOf(false) }
     val dateFormatter = remember { SimpleDateFormat("EEE, dd MMM yyyy", Locale.getDefault()) }
     val timeFormatter = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
+    val experience = LocalPanguExperience.current
+    val compactLayout = experience.layoutStyle == PanguLayoutStyle.COMPACT_LEDGER
+    val sectionGap = if (compactLayout) 9.dp else 14.dp
+    val cardPadding = if (compactLayout) 14.dp else 18.dp
     val darkTheme = MaterialTheme.colorScheme.background.red < 0.2f
     val expenseLocalTime = remember(expenseDateMillis) {
         ExpenseTimestamp.localTime(expenseDateMillis)
@@ -81,12 +85,16 @@ fun AddExpenseSection(
     // Parent activity screen owns vertical scrolling; a second verticalScroll causes infinite-height measurement crashes.
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(sectionGap)
     ) {
-        Text("New expense", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(
+            if (compactLayout) "New expense" else "New expense",
+            style = if (compactLayout) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold
+        )
         Text("Add the details and choose how to split the cost.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
 
-        GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(18.dp), tintColor = Color(0xFF477BE8), darkTheme = darkTheme) {
+        GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(cardPadding), tintColor = Color(0xFF477BE8), darkTheme = darkTheme) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("TOTAL AMOUNT", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(
@@ -105,7 +113,7 @@ fun AddExpenseSection(
             }
         }
 
-        GlassCard(modifier = Modifier.fillMaxWidth(), darkTheme = darkTheme) {
+        GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(cardPadding), darkTheme = darkTheme) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Expense details", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 OutlinedTextField(
