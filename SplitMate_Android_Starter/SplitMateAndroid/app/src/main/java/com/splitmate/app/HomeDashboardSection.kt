@@ -20,7 +20,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -165,11 +167,38 @@ fun HomeDashboardSection(
             ) { overviewContent() }
         }
 
-        // Fast navigation hub adapted from ContraPay's dashboard shortcuts.
+        // Compact icon-led shortcuts keep key destinations visible without changing navigation.
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onViewGroups, modifier = Modifier.weight(1f)) { Text("Groups") }
-            OutlinedButton(onClick = onOpenReports, modifier = Modifier.weight(1f)) { Text("Reports") }
-            OutlinedButton(onClick = onOpenFaq, modifier = Modifier.weight(1f)) { Text("Help & FAQ") }
+            OutlinedButton(
+                onClick = onViewGroups,
+                modifier = Modifier.weight(1f).height(76.dp),
+                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Icon(Icons.Default.Groups, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Text("Groups", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                }
+            }
+            OutlinedButton(
+                onClick = onOpenReports,
+                modifier = Modifier.weight(1f).height(76.dp),
+                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Icon(Icons.Default.Assessment, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Text("Reports", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                }
+            }
+            OutlinedButton(
+                onClick = onOpenFaq,
+                modifier = Modifier.weight(1f).height(76.dp),
+                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Icon(Icons.Default.HelpOutline, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Text("Help & FAQ", style = MaterialTheme.typography.labelMedium, maxLines = 2)
+                }
+            }
         }
 
         val netPosition = balances[currentUid] ?: 0.0
