@@ -110,12 +110,6 @@ fun HomeDashboardSection(
                     Text("${groups.size} active ${if (groups.size == 1) "group" else "groups"}", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
                     Text("Shared plans, expenses and balances — together in one clear place.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (layout != PanguLayoutStyle.COLLAPSING_HERO_SHEET) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                        Button(onClick = onViewGroups) { Text("View groups") }
-                        OutlinedButton(onClick = onCreateGroup) { Text("＋ New group") }
-                    }
-                }
             }
         }
         when (layout) {
@@ -147,10 +141,6 @@ fun HomeDashboardSection(
                                 Text("TOTAL SPEND", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text("₹${"%.0f".format(totalSpend)}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                             }
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                            Button(onClick = onViewGroups, modifier = Modifier.weight(1f)) { Text("View groups") }
-                            OutlinedButton(onClick = onCreateGroup, modifier = Modifier.weight(1f)) { Text("＋ New group") }
                         }
                     }
                 }
