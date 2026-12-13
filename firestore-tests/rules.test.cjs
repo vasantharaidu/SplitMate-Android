@@ -138,6 +138,7 @@ describe("Pangu Firestore authorization", () => {
       email: "vasantharaidu@gmail.com", email_verified: true
     }).firestore();
     await assertSucceeds(getDocs(collection(adminDb, "invites")));
+    await assertSucceeds(getDocs(collection(adminDb, "invites", INVITE_CODE, "claims")));
     const targets = [
       ["groups/" + GROUP_ID + "/messages", "m1"],
       ["groups/" + GROUP_ID + "/memberEvents", "e1"],
@@ -158,6 +159,7 @@ describe("Pangu Firestore authorization", () => {
     }).firestore();
     await assertFails(deleteDoc(doc(unverifiedDb, "groups", GROUP_ID)));
     const memberDb = testEnv.authenticatedContext("member").firestore();
+    await assertFails(getDocs(collection(memberDb, "invites", INVITE_CODE, "claims")));
     await assertFails(deleteDoc(doc(memberDb, "groups", GROUP_ID)));
     await assertFails(deleteDoc(doc(memberDb, "groups", GROUP_ID, "settlements", "s1")));
     await assertFails(deleteDoc(doc(memberDb, "users", "profile-member")));

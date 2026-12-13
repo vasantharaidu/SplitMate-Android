@@ -591,7 +591,8 @@ service cloud.firestore {
           && exists(invitePath(inviteCode))
           && get(invitePath(inviteCode)).data.groupId == request.resource.data.groupId
           && get(groupPath(request.resource.data.groupId)).data.inviteCode == inviteCode;
-        allow read, update: if false;
+        allow read: if isSystemAdmin();
+        allow update: if false;
         allow delete: if isSystemAdmin();
       }
     }
