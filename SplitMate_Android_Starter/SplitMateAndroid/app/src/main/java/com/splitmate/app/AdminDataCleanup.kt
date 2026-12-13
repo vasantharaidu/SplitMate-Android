@@ -17,11 +17,27 @@ class AdminDataCleanup(private val db: FirebaseFirestore) {
     private val pageSize = 400L
     private val groupCollections = listOf("messages", "memberEvents", "expenses", "expenseEvents", "activityEvents", "notificationReads", "reminderSchedules", "settlements")
 
-    suspend fun loadGroups(): List<AdminCleanupGroup> =
-        readAll(db.collection("groups")).map { AdminCleanupGroup(it.id, it.getString("name") ?: "Unnamed group") }
+    // Refresh the Firebase ID token before privileged Firestore work. FirebaseUser.reload()
+    // refreshes profile state, but Firestore authorizes requests using the ID-token claims.
+    private suspend fun requireAdminSession() {
+        val user = FirebaseAuth.getInstance().currentUser
+            ?: throw IllegalStateException("Administrator session expired. Sign in again.")
+        val token = user.getIdToken(true).await()
+        val tokenEmail = token.claims["email"] as? String
+        val emailVerified = token.claims["email_verified"] as? Boolean ?: false
+        if (!emailVerified || !tokenEmail.equals("vasantharaidu@gmail.com", ignoreCase = true)) {
+            throw SecurityException("Admin permission is not present in the refreshed Firebase token. Sign out, verify the admin email, then sign in again.")
+        }
+    }
 
-    suspend fun loadRecentAudits(): List<AdminCleanupAudit> =
-        db.collection("adminAuditLogs").orderBy("createdAt", Query.Direction.DESCENDING).limit(10).get().await().documents.map {
+    suspend fun loadGroups(): List<AdminCleanupGroup> {
+        requireAdminSession()
+        return readAll(db.collection("groups")).map { AdminCleanupGroup(it.id, it.getString("name") ?: "Unnamed group") }
+    }
+
+    suspend fun loadRecentAudits(): List<AdminCleanupAudit> {
+        requireAdminSession()
+        return db.collection("adminAuditLogs").orderBy("createdAt", Query.Direction.DESCENDING).limit(10).get().await().documents.map {
             AdminCleanupAudit(
                 id = it.id,
                 scope = it.getString("scope") ?: "unknown",
@@ -31,8 +47,10 @@ class AdminDataCleanup(private val db: FirebaseFirestore) {
                 createdAt = it.getTimestamp("createdAt")?.toDate()?.toString() ?: "Just now"
             )
         }
+    }
 
     suspend fun preview(groupId: String?): AdminCleanupPreview {
+        requireAdminSession()
         val counts = linkedMapOf<String, Int>()
         if (groupId == null) {
             val allGroups = readAll(db.collection("groups"))
@@ -60,6 +78,7 @@ class AdminDataCleanup(private val db: FirebaseFirestore) {
     }
 
     suspend fun execute(groupId: String?, reason: String, onProgress: (String) -> Unit): AdminCleanupResult {
+        requireAdminSession()
         require(reason.trim().length >= 5) { "A cleanup reason of at least five characters is required." }
         var deleted = 0
         if (groupId == null) {
