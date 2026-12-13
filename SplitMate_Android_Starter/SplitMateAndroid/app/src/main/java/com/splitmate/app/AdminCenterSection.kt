@@ -38,10 +38,14 @@ fun AdminCenterSection(adminEmail: String, onOpenUserView: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
+    var auditHistory by remember { mutableStateOf<List<AdminCleanupAudit>>(emptyList()) }
 
     LaunchedEffect(Unit) {
-        try { groups = AdminDataCleanup(db).loadGroups() }
-        catch (e: Exception) { error = "Could not load groups: ${e.localizedMessage ?: "permission denied"}" }
+        try {
+            val cleanup = AdminDataCleanup(db)
+            groups = cleanup.loadGroups()
+            auditHistory = cleanup.loadRecentAudits()
+        } catch (e: Exception) { error = "Could not load admin data: ${e.localizedMessage ?: "permission denied"}" }
     }
 
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -56,7 +60,7 @@ fun AdminCenterSection(adminEmail: String, onOpenUserView: () -> Unit) {
         Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Protected data cleanup", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text("Choose one group or all Pangu Firestore data. Full cleanup preserves Firebase Authentication login accounts and passwords.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Choose one group or all Pangu Firestore data. Full cleanup preserves Firebase Authentication login accounts and passwords. The separate immutable Admin Audit Log is never included in cleanup.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { fullSystem = false; preview = null; confirmation = "" }, enabled = !busy) { Text("One group") }
                     OutlinedButton(onClick = { fullSystem = true; selectedGroup = null; preview = null; confirmation = "" }, enabled = !busy) { Text("Entire Pangu system") }
@@ -78,7 +82,7 @@ fun AdminCenterSection(adminEmail: String, onOpenUserView: () -> Unit) {
                         scope.launch {
                             busy = true; error = ""; progress = "Counting records…"
                             try {
-                                val target = if (fullSystem) null else selectedGroup?.id ?: error("Select a group first")
+                                val target = if (fullSystem) null else (selectedGroup?.id ?: throw IllegalStateException("Select a group first"))
                                 preview = AdminDataCleanup(db).preview(target)
                                 progress = "Preview ready. Counts are a pre-deletion snapshot; records can change before confirmation."
                             } catch (e: Exception) { error = "Preview failed: ${e.localizedMessage}"; progress = "" }
@@ -96,6 +100,17 @@ fun AdminCenterSection(adminEmail: String, onOpenUserView: () -> Unit) {
                 }
                 if (progress.isNotBlank()) Text(progress, color = MaterialTheme.colorScheme.primary)
                 if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
+            }
+        }
+        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Separate Admin Audit Log", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text("This protected log is outside the wipe scope and records the administrator, reason, scope, time and number of deleted documents.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (auditHistory.isEmpty()) Text("No cleanup operations recorded yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                auditHistory.forEach { entry ->
+                    Text("${entry.scope.uppercase()} · ${entry.deleted} documents · ${entry.createdAt}", fontWeight = FontWeight.SemiBold)
+                    Text("By ${entry.actorEmail} — ${entry.reason}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
         AdminWorkspaceCard("System health", "A failed batch is reported as incomplete. You can retry; already deleted documents are skipped.", "Progress and failure state enabled")
@@ -127,6 +142,7 @@ fun AdminCenterSection(adminEmail: String, onOpenUserView: () -> Unit) {
                             )
                             progress = "Cleanup complete. Deleted ${result.deleted} Firestore documents. Firebase Authentication accounts were preserved."
                             preview = null
+                            auditHistory = AdminDataCleanup(db).loadRecentAudits()
                             if (fullSystem) groups = emptyList() else groups = groups.filterNot { it.id == selectedGroup?.id }
                             selectedGroup = null
                             reason = ""

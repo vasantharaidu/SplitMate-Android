@@ -605,6 +605,27 @@ service cloud.firestore {
           && data.upiId.matches('^[A-Za-z0-9._-]{2,256}@[A-Za-z0-9.-]{2,64}$'));
     }
 
+
+    // Separate, append-only administrative cleanup history. Never part of a system wipe.
+    match /adminAuditLogs/{logId} {
+      allow read: if isSystemAdmin();
+      allow create: if isSystemAdmin()
+        && request.resource.data.keys().hasOnly([
+          'scope', 'groupId', 'reason', 'actorUid', 'actorEmail', 'deletedCount', 'createdAt'
+        ])
+        && request.resource.data.scope in ['group', 'system']
+        && request.resource.data.groupId is string
+        && request.resource.data.reason is string
+        && request.resource.data.reason.size() >= 5
+        && request.resource.data.reason.size() <= 500
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.actorEmail == request.auth.token.email
+        && request.resource.data.deletedCount is int
+        && request.resource.data.deletedCount >= 0
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+
     match /users/{userId} {
       allow read: if isSystemAdmin() || (signedIn() && request.auth.uid == userId);
       allow create, update: if signedIn()

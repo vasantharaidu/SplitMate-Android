@@ -12,6 +12,8 @@ const {
   getDocs,
   setDoc,
   updateDoc,
+  deleteDoc,
+  serverTimestamp,
   writeBatch
 } = require("firebase/firestore");
 
@@ -94,6 +96,71 @@ describe("Pangu Firestore authorization", () => {
     }).firestore();
     await assertSucceeds(getDoc(groupRef(db)));
     await assertSucceeds(getDoc(doc(db, "groups", GROUP_ID, "settlements", "audit-settlement")));
+  });
+
+  it("keeps a separate immutable admin cleanup audit log", async () => {
+    const adminDb = testEnv.authenticatedContext("admin-uid", {
+      email: "vasantharaidu@gmail.com", email_verified: true
+    }).firestore();
+    const log = doc(adminDb, "adminAuditLogs", "cleanup-1");
+    await assertSucceeds(setDoc(log, {
+      scope: "system", groupId: "", reason: "Approved full system wipe",
+      actorUid: "admin-uid", actorEmail: "vasantharaidu@gmail.com",
+      deletedCount: 12, createdAt: serverTimestamp()
+    }));
+    await assertSucceeds(getDoc(log));
+    await assertFails(updateDoc(log, { reason: "changed" }));
+    await assertFails(deleteDoc(log));
+    const memberDb = testEnv.authenticatedContext("owner").firestore();
+    await assertFails(getDocs(collection(memberDb, "adminAuditLogs")));
+    await assertFails(setDoc(doc(memberDb, "adminAuditLogs", "fake"), {
+      scope: "system", groupId: "", reason: "Fake admin operation",
+      actorUid: "owner", actorEmail: "owner@example.com",
+      deletedCount: 1, createdAt: serverTimestamp()
+    }));
+  });
+
+  it("permits verified admin deletion across the current Firestore data model only", async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore();
+      await setDoc(doc(db, "groups", GROUP_ID, "messages", "m1"), { text: "x" });
+      await setDoc(doc(db, "groups", GROUP_ID, "memberEvents", "e1"), { action: "left" });
+      await setDoc(doc(db, "groups", GROUP_ID, "expenses", "expense1"), { title: "x" });
+      await setDoc(doc(db, "groups", GROUP_ID, "expenseEvents", "ee1"), { action: "deleted" });
+      await setDoc(doc(db, "groups", GROUP_ID, "activityEvents", "a1"), { note: "x" });
+      await setDoc(doc(db, "groups", GROUP_ID, "notificationReads", "owner"), { uid: "owner" });
+      await setDoc(doc(db, "groups", GROUP_ID, "reminderSchedules", "r1"), { createdBy: "owner" });
+      await setDoc(doc(db, "groups", GROUP_ID, "settlements", "s1"), { status: "confirmed" });
+      await setDoc(doc(db, "invites", INVITE_CODE, "claims", "member"), { uid: "member" });
+      await setDoc(doc(db, "users", "profile-member"), { uid: "profile-member" });
+    });
+    const adminDb = testEnv.authenticatedContext("admin-uid", {
+      email: "vasantharaidu@gmail.com", email_verified: true
+    }).firestore();
+    await assertSucceeds(getDocs(collection(adminDb, "invites")));
+    const targets = [
+      ["groups/" + GROUP_ID + "/messages", "m1"],
+      ["groups/" + GROUP_ID + "/memberEvents", "e1"],
+      ["groups/" + GROUP_ID + "/expenses", "expense1"],
+      ["groups/" + GROUP_ID + "/expenseEvents", "ee1"],
+      ["groups/" + GROUP_ID + "/activityEvents", "a1"],
+      ["groups/" + GROUP_ID + "/notificationReads", "owner"],
+      ["groups/" + GROUP_ID + "/reminderSchedules", "r1"],
+      ["groups/" + GROUP_ID + "/settlements", "s1"],
+      ["invites/" + INVITE_CODE + "/claims", "member"],
+      ["invites", INVITE_CODE],
+      ["users", "profile-member"]
+    ];
+    for (const [path, id] of targets) await assertSucceeds(deleteDoc(doc(adminDb, path, id)));
+    await assertSucceeds(deleteDoc(doc(adminDb, "groups", GROUP_ID)));
+    const unverifiedDb = testEnv.authenticatedContext("admin-uid", {
+      email: "vasantharaidu@gmail.com", email_verified: false
+    }).firestore();
+    await assertFails(deleteDoc(doc(unverifiedDb, "groups", GROUP_ID)));
+    const memberDb = testEnv.authenticatedContext("member").firestore();
+    await assertFails(deleteDoc(doc(memberDb, "groups", GROUP_ID)));
+    await assertFails(deleteDoc(doc(memberDb, "groups", GROUP_ID, "settlements", "s1")));
+    await assertFails(deleteDoc(doc(memberDb, "users", "profile-member")));
   });
 
   it("does not grant the system administrator ordinary group financial write access", async () => {

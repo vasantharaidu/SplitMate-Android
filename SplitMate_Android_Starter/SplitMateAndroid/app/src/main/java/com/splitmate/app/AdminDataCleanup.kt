@@ -1,7 +1,9 @@
 package com.splitmate.app
 
 import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldPath
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import kotlinx.coroutines.tasks.await
@@ -9,6 +11,7 @@ import kotlinx.coroutines.tasks.await
 data class AdminCleanupGroup(val id: String, val name: String)
 data class AdminCleanupPreview(val total: Int, val lines: List<String>)
 data class AdminCleanupResult(val deleted: Int)
+data class AdminCleanupAudit(val id: String, val scope: String, val reason: String, val actorEmail: String, val deleted: Int, val createdAt: String)
 
 class AdminDataCleanup(private val db: FirebaseFirestore) {
     private val pageSize = 400
@@ -16,6 +19,18 @@ class AdminDataCleanup(private val db: FirebaseFirestore) {
 
     suspend fun loadGroups(): List<AdminCleanupGroup> =
         readAll(db.collection("groups")).map { AdminCleanupGroup(it.id, it.getString("name") ?: "Unnamed group") }
+
+    suspend fun loadRecentAudits(): List<AdminCleanupAudit> =
+        db.collection("adminAuditLogs").orderBy("createdAt", Query.Direction.DESCENDING).limit(10).get().await().documents.map {
+            AdminCleanupAudit(
+                id = it.id,
+                scope = it.getString("scope") ?: "unknown",
+                reason = it.getString("reason") ?: "",
+                actorEmail = it.getString("actorEmail") ?: "",
+                deleted = (it.getLong("deletedCount") ?: 0L).toInt(),
+                createdAt = it.getTimestamp("createdAt")?.toDate()?.toString() ?: "Just now"
+            )
+        }
 
     suspend fun preview(groupId: String?): AdminCleanupPreview {
         val counts = linkedMapOf<String, Int>()
@@ -65,6 +80,19 @@ class AdminDataCleanup(private val db: FirebaseFirestore) {
             onProgress("Deleting invitations for this group…")
             deleted += deleteInvites(db.collection("invites").whereEqualTo("groupId", groupId))
         }
+        val user = FirebaseAuth.getInstance().currentUser
+            ?: throw IllegalStateException("Administrator session expired. Sign in again.")
+        db.collection("adminAuditLogs").document().set(
+            mapOf(
+                "scope" to if (groupId == null) "system" else "group",
+                "groupId" to (groupId ?: ""),
+                "reason" to reason.trim(),
+                "actorUid" to user.uid,
+                "actorEmail" to (user.email ?: ""),
+                "deletedCount" to deleted,
+                "createdAt" to FieldValue.serverTimestamp()
+            )
+        ).await()
         return AdminCleanupResult(deleted)
     }
 
