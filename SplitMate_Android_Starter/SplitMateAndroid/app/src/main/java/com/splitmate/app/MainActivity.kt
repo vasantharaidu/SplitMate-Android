@@ -84,6 +84,7 @@ import com.splitmate.app.notifications.PanguTopicManager
 import com.splitmate.app.notifications.PanguLocalNotifications
 import com.splitmate.app.notifications.PanguReminderScheduler
 import com.splitmate.app.notifications.PanguSharedReminderScheduler
+import com.splitmate.app.notifications.PaymentReminderSection
 
 private fun newInviteToken(): String = ByteArray(32).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
 
@@ -787,6 +788,9 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, notificationGroupFlow: Mutab
                             OutlinedButton(onClick = { activitySection = "Settle up"; showAddExpenseForm = false }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) {
                                 Icon(Icons.Default.Payments, contentDescription = null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Settle up")
                             }
+                            OutlinedButton(onClick = { activitySection = "Reminders"; showAddExpenseForm = false }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) {
+                                Text("Reminders")
+                            }
                             Box(Modifier.weight(1f)) {
                                 FilledTonalButton(onClick = { showAddActions = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
                                     Icon(Icons.Default.Add, contentDescription = "Add activity", modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Add activity")
@@ -989,6 +993,14 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, notificationGroupFlow: Mutab
                             customActivityEvents = customActivityEvents,
                             settlements = settlements,
                             members = g.members
+                        )
+                    }
+                    if (groupSection == "Activity" && activitySection == "Reminders") {
+                        PaymentReminderSection(
+                            groupId = g.id,
+                            currentUid = uid,
+                            members = g.members,
+                            onMessage = { message = it }
                         )
                     }
                     if (groupSection == "Activity" && activitySection == "Settle up") {
