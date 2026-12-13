@@ -94,6 +94,7 @@ fun SettingsSection(
     onSignOut: () -> Unit,
     onDeleteAccount: () -> Unit,
     onContactSupport: () -> Unit,
+    onOpenLearning: () -> Unit,
     installedVersion: String,
     updateChecking: Boolean,
     updateDownloading: Boolean,
@@ -385,7 +386,9 @@ fun SettingsSection(
             ProfileSectionHeading("Help")
             GlassCard(modifier = Modifier.fillMaxWidth(), darkTheme = darkTheme) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ProfileInfoRow(Icons.Outlined.HelpOutline, "Help & support", "Questions about Pangu? We are here to help.")
+                    ProfileInfoRow(Icons.Outlined.HelpOutline, "Help & support", "Learn how each part of Pangu works and when to use it.")
+                    Button(onClick = onOpenLearning, modifier = Modifier.fillMaxWidth()) { Text("Learn Pangu again") }
+                    Text("Need more help? Contact the Pangu team.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("vasantharaidu@gmail.com", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
                     OutlinedButton(onClick = onContactSupport, modifier = Modifier.fillMaxWidth()) { Text("Contact support") }
                 }

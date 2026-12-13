@@ -1,6 +1,7 @@
 package com.splitmate.app.notifications
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,9 +15,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenu
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -114,26 +113,20 @@ fun PaymentReminderSection(
             title = { Text("Schedule payment reminder") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ExposedDropdownMenuBox(expanded = targetExpanded, onExpandedChange = { targetExpanded = it }) {
-                        OutlinedTextField(
-                            value = if (targetType == "group") "All members with outstanding balances" else members.firstOrNull { it.uid == targetUid }?.name ?: "Choose member",
-                            onValueChange = {}, readOnly = true, label = { Text("Reminder target") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(targetExpanded) },
-                            modifier = Modifier.menuAnchor().fillMaxWidth()
-                        )
-                        ExposedDropdownMenu(expanded = targetExpanded, onDismissRequest = { targetExpanded = false }) {
+                    Box(Modifier.fillMaxWidth()) {
+                        OutlinedButton(onClick = { targetExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (targetType == "group") "All members with outstanding balances" else members.firstOrNull { it.uid == targetUid }?.name ?: "Choose member")
+                        }
+                        DropdownMenu(expanded = targetExpanded, onDismissRequest = { targetExpanded = false }) {
                             DropdownMenuItem(text = { Text("All members with outstanding balances") }, onClick = { targetType = "group"; targetUid = ""; targetExpanded = false })
                             members.forEach { member -> DropdownMenuItem(text = { Text(member.name) }, onClick = { targetType = "individual"; targetUid = member.uid; targetExpanded = false }) }
                         }
                     }
-                    ExposedDropdownMenuBox(expanded = recurrenceExpanded, onExpandedChange = { recurrenceExpanded = it }) {
-                        OutlinedTextField(
-                            value = recurrence.replace('_', ' ').replaceFirstChar { it.uppercase() },
-                            onValueChange = {}, readOnly = true, label = { Text("Repeat") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(recurrenceExpanded) },
-                            modifier = Modifier.menuAnchor().fillMaxWidth()
-                        )
-                        ExposedDropdownMenu(expanded = recurrenceExpanded, onDismissRequest = { recurrenceExpanded = false }) {
+                    Box(Modifier.fillMaxWidth()) {
+                        OutlinedButton(onClick = { recurrenceExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                            Text("Repeat: " + recurrence.replace('_', ' ').replaceFirstChar { it.uppercase() })
+                        }
+                        DropdownMenu(expanded = recurrenceExpanded, onDismissRequest = { recurrenceExpanded = false }) {
                             listOf("weekly", "every_15_days", "custom_interval", "specific_day", "one_time").forEach { option ->
                                 DropdownMenuItem(text = { Text(option.replace('_', ' ').replaceFirstChar { it.uppercase() }) }, onClick = { recurrence = option; recurrenceExpanded = false })
                             }

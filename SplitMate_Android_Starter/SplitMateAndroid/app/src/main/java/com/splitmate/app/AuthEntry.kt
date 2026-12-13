@@ -236,7 +236,28 @@ private fun PanguAuthScreen(onAuthenticated: () -> Unit) {
         Spacer(Modifier.height(24.dp))
         Text("PANGU", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary)
         Text("Shared expenses, settled simply", style = MaterialTheme.typography.titleMedium)
-        Text("Create your account with your email address and mobile number. No mobile OTP is required during signup.")
+        Text("One shared place for group costs, clear balances and confident settlements.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Get to know Pangu", style = MaterialTheme.typography.titleMedium)
+                Text("See how the app works before you create an account.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                listOf(
+                    "Groups" to "Create a shared space or join with an invite code.",
+                    "Expenses" to "Record who paid, who took part and how to split the cost.",
+                    "Settle up" to "Track who owes whom. The receiver confirms a reported payment before balances change.",
+                    "Reminders & reports" to "Nudge members, review activity and understand spending."
+                ).forEach { (heading, detail) ->
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(heading, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+        Text("Sign in or create an account to keep your groups safely available across devices.")
 
         if (awaitingEmailVerification) {
             Text("Verify your email", style = MaterialTheme.typography.headlineSmall)

@@ -179,6 +179,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, notificationGroupFlow: Mutab
     var profileUpiId by remember { mutableStateOf("") }
     var profilePhotoUri by remember { mutableStateOf(prefs.getString("profile_photo_uri_${auth.currentUser?.uid.orEmpty()}", "").orEmpty()) }
     var showNameSetup by remember { mutableStateOf(auth.currentUser != null && auth.currentUser?.displayName.isNullOrBlank() && prefs.getString("display_name_${auth.currentUser?.uid.orEmpty()}", "").isNullOrBlank()) }
+    var showLearningCenter by remember { mutableStateOf(false) }
     var groups by remember { mutableStateOf(listOf<Group>()) }
     var selected by remember { mutableStateOf<Group?>(null) }
     var expenses by remember { mutableStateOf(listOf<Expense>()) }
@@ -429,6 +430,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, notificationGroupFlow: Mutab
                     // Profile metadata is optional for legacy accounts and must not block group loading.
                 }
                 val list = refreshGroups()
+                showLearningCenter = !showNameSetup && !prefs.getBoolean("pangu_learning_completed_$uid", false)
                 if (pendingInvite) {
                     selected = null
                     page = Page.HOME
@@ -1403,6 +1405,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, notificationGroupFlow: Mutab
                             }
                         }
                     },
+                    onOpenLearning = { showLearningCenter = true },
                     onSecureAccount = { showAccountAuth = true },
                     onSignOut = {
                         auth.signOut()
@@ -1644,6 +1647,37 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, notificationGroupFlow: Mutab
         )
     }
 
+    if (showLearningCenter && signedIn && uid.isNotBlank() && !showNameSetup) {
+        PanguLearningCenter(
+            userId = uid,
+            onOpenFeature = { feature ->
+                showLearningCenter = false
+                when (feature) {
+                    "Home" -> page = Page.HOME
+                    "Groups" -> page = Page.GROUPS
+                    "Charts" -> {
+                        val group = selected
+                        if (group != null) { openGroup(group); groupSection = "Chart" } else page = Page.GROUPS
+                    }
+                    "Settings" -> page = Page.SETTINGS
+                    else -> {
+                        val group = selected
+                        if (group == null) page = Page.GROUPS
+                        else {
+                            openGroup(group)
+                            groupSection = if (feature == "Chat") "Chat" else "Activity"
+                            activitySection = if (feature == "Settle up") "Settle up" else if (feature == "Reminders") "Reminders" else "Expenses"
+                        }
+                    }
+                }
+            },
+            onFinish = {
+                prefs.edit().putBoolean("pangu_learning_completed_$uid", true).apply()
+                showLearningCenter = false
+            }
+        )
+    }
+
     if (showNameSetup) {
         AlertDialog(
             onDismissRequest = { },
@@ -1675,6 +1709,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, notificationGroupFlow: Mutab
                                 prefs.edit().putString("display_name_$uid", name).apply()
                                 myName = name
                                 showNameSetup = false
+                                if (!prefs.getBoolean("pangu_learning_completed_$uid", false)) showLearningCenter = true
                                 message = "Pangu profile set up."
                             } catch (e: Exception) {
                                 message = "Could not save your name: ${e.localizedMessage}"
