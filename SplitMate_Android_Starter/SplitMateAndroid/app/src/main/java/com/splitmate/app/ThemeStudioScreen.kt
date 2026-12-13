@@ -501,30 +501,39 @@ fun ThemeStudioScreen(
             )
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        if (activeSection != "Appearance") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                androidx.compose.material3.OutlinedButton(
+                    onClick = { draft = PanguThemeSettings() },
+                    modifier = Modifier.weight(1f)
+                ) { Text("Reset") }
+                androidx.compose.material3.Button(
+                    onClick = {
+                        scope.launch {
+                            PanguThemeSettingsStore.saveExperienceSettings(context, draft)
+                            onSettingsChanged(draft)
+                        }
+                    },
+                    enabled = hasChanges,
+                    modifier = Modifier.weight(1f)
+                ) { Text(if (hasChanges) "Apply changes" else "Applied") }
+            }
+            if (hasChanges) {
+                Text(
+                    "Your current experience stays active until you apply these settings.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        } else {
             androidx.compose.material3.OutlinedButton(
-                onClick = { draft = PanguThemeSettings() },
-                modifier = Modifier.weight(1f)
-            ) { Text("Reset") }
-            androidx.compose.material3.Button(
-                onClick = {
-                    scope.launch {
-                        PanguThemeSettingsStore.saveExperienceSettings(context, draft)
-                        onSettingsChanged(draft)
-                    }
-                },
-                enabled = hasChanges,
-                modifier = Modifier.weight(1f)
-            ) { Text(if (hasChanges) "Apply changes" else "Applied") }
-        }
-        if (hasChanges) {
-            Text("You have unapplied changes. Your current experience stays active until you tap Apply changes.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.primary)
+                onClick = { draft = settings },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Discard theme selection") }
         }
     }
 }
