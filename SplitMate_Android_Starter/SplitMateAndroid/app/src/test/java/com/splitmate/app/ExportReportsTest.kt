@@ -15,7 +15,7 @@ class ExportReportsTest {
         assertTrue(csv.contains("\"Pending settlement requests\",\"500.00\""))
         assertTrue(csv.contains("\"Outstanding to settle\",\"60.00\""))
         assertTrue(csv.contains("\"SETTLEMENT HISTORY (INDIVIDUAL RECORDS)\""))
-        assertTrue(csv.contains("\"bob\",\"alice\",\"500.00\",\"Pending\""))
+        assertTrue(csv.contains("\"Bob\",\"Alice\",\"500.00\",\"Pending\""))
     }
 
     @Test
