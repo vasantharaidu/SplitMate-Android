@@ -7,6 +7,26 @@ import org.junit.Test
 
 class GroupBalanceCalculatorTest {
     @Test
+    fun selfOnlyExpenseDoesNotCreateAnAmountOwedToThePayer() {
+        val expenses = listOf(
+            Expense(amount = 250.0, paidBy = "alice", shares = mapOf("alice" to 250.0))
+        )
+
+        assertEquals(0.0, GroupBalanceCalculator.balanceFor("alice", expenses, emptyList()), 0.001)
+        assertEquals(0.0, GroupBalanceCalculator.balancesFor(listOf(Friend("alice", "Alice")), expenses, emptyList())["alice"]!!, 0.001)
+    }
+
+    @Test
+    fun payerIsCreditedOnlyForOtherMembersSharesNotTheirOwnShare() {
+        val expenses = listOf(
+            Expense(amount = 300.0, paidBy = "alice", shares = mapOf("alice" to 100.0, "bob" to 200.0))
+        )
+
+        assertEquals(200.0, GroupBalanceCalculator.balanceFor("alice", expenses, emptyList()), 0.001)
+        assertEquals(100.0, expenses.sumOf { it.shares["alice"] ?: 0.0 }, 0.001)
+    }
+
+    @Test
     fun payerReceivesCreditAndOwnShareIsDeducted() {
         val expenses = listOf(
             Expense(amount = 90.0, paidBy = "alice", shares = mapOf("alice" to 30.0, "bob" to 60.0))

@@ -81,6 +81,7 @@ fun HomeDashboardSection(
     val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
     val greeting = if (hour < 12) "morning" else if (hour < 17) "afternoon" else "evening"
     val totalSpend = expenses.sumOf { it.amount }
+    val yourShareSpend = expenses.sumOf { it.shares[currentUid] ?: 0.0 }
     val yourBalance = balances[currentUid] ?: 0.0
     val deckState = rememberLazyListState()
     val deckFling = rememberSnapFlingBehavior(lazyListState = deckState)
@@ -206,7 +207,7 @@ fun HomeDashboardSection(
         if (layout == PanguLayoutStyle.BENTO_GRID) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PanguExperienceMetric("Groups", groups.size.toString(), Modifier.weight(1f))
-                PanguExperienceMetric("Recorded spend", "₹${"%.0f".format(totalSpend)}", Modifier.weight(1f), MaterialTheme.colorScheme.tertiary)
+                PanguExperienceMetric("Group spend", "₹${"%.0f".format(totalSpend)}", Modifier.weight(1f), MaterialTheme.colorScheme.tertiary)
             }
             PanguExperienceMetric(
                 if (netPosition < -0.01) "You owe" else "You are owed",
@@ -226,7 +227,7 @@ fun HomeDashboardSection(
         } else {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PanguExperienceMetric("Groups", groups.size.toString(), Modifier.weight(1f))
-                PanguExperienceMetric("Recorded spend", "₹${"%.0f".format(totalSpend)}", Modifier.weight(1.25f), MaterialTheme.colorScheme.tertiary)
+                PanguExperienceMetric("Group spend", "₹${"%.0f".format(totalSpend)}", Modifier.weight(1.25f), MaterialTheme.colorScheme.tertiary)
                 PanguExperienceMetric(
                     if (netPosition < -0.01) "You owe" else "You are owed",
                     "₹${"%.0f".format(abs(netPosition))}",
@@ -316,6 +317,10 @@ fun HomeDashboardSection(
                     }
                     Text("₹${"%.2f".format(totalSpend)}", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
                     Text("Total group spending", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Your share", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("₹${"%.2f".format(yourShareSpend)}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                    }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .7f))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Column {
