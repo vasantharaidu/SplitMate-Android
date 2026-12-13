@@ -109,6 +109,16 @@ fun SettingsSection(
     var editingProfile by remember { mutableStateOf(false) }
     var selectedSettingsSection by remember(initialSection) { mutableStateOf(initialSection) }
     val darkTheme = MaterialTheme.colorScheme.background.red < 0.2f
+    val sectionDescription = when (selectedSettingsSection) {
+        "Profile" -> "Your identity, contact details and account security."
+        "Themes" -> "Choose a look and interaction style for Pangu."
+        "App update" -> "Keep Pangu current with the latest improvements."
+        "Crash diagnosis" -> "Review and share a report only when you choose."
+        "FAQ" -> "Find clear answers about groups, expenses and settlements."
+        "Help" -> "Learn the app or contact the Pangu support team."
+        "Share app" -> "Invite friends to make group expenses easier."
+        else -> "Your account, app experience and support."
+    }
     val name = displayName.trim().ifBlank { "Pangu Member" }
     val initials = name.split(" ").filter { it.isNotBlank() }.take(2).mapNotNull { it.firstOrNull()?.uppercaseChar() }.joinToString("").ifBlank { "P" }
     val context = LocalContext.current
@@ -127,8 +137,18 @@ fun SettingsSection(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text("Settings", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            Text("Your account, app experience and support", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(18.dp),
+                darkTheme = darkTheme,
+                tintColor = MaterialTheme.colorScheme.primary
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("PANGU  /  SETTINGS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    Text(selectedSettingsSection, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Text(sectionDescription, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SettingsDestinationButton("Profile", "Account details", Icons.Outlined.Person, selectedSettingsSection == "Profile", { selectedSettingsSection = "Profile" }, Modifier.weight(1f))

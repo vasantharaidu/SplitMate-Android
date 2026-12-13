@@ -88,12 +88,22 @@ fun AddExpenseSection(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(sectionGap)
     ) {
-        Text(
-            if (compactLayout) "New expense" else "New expense",
-            style = if (compactLayout) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold
-        )
-        Text("Add the details and choose how to split the cost.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        GlassCard(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(cardPadding),
+            darkTheme = darkTheme,
+            tintColor = MaterialTheme.colorScheme.primary
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("NEW EXPENSE  /  ${group.name.uppercase()}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                Text("Capture it once. Split it clearly.", style = if (compactLayout) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text(
+                    "${group.members.size} group members · Choose who paid and who shares the cost.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+        }
 
         GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(cardPadding), tintColor = Color(0xFF477BE8), darkTheme = darkTheme) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
