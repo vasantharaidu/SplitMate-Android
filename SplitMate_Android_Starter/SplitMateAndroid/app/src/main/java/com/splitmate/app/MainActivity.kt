@@ -384,7 +384,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, notificationGroupFlow: Mutab
     val xlsxLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")) { uri ->
         if (uri != null) scope.launch { try {
             val g = selected ?: return@launch
-            context.contentResolver.openOutputStream(uri)?.use { it.write(buildPanguXlsx(g.name, expenses, g.members, settlements)) }
+            context.contentResolver.openOutputStream(uri)?.use { it.write(buildPanguXlsx(g.name, expenses, g.members, settlements, memberEvents, expenseEvents, customActivityEvents)) }
             message = "Excel report exported"
         } catch (e: Exception) { message = "Excel export failed: ${e.localizedMessage}" } }
     }

@@ -142,7 +142,10 @@ internal fun buildPanguXlsx(
     groupName: String,
     expenses: List<Expense>,
     members: List<Friend>,
-    settlements: List<Settlement> = emptyList()
+    settlements: List<Settlement> = emptyList(),
+    memberEvents: List<MemberEvent> = emptyList(),
+    expenseEvents: List<ExpenseEvent> = emptyList(),
+    customActivityEvents: List<CustomActivityEvent> = emptyList()
 ): ByteArray {
     val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
     val rows = mutableListOf<List<Pair<String, Int>>>()
@@ -196,6 +199,77 @@ internal fun buildPanguXlsx(
     if (settlements.isEmpty()) row("No settlement records found")
     else settlementLedgerRows(settlements, members).forEach { row(*it.toTypedArray()) }
 
+
+    // Complete activity audit trail: this is separate from financial totals and
+    // includes actions even when the related expense is no longer active.
+    row("")
+    row("ACTIVITY HISTORY • WHO DID WHAT AND WHEN", style = 3)
+    row("Date & time", "Activity type", "Action", "Performed by", "Actor UID", "Related person / member", "Expense / settlement ID", "Amount", "Category / mode", "Details / before → after", "Reason", style = 2)
+    data class AuditRow(val timestamp: Long, val cells: List<String>)
+    val auditRows = mutableListOf<AuditRow>()
+    fun auditTime(timestamp: Long) = if (timestamp > 0L) dateFormat.format(Date(timestamp)) else "Not recorded"
+    fun snapshotDetails(snapshot: Map<String, Any>): String {
+        if (snapshot.isEmpty()) return "No snapshot recorded"
+        val title = snapshot["title"]?.toString().orEmpty()
+        val amount = (snapshot["amount"] as? Number)?.toDouble()?.let { "₹${money(it)}" }.orEmpty()
+        val category = snapshot["category"]?.toString().orEmpty()
+        val payer = (snapshot["paidByName"] ?: snapshot["paidBy"])?.toString().orEmpty()
+        val shares = (snapshot["shares"] as? Map<*, *>)?.entries
+            ?.joinToString("; ") { "${it.key}: ${it.value}" }.orEmpty()
+        return listOf(
+            title.takeIf { it.isNotBlank() },
+            amount.takeIf { it.isNotBlank() },
+            category.takeIf { it.isNotBlank() }?.let { "Category: $it" },
+            payer.takeIf { it.isNotBlank() }?.let { "Paid by: $it" },
+            shares.takeIf { it.isNotBlank() }?.let { "Shares: $it" }
+        ).filterNotNull().joinToString(" • ").ifBlank { snapshot.entries.joinToString("; ") { "${it.key}: ${it.value}" } }
+    }
+    expenseEvents.forEach { event ->
+        val details = when (event.action.lowercase()) {
+            "edited" -> "Before: ${snapshotDetails(event.before)} | After: ${snapshotDetails(event.after)}"
+            "deleted" -> "Deleted expense snapshot: ${snapshotDetails(event.before)}"
+            else -> "After: ${snapshotDetails(event.after)}"
+        }
+        auditRows += AuditRow(event.createdAt, listOf(
+            auditTime(event.createdAt), "Expense", event.action.replace('_', ' ').replaceFirstChar { it.uppercase() },
+            event.actorName, event.actorUid, "", event.expenseId, money(event.amount), event.category,
+            details, event.reason.ifBlank { if (event.action == "deleted") "Reason not recorded (legacy deletion)" else "" }
+        ))
+    }
+    memberEvents.forEach { event ->
+        auditRows += AuditRow(event.createdAt, listOf(
+            auditTime(event.createdAt), "Membership", event.action.replace('_', ' ').replaceFirstChar { it.uppercase() },
+            event.actorName, event.actorUid, event.targetName, event.id, "", "",
+            "Member UID: ${event.targetUid}", event.reason
+        ))
+    }
+    customActivityEvents.forEach { event ->
+        auditRows += AuditRow(event.createdAt, listOf(
+            auditTime(event.createdAt), "Custom activity", "Note added", event.actorName, "",
+            "", event.id, "", "", event.note, ""
+        ))
+    }
+    settlements.forEach { settlement ->
+        auditRows += AuditRow(settlement.createdAt, listOf(
+            auditTime(settlement.createdAt), "Settlement", "Payment reported / requested",
+            settlementActorName(settlement.requestedByUid, members), settlement.requestedByUid,
+            "${settlement.fromName} → ${settlement.toName}", settlement.id, money(settlement.amount),
+            settlement.confirmationMode.ifBlank { "Not recorded" },
+            "Status: ${settlementStatusLabel(settlement)}", ""
+        ))
+        if (settlement.confirmedAt > 0L) {
+            auditRows += AuditRow(settlement.confirmedAt, listOf(
+                auditTime(settlement.confirmedAt), "Settlement", "Receipt confirmed",
+                settlementActorName(settlement.confirmedByUid, members), settlement.confirmedByUid,
+                "${settlement.fromName} → ${settlement.toName}", settlement.id, money(settlement.amount),
+                settlement.confirmationMode.ifBlank { "Not recorded" },
+                "Recipient confirmation recorded; status: ${settlementStatusLabel(settlement)}", ""
+            ))
+        }
+    }
+    if (auditRows.isEmpty()) row("No activity history records found")
+    else auditRows.sortedBy { it.timestamp }.forEach { audit -> row(*audit.cells.toTypedArray()) }
+
     val sheetRows = rows.mapIndexed { rowIndex, cells ->
         val cellXml = cells.mapIndexedNotNull { columnIndex, cell ->
             if (cell.first.isEmpty()) null else {
@@ -218,6 +292,11 @@ internal fun buildPanguXlsx(
         val splitDetailsColumn = orderedMembers.size + 7
         append("""<col min="$splitMethodColumn" max="$splitMethodColumn" width="18" customWidth="1"/>""")
         append("""<col min="$splitDetailsColumn" max="$splitDetailsColumn" width="48" customWidth="1"/>""")
+        val activityStart = splitDetailsColumn + 1
+        listOf(20, 20, 24, 22, 24, 28, 24, 14, 22, 70, 40).forEachIndexed { index, width ->
+            val column = activityStart + index
+            append("""<col min="$column" max="$column" width="$width" customWidth="1"/>""")
+        }
     }
     val worksheet = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
