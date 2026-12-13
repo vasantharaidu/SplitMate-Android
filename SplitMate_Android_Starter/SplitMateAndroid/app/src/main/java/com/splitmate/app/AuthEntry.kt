@@ -23,6 +23,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import java.util.concurrent.TimeUnit
 
+private const val PANGU_SYSTEM_ADMIN_EMAIL = "vasantharaidu@gmail.com"
+
+private fun isPanguSystemAdmin(user: com.google.firebase.auth.FirebaseUser?): Boolean =
+    user != null && !user.isAnonymous && user.isEmailVerified &&
+        user.email.equals(PANGU_SYSTEM_ADMIN_EMAIL, ignoreCase = true)
+
 private fun canOpenPangu(user: com.google.firebase.auth.FirebaseUser?): Boolean {
     if (user == null) return false
     if (user.isAnonymous) return true
@@ -34,21 +40,32 @@ private fun canOpenPangu(user: com.google.firebase.auth.FirebaseUser?): Boolean 
 fun PanguEntry(inviteFlow: kotlinx.coroutines.flow.MutableStateFlow<String?>, notificationGroupFlow: kotlinx.coroutines.flow.MutableStateFlow<String?>, themeMode: String, onThemeModeChange: (String) -> Unit) {
     val auth = remember { FirebaseAuth.getInstance() }
     var signedIn by remember { mutableStateOf(canOpenPangu(auth.currentUser)) }
+    var isSystemAdmin by remember { mutableStateOf(isPanguSystemAdmin(auth.currentUser)) }
+    var openAdminView by remember { mutableStateOf(false) }
     if (signedIn) {
-        PanguApp(inviteFlow, notificationGroupFlow, themeMode, onThemeModeChange)
+        PanguApp(
+            inviteFlow, notificationGroupFlow, themeMode, onThemeModeChange,
+            isSystemAdmin = isSystemAdmin,
+            initialAdminView = openAdminView
+        )
     } else {
-        PanguAuthScreen(onAuthenticated = { signedIn = true })
+        PanguAuthScreen(onAuthenticated = { requestedAdminView ->
+            isSystemAdmin = isPanguSystemAdmin(auth.currentUser)
+            signedIn = true
+            openAdminView = requestedAdminView && isSystemAdmin
+        })
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PanguAuthScreen(onAuthenticated: () -> Unit) {
+private fun PanguAuthScreen(onAuthenticated: (Boolean) -> Unit) {
     val auth = remember { FirebaseAuth.getInstance() }
     val context = LocalContext.current
     val activity = context as? Activity
     val scope = rememberCoroutineScope()
     var mode by remember { mutableStateOf("Email") }
+    var loginView by remember { mutableStateOf("User") }
     var registering by remember { mutableStateOf(false) }
     var displayName by remember { mutableStateOf("") }
     var email by remember { mutableStateOf(auth.currentUser?.email.orEmpty()) }
@@ -73,7 +90,7 @@ private fun PanguAuthScreen(onAuthenticated: () -> Unit) {
                 val refreshed = auth.currentUser
                 if (refreshed?.isEmailVerified == true) {
                     awaitingEmailVerification = false
-                    onAuthenticated()
+                    onAuthenticated(loginView == "Admin")
                 } else {
                     info = "Email is not verified yet. Open the verification link in your inbox, then try again."
                 }
@@ -177,7 +194,12 @@ private fun PanguAuthScreen(onAuthenticated: () -> Unit) {
                 val user = result.user ?: throw IllegalStateException("Email sign-in did not return an account.")
                 user.reload().await()
                 if (auth.currentUser?.isEmailVerified == true) {
-                    onAuthenticated()
+                    if (loginView == "Admin" && !isPanguSystemAdmin(auth.currentUser)) {
+                        auth.signOut()
+                        error = "This verified account is not authorised for Pangu Admin Login. Choose User Login or contact the system owner."
+                    } else {
+                        onAuthenticated(loginView == "Admin")
+                    }
                 } else {
                     auth.currentUser?.sendEmailVerification()?.await()
                     awaitingEmailVerification = true
@@ -208,7 +230,7 @@ private fun PanguAuthScreen(onAuthenticated: () -> Unit) {
                 scope.launch {
                     try {
                         auth.signInWithCredential(credential).await()
-                        onAuthenticated()
+                        onAuthenticated(false)
                     } catch (e: Exception) {
                         error = e.localizedMessage ?: "Phone sign-in failed."
                     } finally { busy = false }
@@ -353,8 +375,33 @@ private fun PanguAuthScreen(onAuthenticated: () -> Unit) {
                         info = "Signed out. Sign in again after verifying your email."
                     }, enabled = !busy) { Text("Use another account") }
                 } else {
+                    if (!registering) {
+                        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                            listOf("User", "Admin").forEachIndexed { index, value ->
+                                SegmentedButton(
+                                    selected = loginView == value,
+                                    onClick = {
+                                        loginView = value
+                                        if (value == "Admin") mode = "Email"
+                                        registering = false
+                                        error = ""
+                                        info = ""
+                                        verificationId = null
+                                    },
+                                    shape = SegmentedButtonDefaults.itemShape(index, 2)
+                                ) { Text(if (value == "Admin") "Admin Login" else "User Login") }
+                            }
+                        }
+                    }
+                    if (loginView == "Admin") {
+                        Text(
+                            "Admin access requires the authorised, verified administrator account. It uses the same Pangu account and does not create a second profile.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                        listOf("Email", "Phone").forEachIndexed { index, value ->
+                        (if (loginView == "Admin") listOf("Email") else listOf("Email", "Phone")).forEachIndexed { index, value ->
                             SegmentedButton(
                                 selected = mode == value,
                                 onClick = { mode = value; registering = false; error = ""; info = ""; verificationId = null },
@@ -379,7 +426,7 @@ private fun PanguAuthScreen(onAuthenticated: () -> Unit) {
                             enabled = !busy && displayName.isNotBlank() && phone.startsWith("+") && dateOfBirth.length == 10 && email.contains("@") && password.length >= 6,
                             modifier = Modifier.fillMaxWidth().height(52.dp)
                         ) { Text(if (busy) "Creating account…" else "Create account and verify email") }
-                    } else if (mode == "Email") {
+                    } else if (mode == "Email" || loginView == "Admin") {
                         OutlinedTextField(email, { email = it }, label = { Text("Email address") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                         OutlinedTextField(password, { password = it }, label = { Text("Password") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                         Button(
@@ -415,7 +462,7 @@ private fun PanguAuthScreen(onAuthenticated: () -> Unit) {
                                     val credential = PhoneAuthProvider.getCredential(id, otp)
                                     scope.launch {
                                         busy = true
-                                        try { auth.signInWithCredential(credential).await(); onAuthenticated() }
+                                        try { auth.signInWithCredential(credential).await(); onAuthenticated(false) }
                                         catch (e: Exception) { error = e.localizedMessage ?: "Phone sign-in failed." }
                                         finally { busy = false }
                                     }
@@ -427,7 +474,7 @@ private fun PanguAuthScreen(onAuthenticated: () -> Unit) {
                         }
                     }
 
-                    TextButton(
+                    if (loginView == "User") TextButton(
                         onClick = {
                             registering = !registering
                             verificationId = null

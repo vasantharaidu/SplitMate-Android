@@ -10,7 +10,8 @@ enum class Page {
     CATEGORIES,
     CHARTS,
     EXPORT,
-    SETTINGS
+    SETTINGS,
+    ADMIN
 }
 
 /**

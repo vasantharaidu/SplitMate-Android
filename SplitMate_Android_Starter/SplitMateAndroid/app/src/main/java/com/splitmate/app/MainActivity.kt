@@ -159,7 +159,7 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterialApi::class)
 @Composable
-fun PanguApp(inviteFlow: MutableStateFlow<String?>, notificationGroupFlow: MutableStateFlow<String?>, themeMode: String, onThemeModeChange: (String) -> Unit) {
+fun PanguApp(inviteFlow: MutableStateFlow<String?>, notificationGroupFlow: MutableStateFlow<String?>, themeMode: String, onThemeModeChange: (String) -> Unit, isSystemAdmin: Boolean = false, initialAdminView: Boolean = false) {
     val auth = remember { FirebaseAuth.getInstance() }
     val db = remember { FirebaseFirestore.getInstance() }
     val repository = remember { FirestoreRepository(db) }
@@ -204,7 +204,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, notificationGroupFlow: Mutab
     var editExpenseDate by remember { mutableStateOf(System.currentTimeMillis()) }
     var leaveSuccessorUid by remember { mutableStateOf("") }
     var categories by remember { mutableStateOf(baseCategories) }
-    var page by remember { mutableStateOf(Page.HOME) }
+    var page by remember { mutableStateOf(if (initialAdminView && isSystemAdmin) Page.ADMIN else Page.HOME) }
     var settingsSection by remember { mutableStateOf("Profile") }
     var groupSection by remember { mutableStateOf("Activity") }
     var activitySection by remember { mutableStateOf("Expenses") }
@@ -635,6 +635,26 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, notificationGroupFlow: Mutab
                 }
             }
         )
+        if (isSystemAdmin) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SingleChoiceSegmentedButtonRow {
+                    SegmentedButton(
+                        selected = page != Page.ADMIN,
+                        onClick = { if (page == Page.ADMIN) page = Page.HOME },
+                        shape = SegmentedButtonDefaults.itemShape(0, 2)
+                    ) { Text("User View") }
+                    SegmentedButton(
+                        selected = page == Page.ADMIN,
+                        onClick = { page = Page.ADMIN },
+                        shape = SegmentedButtonDefaults.itemShape(1, 2)
+                    ) { Text("Admin View") }
+                }
+            }
+        }
         OutlinedButton(
             onClick = { scope.launch { syncNow() } },
             enabled = !syncing && !loading && !busy,
@@ -1347,6 +1367,13 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, notificationGroupFlow: Mutab
                 )
             }
 
+            Page.ADMIN -> {
+                AdminCenterSection(
+                    adminEmail = auth.currentUser?.email.orEmpty(),
+                    onOpenUserView = { page = Page.HOME }
+                )
+            }
+
             Page.SETTINGS -> {
                 SettingsSection(
                     crashReport = crashReport,
@@ -1591,7 +1618,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, notificationGroupFlow: Mutab
             )
         }
 
-        PanguBottomNavigation(
+        if (page != Page.ADMIN) PanguBottomNavigation(
             currentPage = page,
             hasSelectedGroup = g != null,
             onNavigate = { page = it },

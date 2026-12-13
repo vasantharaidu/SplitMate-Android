@@ -5,6 +5,14 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // Bootstrap system administrator: verified Firebase email identity.
+    // This is an authorisation check, not a separate authentication account.
+    function isSystemAdmin() {
+      return signedIn()
+        && request.auth.token.email == "vasantharaidu@gmail.com"
+        && request.auth.token.email_verified == true;
+    }
+
     function isGroupMember(groupId) {
       return signedIn()
         && request.auth.uid in get(/databases/$(database)/documents/groups/$(groupId)).data.memberIds;
@@ -24,8 +32,8 @@ service cloud.firestore {
         && request.resource.data.inviteCode is string
         && request.resource.data.memberNames is map;
 
-      allow read: if signedIn()
-        && request.auth.uid in resource.data.memberIds;
+      allow read: if isSystemAdmin()
+        || (signedIn() && request.auth.uid in resource.data.memberIds);
 
       // A new member can add only their own UID and display name.
       // The owner can update categories or remove exactly one member.
@@ -62,7 +70,7 @@ service cloud.firestore {
       // Events can only be written by the authenticated actor and use the
       // two event types currently created by the Android app.
       match /memberEvents/{eventId} {
-        allow read: if isGroupMember(groupId);
+        allow read: if isSystemAdmin() || isGroupMember(groupId);
         allow create: if isGroupMember(groupId)
           && request.resource.data.actorUid == request.auth.uid
           && request.resource.data.actorName is string
@@ -92,7 +100,7 @@ service cloud.firestore {
       }
 
       match /expenses/{expenseId} {
-        allow read: if isGroupMember(groupId);
+        allow read: if isSystemAdmin() || isGroupMember(groupId);
 
         allow create: if isGroupMember(groupId)
           && request.resource.data.title is string
@@ -129,7 +137,7 @@ service cloud.firestore {
 
       // Immutable audit trail for expense additions and deletions.
       match /expenseEvents/{eventId} {
-        allow read: if isGroupMember(groupId);
+        allow read: if isSystemAdmin() || isGroupMember(groupId);
         allow create: if isGroupMember(groupId)
           && request.resource.data.keys().hasOnly([
             "action", "actorUid", "actorName", "expenseId",
@@ -148,7 +156,7 @@ service cloud.firestore {
       }
 
       match /settlements/{settlementId} {
-        allow read: if isGroupMember(groupId);
+        allow read: if isSystemAdmin() || isGroupMember(groupId);
 
         allow create: if isGroupMember(groupId)
           && request.resource.data.fromUid is string
@@ -200,7 +208,7 @@ service cloud.firestore {
               && data.upiId.size() >= 3 && data.upiId.size() <= 320 && data.upiId.matches(".*@.*")));
       }
 
-      allow read: if signedIn() && request.auth.uid == userId;
+      allow read: if isSystemAdmin() || (signedIn() && request.auth.uid == userId);
       allow create: if signedIn()
         && request.auth.uid == userId
         && validProfile(request.resource.data);
