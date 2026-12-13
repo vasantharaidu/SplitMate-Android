@@ -159,7 +159,10 @@ class FirestoreRepository(
                 createdAt = document.getLong("createdAt") ?: 0L,
                 status = document.getString("status") ?: "confirmed",
                 requestedByUid = document.getString("requestedByUid") ?: document.getString("recordedBy") ?: "",
-                confirmedAt = document.getLong("confirmedAt") ?: 0L
+                confirmedAt = document.getLong("confirmedAt") ?: 0L,
+                confirmedByUid = document.getString("confirmedByUid") ?: "",
+                confirmationMode = document.getString("confirmationMode") ?: "",
+                statusWasMissing = !document.contains("status")
             )
         }
 

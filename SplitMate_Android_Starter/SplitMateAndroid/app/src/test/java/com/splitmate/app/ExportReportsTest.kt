@@ -14,6 +14,8 @@ class ExportReportsTest {
         assertTrue(csv.contains("\"Bob\",\"0.00\",\"60.00\",\"-60.00\",\"Owes\""))
         assertTrue(csv.contains("\"Pending settlement requests\",\"500.00\""))
         assertTrue(csv.contains("\"Outstanding to settle\",\"60.00\""))
+        assertTrue(csv.contains("\"SETTLEMENT HISTORY (INDIVIDUAL RECORDS)\""))
+        assertTrue(csv.contains("\"bob\",\"alice\",\"500.00\",\"Pending\""))
     }
 
     @Test
@@ -24,5 +26,6 @@ class ExportReportsTest {
         val csv = buildPanguCsv("Test", expenses, members, settlements)
         assertTrue(csv.contains("\"Alice\",\"100.00\",\"40.00\",\"35.00\",\"Gets back\""))
         assertTrue(csv.contains("\"Bob\",\"0.00\",\"60.00\",\"-35.00\",\"Owes\""))
+        assertTrue(csv.contains("\"Confirmed\""))
     }
 }

@@ -35,7 +35,10 @@ data class Settlement(
     val createdAt: Long = System.currentTimeMillis(),
     val status: String = "confirmed",
     val requestedByUid: String = "",
-    val confirmedAt: Long = 0L
+    val confirmedAt: Long = 0L,
+    val confirmedByUid: String = "",
+    val confirmationMode: String = "",
+    val statusWasMissing: Boolean = false
 )
 
 data class SettlementSuggestion(

@@ -34,6 +34,31 @@ private fun reportMembers(
     MemberReport(member, paid, share, paid - share + settlementAdjustment)
 }
 
+private fun settlementStatusLabel(settlement: Settlement): String = when {
+    settlement.statusWasMissing -> "Legacy record (status missing; treated as confirmed)"
+    settlement.status == "confirmed" -> "Confirmed"
+    settlement.status == "pending" -> "Pending"
+    else -> settlement.status.replace('_', ' ').replaceFirstChar { it.uppercase() }
+}
+
+private fun settlementActorName(uid: String, members: List<Friend>): String =
+    members.firstOrNull { it.uid == uid }?.name ?: if (uid.isBlank()) "Not recorded" else uid
+
+private fun settlementLedgerRows(settlements: List<Settlement>, members: List<Friend>): List<List<String>> =
+    settlements.sortedBy { it.createdAt }.map { settlement ->
+        listOf(
+            settlement.id.ifBlank { "Not recorded" },
+            SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(settlement.createdAt)),
+            settlement.fromName.ifBlank { settlementActorName(settlement.fromUid, members) },
+            settlement.toName.ifBlank { settlementActorName(settlement.toUid, members) },
+            money(settlement.amount),
+            settlementStatusLabel(settlement),
+            settlementActorName(settlement.requestedByUid, members),
+            if (settlement.confirmedAt > 0L) SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(settlement.confirmedAt)) else "Not confirmed / not recorded",
+            settlementActorName(settlement.confirmedByUid, members),
+            settlement.confirmationMode.ifBlank { "Not recorded" }
+        )
+    }
 private fun reportSettlementSuggestions(reports: List<MemberReport>): List<SettlementSuggestion> =
     DebtSimplifier.suggestions(
         reports.map { it.member },
@@ -104,6 +129,11 @@ internal fun buildPanguCsv(
     val suggestedPayments = reportSettlementSuggestions(reports)
     if (suggestedPayments.isEmpty()) rows.add(listOf("All balances are settled"))
     else suggestedPayments.forEach { payment -> rows.add(listOf(payment.from.name, payment.to.name, money(payment.amount))) }
+    rows.add(emptyList())
+    rows.add(listOf("SETTLEMENT HISTORY (INDIVIDUAL RECORDS)"))
+    rows.add(listOf("Settlement ID", "Created", "From / payer", "To / receiver", "Amount", "Status", "Requested by", "Confirmed at", "Confirmed by", "Confirmation mode"))
+    rows.addAll(settlementLedgerRows(settlements, members))
+    if (settlements.isEmpty()) rows.add(listOf("No settlement records found"))
     return "\uFEFF" + rows.joinToString("\r\n") { row -> row.joinToString(",") { csvCell(it) } }
 }
 
@@ -160,6 +190,11 @@ internal fun buildPanguXlsx(
     val suggestedPayments = reportSettlementSuggestions(reports)
     if (suggestedPayments.isEmpty()) row("All balances are settled")
     else suggestedPayments.forEach { payment -> row(payment.from.name, payment.to.name, money(payment.amount)) }
+    row("")
+    row("SETTLEMENT HISTORY (INDIVIDUAL RECORDS)", style = 3)
+    row("Settlement ID", "Created", "From / payer", "To / receiver", "Amount", "Status", "Requested by", "Confirmed at", "Confirmed by", "Confirmation mode", style = 2)
+    if (settlements.isEmpty()) row("No settlement records found")
+    else settlementLedgerRows(settlements, members).forEach { row(*it.toTypedArray()) }
 
     val sheetRows = rows.mapIndexed { rowIndex, cells ->
         val cellXml = cells.mapIndexedNotNull { columnIndex, cell ->
@@ -359,6 +394,40 @@ internal fun buildPanguPdf(
             canvas.drawText("₹${money(payment.amount)}", left + 520f, y, bodyPaint)
             y += 18f
         }
+    }
+    nextIfNeeded(55f)
+    y += 10f
+    canvas.drawRect(left, y - 13f, pageWidth - left, y + 7f, Paint().apply { color = pale })
+    canvas.drawText("SETTLEMENT HISTORY (INDIVIDUAL RECORDS)", left + 7f, y + 1f, boldPaint)
+    y += 22f
+    val ledgerHeaders = listOf("CREATED", "FROM / PAYER", "TO / RECEIVER", "AMOUNT", "STATUS", "REQUESTED BY", "CONFIRMED AT", "CONFIRMED BY")
+    val ledgerWidths = floatArrayOf(135f, 150f, 150f, 90f, 230f, 145f, 135f, 145f)
+    fun drawLedgerLine(values: List<String>, bold: Boolean = false) {
+        nextIfNeeded(19f)
+        var x = left + 5f
+        values.forEachIndexed { index, value ->
+            val paint = if (bold) boldPaint else bodyPaint
+            var shown = value
+            while (shown.isNotEmpty() && paint.measureText(shown) > ledgerWidths[index] - 8f) shown = shown.dropLast(1)
+            if (shown != value && shown.length > 2) shown = shown.dropLast(1) + "…"
+            canvas.drawText(shown, x, y, paint)
+            x += ledgerWidths[index]
+        }
+        y += 18f
+    }
+    drawLedgerLine(ledgerHeaders, true)
+    if (settlements.isEmpty()) drawLedgerLine(listOf("No settlement records found"))
+    else settlements.sortedBy { it.createdAt }.forEach { settlement ->
+        drawLedgerLine(listOf(
+            SimpleDateFormat("dd MMM yy HH:mm", Locale.US).format(Date(settlement.createdAt)),
+            settlement.fromName.ifBlank { settlementActorName(settlement.fromUid, members) },
+            settlement.toName.ifBlank { settlementActorName(settlement.toUid, members) },
+            "₹" + money(settlement.amount),
+            settlementStatusLabel(settlement),
+            settlementActorName(settlement.requestedByUid, members),
+            if (settlement.confirmedAt > 0L) SimpleDateFormat("dd MMM yy HH:mm", Locale.US).format(Date(settlement.confirmedAt)) else "Not confirmed / not recorded",
+            settlementActorName(settlement.confirmedByUid, members)
+        ))
     }
     canvas.drawText("Page $pageNumber", pageWidth - 75f, pageHeight - 18f, subtitlePaint)
     document.finishPage(page)
