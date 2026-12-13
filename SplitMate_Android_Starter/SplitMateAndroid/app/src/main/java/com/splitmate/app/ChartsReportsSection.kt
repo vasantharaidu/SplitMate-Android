@@ -52,8 +52,12 @@ fun ChartsReportsSection(
         .sortedByDescending { it.second }
     val grandTotal = expenses.sumOf { it.amount }
     val chartColors = listOf(
-        Color(0xFFF97316), Color(0xFF2563EB), Color(0xFF7C3AED),
-        Color(0xFF0B8F70), Color(0xFFD97706), Color(0xFFDB2777)
+        MaterialTheme.colorScheme.primary,
+        MaterialTheme.colorScheme.secondary,
+        MaterialTheme.colorScheme.tertiary,
+        MaterialTheme.colorScheme.error,
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.72f),
+        MaterialTheme.colorScheme.secondary.copy(alpha = 0.72f)
     )
 
     Text(if (layout == PanguLayoutStyle.COMPACT_LEDGER) "Report ledger" else if (layout == PanguLayoutStyle.CHART_DASHBOARD) "Analytics dashboard" else "Charts & reports", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
@@ -63,13 +67,13 @@ fun ChartsReportsSection(
 
     Card(
         Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF1D4ED8)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
         shape = RoundedCornerShape(reportRadius)
     ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("TOTAL GROUP SPENDING", style = MaterialTheme.typography.labelMedium, color = Color(0xFFDBEAFE))
-            Text("₹${"%.2f".format(grandTotal)}", style = MaterialTheme.typography.headlineLarge, color = Color.White)
-            Text("${expenses.size} expenses • ${group.members.size} active members", color = Color(0xFFE0F2FE), style = MaterialTheme.typography.bodySmall)
+            Text("TOTAL GROUP SPENDING", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            Text("₹${"%.2f".format(grandTotal)}", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            Text("${expenses.size} expenses • ${group.members.size} active members", color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f), style = MaterialTheme.typography.bodySmall)
         }
     }
 

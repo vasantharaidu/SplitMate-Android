@@ -142,26 +142,90 @@ private fun PanguChatBody(
 
     val myBalancePaise = group?.netBalances?.get(viewModel.currentUid) ?: 0L
     Column(modifier.fillMaxSize().background(t.background)) {
-        Row(Modifier.fillMaxWidth().background(t.surface).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.size(48.dp).background(t.primary.copy(alpha = .16f), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
-                Text((group?.name ?: "G").take(1).uppercase(), color = t.primary, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(group?.name ?: "Group chat", color = t.onSurface, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Box(Modifier.size(7.dp).background(if (state.isOnline) t.creditor else t.muted, androidx.compose.foundation.shape.CircleShape))
-                    Text("${group?.members?.size ?: 0} members · ${if (state.isOnline) "Connected" else "Offline · syncing later"}", color = t.muted, style = MaterialTheme.typography.labelSmall)
+        Surface(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+            color = t.surface,
+            shape = RoundedCornerShape(26.dp),
+            border = BorderStroke(1.dp, t.outline.copy(alpha = .45f)),
+            tonalElevation = 2.dp,
+            shadowElevation = 2.dp
+        ) {
+            Column(
+                Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        Modifier.size(52.dp).background(t.primary.copy(alpha = .16f), androidx.compose.foundation.shape.CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            (group?.name ?: "G").take(1).uppercase(),
+                            color = t.primary,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            group?.name ?: "Group chat",
+                            color = t.onSurface,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Box(Modifier.size(7.dp).background(if (state.isOnline) t.creditor else t.muted, androidx.compose.foundation.shape.CircleShape))
+                            Text(
+                                "${group?.members?.size ?: 0} members  ·  ${if (state.isOnline) "Connected" else "Offline · syncing later"}",
+                                color = t.muted,
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                    }
                 }
-                Text(when { myBalancePaise > 0L -> "You are owed ₹${money(myBalancePaise)}"; myBalancePaise < 0L -> "You owe ₹${money(-myBalancePaise)}"; else -> "All settled" }, color = if (myBalancePaise >= 0L) t.creditor else t.debtor, style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace)
-            }
-            Surface(color = t.background, shape = RoundedCornerShape(14.dp)) {
-                Column(Modifier.padding(horizontal = 11.dp, vertical = 8.dp), horizontalAlignment = Alignment.End) {
-                    Text("GROUP SPEND", color = t.muted, style = MaterialTheme.typography.labelSmall)
-                    Text("₹${money(groupSpendPaise)}", color = t.onSurface, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, style = PanguTabularStyle)
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    Surface(
+                        modifier = Modifier.weight(1f),
+                        color = t.background,
+                        shape = RoundedCornerShape(17.dp)
+                    ) {
+                        Column(Modifier.padding(horizontal = 13.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("YOUR BALANCE", color = t.muted, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                when { myBalancePaise > 0L -> "+₹${money(myBalancePaise)}"; myBalancePaise < 0L -> "−₹${money(-myBalancePaise)}"; else -> "Settled" },
+                                color = if (myBalancePaise >= 0L) t.creditor else t.debtor,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = FontFamily.Monospace
+                            )
+                        }
+                    }
+                    Surface(
+                        modifier = Modifier.weight(1f),
+                        color = t.primary.copy(alpha = .10f),
+                        shape = RoundedCornerShape(17.dp)
+                    ) {
+                        Column(Modifier.padding(horizontal = 13.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("GROUP SPEND", color = t.muted, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "₹${money(groupSpendPaise)}",
+                                color = t.onSurface,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = FontFamily.Monospace
+                            )
+                        }
+                    }
                 }
             }
         }
-        HorizontalDivider(color = t.outline)
+        HorizontalDivider(color = t.outline.copy(alpha = .65f))
         if (state.isLoading && messages.isEmpty()) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         } else {
