@@ -83,6 +83,7 @@ import com.splitmate.app.notifications.NotificationPermissionHandler
 import com.splitmate.app.notifications.PanguTopicManager
 import com.splitmate.app.notifications.PanguLocalNotifications
 import com.splitmate.app.notifications.PanguReminderScheduler
+import com.splitmate.app.notifications.PanguSharedReminderScheduler
 
 private fun newInviteToken(): String = ByteArray(32).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
 
@@ -478,7 +479,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, notificationGroupFlow: Mutab
         onDispose { registrations.forEach { it.remove() } }
     }
 
-    LaunchedEffect(signedIn, uid) { if (signedIn && uid.isNotBlank()) PanguReminderScheduler.ensureScheduled(context) }
+    LaunchedEffect(signedIn, uid) { if (signedIn && uid.isNotBlank()) { PanguReminderScheduler.ensureScheduled(context); PanguSharedReminderScheduler.ensureScheduled(context) } }
     LaunchedEffect(selected?.id) { selected?.id?.let { prefs.edit().putString("last_group_id", it).apply() } }
     LaunchedEffect(inviteCode) {
         if (!inviteCode.isNullOrBlank()) { joinCode = inviteCode!!; pendingInvite = true; selected = null; page = Page.HOME; inviteFlow.value = null; message = "Invite link received. Confirm your name and join." }

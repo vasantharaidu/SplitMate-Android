@@ -11,6 +11,7 @@ const {
   getDoc,
   getDocs,
   setDoc,
+  updateDoc,
   writeBatch
 } = require("firebase/firestore");
 
@@ -325,6 +326,58 @@ describe("Pangu Firestore authorization", () => {
       amount: 25, recordedBy: "owner", requestedByUid: "member",
       status: "pending", createdAt: Date.now()
     }));
+  });
+
+  it("allows a member to create a group-wide private-balance reminder schedule", async () => {
+    const db = testEnv.authenticatedContext("member").firestore();
+    await assertSucceeds(setDoc(doc(db, "groups", GROUP_ID, "reminderSchedules", "schedule-group"), {
+      createdBy: "member", targetType: "group", targetUid: "",
+      recurrence: "weekly", intervalDays: 7, dayOfMonth: 1,
+      hour: 9, minute: 0, nextDueAt: Date.now() + 86400000,
+      active: true, createdAt: Date.now()
+    }));
+  });
+
+  it("allows a member to schedule an individual reminder only for a group member", async () => {
+    const db = testEnv.authenticatedContext("owner").firestore();
+    await assertSucceeds(setDoc(doc(db, "groups", GROUP_ID, "reminderSchedules", "schedule-one"), {
+      createdBy: "owner", targetType: "individual", targetUid: "member",
+      recurrence: "every_15_days", intervalDays: 15, dayOfMonth: 1,
+      hour: 2, minute: 0, nextDueAt: Date.now() + 86400000,
+      active: true, createdAt: Date.now()
+    }));
+    await assertFails(setDoc(doc(db, "groups", GROUP_ID, "reminderSchedules", "schedule-outsider"), {
+      createdBy: "owner", targetType: "individual", targetUid: "outsider",
+      recurrence: "weekly", intervalDays: 7, dayOfMonth: 1,
+      hour: 9, minute: 0, nextDueAt: Date.now() + 86400000,
+      active: true, createdAt: Date.now()
+    }));
+  });
+
+  it("denies outsiders from reading or creating reminder schedules", async () => {
+    const db = testEnv.authenticatedContext("outsider").firestore();
+    await assertFails(getDoc(doc(db, "groups", GROUP_ID, "reminderSchedules", "schedule-group")));
+    await assertFails(setDoc(doc(db, "groups", GROUP_ID, "reminderSchedules", "outsider-schedule"), {
+      createdBy: "outsider", targetType: "group", targetUid: "",
+      recurrence: "weekly", intervalDays: 7, dayOfMonth: 1,
+      hour: 9, minute: 0, nextDueAt: Date.now() + 86400000,
+      active: true, createdAt: Date.now()
+    }));
+  });
+
+  it("lets only the schedule creator pause or edit a reminder schedule", async () => {
+    const ownerDb = testEnv.authenticatedContext("owner").firestore();
+    const ref = doc(ownerDb, "groups", GROUP_ID, "reminderSchedules", "owned-schedule");
+    await assertSucceeds(setDoc(ref, {
+      createdBy: "owner", targetType: "group", targetUid: "",
+      recurrence: "weekly", intervalDays: 7, dayOfMonth: 1,
+      hour: 9, minute: 0, nextDueAt: Date.now() + 86400000,
+      active: true, createdAt: Date.now()
+    }));
+    await assertSucceeds(updateDoc(ref, { active: false }));
+    await assertSucceeds(updateDoc(ref, { active: true, recurrence: "custom_interval", intervalDays: 15 }));
+    const memberDb = testEnv.authenticatedContext("member").firestore();
+    await assertFails(updateDoc(doc(memberDb, "groups", GROUP_ID, "reminderSchedules", "owned-schedule"), { active: false }));
   });
 
   it("allows current group members to send and read chat text", async () => {

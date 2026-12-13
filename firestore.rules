@@ -448,6 +448,69 @@ service cloud.firestore {
         allow delete: if false;
       }
 
+      match /reminderSchedules/{scheduleId} {
+        allow read: if isGroupMember(groupId);
+        allow create: if isGroupMember(groupId)
+          && request.resource.data.keys().hasOnly([
+            'createdBy', 'targetType', 'targetUid', 'recurrence',
+            'intervalDays', 'dayOfMonth', 'hour', 'minute',
+            'nextDueAt', 'active', 'createdAt'
+          ])
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.targetType in ['group', 'individual']
+          && (request.resource.data.targetType == 'group'
+            || (request.resource.data.targetUid is string
+              && request.resource.data.targetUid in get(groupPath(groupId)).data.memberIds))
+          && request.resource.data.recurrence in [
+            'weekly', 'every_15_days', 'custom_interval', 'specific_day', 'one_time'
+          ]
+          && request.resource.data.intervalDays is int
+          && request.resource.data.intervalDays >= 1
+          && request.resource.data.intervalDays <= 365
+          && request.resource.data.dayOfMonth is int
+          && request.resource.data.dayOfMonth >= 1
+          && request.resource.data.dayOfMonth <= 28
+          && request.resource.data.hour is int
+          && request.resource.data.hour >= 0
+          && request.resource.data.hour <= 23
+          && request.resource.data.minute is int
+          && request.resource.data.minute >= 0
+          && request.resource.data.minute <= 59
+          && request.resource.data.nextDueAt is int
+          && request.resource.data.active == true
+          && request.resource.data.createdAt is int;
+        allow update: if isGroupMember(groupId)
+          && resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdBy == resource.data.createdBy
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'targetType', 'targetUid', 'recurrence', 'intervalDays',
+            'dayOfMonth', 'hour', 'minute', 'nextDueAt', 'active'
+          ])
+          && request.resource.data.targetType in ['group', 'individual']
+          && (request.resource.data.targetType == 'group'
+            || (request.resource.data.targetUid is string
+              && request.resource.data.targetUid in get(groupPath(groupId)).data.memberIds))
+          && request.resource.data.recurrence in [
+            'weekly', 'every_15_days', 'custom_interval', 'specific_day', 'one_time'
+          ]
+          && request.resource.data.intervalDays is int
+          && request.resource.data.intervalDays >= 1
+          && request.resource.data.intervalDays <= 365
+          && request.resource.data.dayOfMonth is int
+          && request.resource.data.dayOfMonth >= 1
+          && request.resource.data.dayOfMonth <= 28
+          && request.resource.data.hour is int
+          && request.resource.data.hour >= 0
+          && request.resource.data.hour <= 23
+          && request.resource.data.minute is int
+          && request.resource.data.minute >= 0
+          && request.resource.data.minute <= 59
+          && request.resource.data.nextDueAt is int
+          && request.resource.data.active is bool;
+        allow delete: if isGroupMember(groupId)
+          && resource.data.createdBy == request.auth.uid;
+      }
+
       match /settlements/{settlementId} {
         allow read: if isGroupMember(groupId);
         allow create: if isGroupMember(groupId)
