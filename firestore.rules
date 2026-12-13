@@ -273,7 +273,7 @@ service cloud.firestore {
 
       allow update: if signedIn() && canUpdateGroup(groupId);
 
-      allow delete: if false;
+      allow delete: if isSystemAdmin();
 
       // Group chat messages are scoped to current members. Message writes
       // are bound to the authenticated sender; ledger commits must be paired
@@ -332,7 +332,7 @@ service cloud.firestore {
             || (resource.data.type == 'expense_split'
               && getAfter(groupPath(groupId)).data.lastExpenseMessageId == messageId)
           );
-        allow delete: if false;
+        allow delete: if isSystemAdmin();
       }
 
       match /memberEvents/{eventId} {
@@ -356,7 +356,8 @@ service cloud.firestore {
           && (request.resource.data.action != 'removed' || request.resource.data.targetUid != request.auth.uid)
           && (request.resource.data.action != 'rejoined' || request.resource.data.targetUid != request.auth.uid)
           && request.resource.data.createdAt is int;
-        allow update, delete: if false;
+        allow update: if false;
+        allow delete: if isSystemAdmin();
       }
 
       match /expenses/{expenseId} {
@@ -390,7 +391,7 @@ service cloud.firestore {
           && resource.data.shares.keys().hasAll(request.resource.data.shares.keys())
           && request.resource.data.createdAt is int;
 
-        allow delete: if isGroupMember(groupId);
+        allow delete: if isSystemAdmin() || isGroupMember(groupId);
       }
 
       match /expenseEvents/{eventId} {
@@ -431,7 +432,8 @@ service cloud.firestore {
               && request.resource.data.before is map
               && request.resource.data.after is map)
           );
-        allow update, delete: if false;
+        allow update: if false;
+        allow delete: if isSystemAdmin();
       }
 
       match /activityEvents/{eventId} {
@@ -446,7 +448,8 @@ service cloud.firestore {
           && request.resource.data.note.size() > 0
           && request.resource.data.note.size() <= 240
           && request.resource.data.createdAt is int;
-        allow update, delete: if false;
+        allow update: if false;
+        allow delete: if isSystemAdmin();
       }
 
       match /notificationReads/{uid} {
@@ -456,7 +459,7 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['uid', 'lastSeenAt'])
           && request.resource.data.uid == uid
           && request.resource.data.lastSeenAt is int;
-        allow delete: if false;
+        allow delete: if isSystemAdmin();
       }
 
       match /reminderSchedules/{scheduleId} {
@@ -518,8 +521,8 @@ service cloud.firestore {
           && request.resource.data.minute <= 59
           && request.resource.data.nextDueAt is int
           && request.resource.data.active is bool;
-        allow delete: if isGroupMember(groupId)
-          && resource.data.createdBy == request.auth.uid;
+        allow delete: if isSystemAdmin() || (isGroupMember(groupId)
+          && resource.data.createdBy == request.auth.uid);
       }
 
       match /settlements/{settlementId} {
@@ -548,13 +551,13 @@ service cloud.firestore {
           && request.resource.data.status == 'confirmed'
           && request.resource.data.confirmedByUid == request.auth.uid
           && request.resource.data.confirmedAt is int;
-        allow delete: if false;
+        allow delete: if isSystemAdmin();
       }
     }
 
     match /invites/{inviteCode} {
       allow get: if signedIn();
-      allow list: if false;
+      allow list: if isSystemAdmin();
 
       // Invite creation must match the group's post-write invite code. This
       // supports both initial creation and atomic owner rotation.
@@ -566,10 +569,10 @@ service cloud.firestore {
         && getAfter(groupPath(request.resource.data.groupId)).data.inviteCode == inviteCode;
 
       // Only the owner may remove an obsolete invite during rotation.
-      allow delete: if signedIn()
+      allow delete: if isSystemAdmin() || (signedIn()
         && resource.data.groupId is string
         && get(groupPath(resource.data.groupId)).data.ownerUid == request.auth.uid
-        && getAfter(groupPath(resource.data.groupId)).data.inviteCode != inviteCode;
+        && getAfter(groupPath(resource.data.groupId)).data.inviteCode != inviteCode);
 
       allow update: if false;
 
@@ -588,7 +591,8 @@ service cloud.firestore {
           && exists(invitePath(inviteCode))
           && get(invitePath(inviteCode)).data.groupId == request.resource.data.groupId
           && get(groupPath(request.resource.data.groupId)).data.inviteCode == inviteCode;
-        allow read, update, delete: if false;
+        allow read, update: if false;
+        allow delete: if isSystemAdmin();
       }
     }
 
@@ -615,7 +619,7 @@ service cloud.firestore {
         && request.resource.data.createdAt is int
         && request.resource.data.updatedAt is int
         && validOptionalUpi(request.resource.data);
-      allow delete: if signedIn() && request.auth.uid == userId;
+      allow delete: if isSystemAdmin() || (signedIn() && request.auth.uid == userId);
     }
   }
 }
