@@ -14,7 +14,7 @@ data class AdminCleanupResult(val deleted: Int)
 data class AdminCleanupAudit(val id: String, val scope: String, val reason: String, val actorEmail: String, val deleted: Int, val createdAt: String)
 
 class AdminDataCleanup(private val db: FirebaseFirestore) {
-    private val pageSize = 400
+    private val pageSize = 400L
     private val groupCollections = listOf("messages", "memberEvents", "expenses", "expenseEvents", "activityEvents", "notificationReads", "reminderSchedules", "settlements")
 
     suspend fun loadGroups(): List<AdminCleanupGroup> =
@@ -131,7 +131,7 @@ class AdminDataCleanup(private val db: FirebaseFirestore) {
             if (snapshot.isEmpty) break
             result.addAll(snapshot.documents)
             cursor = snapshot.documents.last()
-            if (snapshot.documents.size < pageSize) break
+            if (snapshot.documents.size.toLong() < pageSize) break
         }
         return result
     }
