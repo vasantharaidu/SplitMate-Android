@@ -73,7 +73,8 @@ enum class PanguSkin(val displayName: String, val description: String) {
     AURORA_GLASS("Aurora Glass", "Iridescent glass · soft depth"),
     EDITORIAL_LEDGER("Editorial Ledger", "Warm paper · precise type"),
     NEON_PULSE("Neon Pulse", "Electric accents · dark canvas"),
-    FRIENDLY_CANVAS("Friendly Canvas", "Warm pastel · approachable")
+    FRIENDLY_CANVAS("Friendly Canvas", "Warm pastel · approachable"),
+    WARM_CLAY("Warm Clay", "Terracotta · linen · grounded warmth")
 }
 
 enum class PanguMotionMode(val displayName: String) {
@@ -228,6 +229,7 @@ private fun studioPalette(skin: PanguSkin): StudioPalette = when (skin) {
     PanguSkin.EDITORIAL_LEDGER -> StudioPalette(Color(0xFFF1EEE7), Color(0xFFFAF8F2), Color(0xFF294C45), Color(0xFF39745A), Color(0xFFB85C48), Color(0xFFD6D0C5), Color(0xFF242722), 5)
     PanguSkin.NEON_PULSE -> StudioPalette(Color(0xFF090B18), Color(0xFF171A2D), Color(0xFFFF4FD8), Color(0xFF45E6A5), Color(0xFFFF6B7A), Color(0xFF51406D), Color(0xFFF7F4FF), 16, Color(0xFF182F5A))
     PanguSkin.FRIENDLY_CANVAS -> StudioPalette(Color(0xFFFFF5EC), Color(0xFFFFFCF8), Color(0xFF6B7FA6), Color(0xFF329B79), Color(0xFFD97870), Color(0xFFEEDFD3), Color(0xFF393B46), 22)
+    PanguSkin.WARM_CLAY -> StudioPalette(Color(0xFFF3E6D8), Color(0xFFFFF9F1), Color(0xFF9B5C43), Color(0xFF527A68), Color(0xFFC45B52), Color(0xFFD9BCA5), Color(0xFF392A24), 22)
 }
 
 fun panguMaterialColorScheme(skin: PanguSkin): ColorScheme {
@@ -239,7 +241,8 @@ fun panguMaterialColorScheme(skin: PanguSkin): ColorScheme {
         PanguSkin.PLAYFUL_NEO_BRUTALIST,
         PanguSkin.ORGANIC_SAGE_MINIMAL,
         PanguSkin.EDITORIAL_LEDGER,
-        PanguSkin.FRIENDLY_CANVAS
+        PanguSkin.FRIENDLY_CANVAS,
+        PanguSkin.WARM_CLAY
     )
     return if (lightSurface) {
         lightColorScheme(
@@ -342,6 +345,11 @@ fun ThemeStudioScreen(
                                         "organic_sage" -> PanguSkin.ORGANIC_SAGE_MINIMAL
                                         "luxury_obsidian" -> PanguSkin.PREMIUM_LUXURY_OBSIDIAN
                                         "dynamic_gestural" -> PanguSkin.DYNAMIC_SWIPE_GESTURAL
+                                        "aurora_glass" -> PanguSkin.AURORA_GLASS
+                                        "editorial_ledger" -> PanguSkin.EDITORIAL_LEDGER
+                                        "neon_pulse" -> PanguSkin.NEON_PULSE
+                                        "friendly_canvas" -> PanguSkin.FRIENDLY_CANVAS
+                                        "warm_clay" -> PanguSkin.WARM_CLAY
                                         else -> PanguSkin.LIQUID_GLASS
                                     },
                                     layoutMode = when (pack.layout) {
@@ -364,12 +372,30 @@ fun ThemeStudioScreen(
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text(pack.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                    if (selectedPack) Text("SELECTED", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                    if (selectedPack) Text(
+                                        if (settings.packId == pack.id) "APPLIED" else "SELECTED · NOT APPLIED",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
                                 }
                                 Text(pack.tagline, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text("${pack.layout.name.replace('_', ' ')}  ·  ${pack.font.name.replace('_', ' ')}  ·  ${pack.actionStyle.name.replace('_', ' ')}",
                                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                                 ThemePackVisualPreview(pack = pack)
+                                if (selectedPack) {
+                                    Button(
+                                        onClick = {
+                                            scope.launch {
+                                                PanguThemeSettingsStore.saveExperienceSettings(context, draft)
+                                                onSettingsChanged(draft)
+                                            }
+                                        },
+                                        enabled = hasChanges,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(if (hasChanges) "Apply this theme" else "Applied")
+                                    }
+                                }
                             }
                         }
                     }

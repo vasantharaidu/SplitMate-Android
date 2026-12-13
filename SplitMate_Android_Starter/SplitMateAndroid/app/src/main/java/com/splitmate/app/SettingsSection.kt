@@ -102,11 +102,12 @@ fun SettingsSection(
     latestVersion: String,
     updateAvailable: Boolean,
     onCheckUpdates: () -> Unit,
-    onDownloadUpdate: () -> Unit
+    onDownloadUpdate: () -> Unit,
+    initialSection: String = "Profile"
 ) {
     var showDeleteConfirmation by remember { mutableStateOf(false) }
     var editingProfile by remember { mutableStateOf(false) }
-    var selectedSettingsSection by remember { mutableStateOf("Profile") }
+    var selectedSettingsSection by remember(initialSection) { mutableStateOf(initialSection) }
     val darkTheme = MaterialTheme.colorScheme.background.red < 0.2f
     val name = displayName.trim().ifBlank { "Pangu Member" }
     val initials = name.split(" ").filter { it.isNotBlank() }.take(2).mapNotNull { it.firstOrNull()?.uppercaseChar() }.joinToString("").ifBlank { "P" }
@@ -136,6 +137,10 @@ fun SettingsSection(
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SettingsDestinationButton("Crash diagnosis", "Local error report", Icons.Outlined.HelpOutline, selectedSettingsSection == "Crash diagnosis", { selectedSettingsSection = "Crash diagnosis" }, Modifier.weight(1f))
                     SettingsDestinationButton("Help", "Contact & support", Icons.Outlined.HelpOutline, selectedSettingsSection == "Help", { selectedSettingsSection = "Help" }, Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SettingsDestinationButton("Themes", "Appearance & layouts", Icons.Outlined.Palette, selectedSettingsSection == "Themes", { selectedSettingsSection = "Themes" }, Modifier.weight(1f))
+                    SettingsDestinationButton("FAQ", "Search answers", Icons.Outlined.HelpOutline, selectedSettingsSection == "FAQ", { selectedSettingsSection = "FAQ" }, Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SettingsDestinationButton("Share app", "Invite friends to Pangu", Icons.Outlined.Share, selectedSettingsSection == "Share app", { selectedSettingsSection = "Share app" }, Modifier.weight(1f))
@@ -239,23 +244,6 @@ fun SettingsSection(
                 }
             }
 
-            ProfileSectionHeading("Preferences")
-            GlassCard(modifier = Modifier.fillMaxWidth(), darkTheme = darkTheme) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-                        .clickable { selectedSettingsSection = "Theme studio" }
-                        .padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Icon(Icons.Outlined.Palette, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("Theme", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Text("Choose a complete Pangu look and preview it before applying", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Icon(Icons.Outlined.ChevronRight, contentDescription = "Open themes", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
             ProfileSectionHeading("Account")
             GlassCard(modifier = Modifier.fillMaxWidth(), darkTheme = darkTheme) {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -281,7 +269,7 @@ fun SettingsSection(
             }
 
             }
-            if (selectedSettingsSection == "Theme studio") {
+            if (selectedSettingsSection == "Themes") {
             ProfileSectionHeading("Pangu experience")
             Text(
                 "Personalise appearance, screen layouts, interactions, writing style and smart suggestions. Preview first and apply your choices when ready.",
@@ -363,6 +351,11 @@ fun SettingsSection(
             }
 
             }
+            if (selectedSettingsSection == "FAQ") {
+                ProfileSectionHeading("Frequently asked questions")
+                PanguFaqSection(onOpenLearning = onOpenLearning, onContactSupport = onContactSupport)
+            }
+
             if (selectedSettingsSection == "Share app") {
                 ProfileSectionHeading("Share Pangu")
                 GlassCard(modifier = Modifier.fillMaxWidth(), darkTheme = darkTheme) {

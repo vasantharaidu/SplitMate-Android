@@ -204,6 +204,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, notificationGroupFlow: Mutab
     var leaveSuccessorUid by remember { mutableStateOf("") }
     var categories by remember { mutableStateOf(baseCategories) }
     var page by remember { mutableStateOf(Page.HOME) }
+    var settingsSection by remember { mutableStateOf("Profile") }
     var groupSection by remember { mutableStateOf("Activity") }
     var activitySection by remember { mutableStateOf("Expenses") }
     var showAddExpenseForm by remember { mutableStateOf(false) }
@@ -690,6 +691,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, notificationGroupFlow: Mutab
                     onCreateGroup = { groupName = ""; activeDialog = PanguDialogState.CreateGroup },
                     onOpenSelectedGroup = { groupSection = "Activity"; activitySection = "Expenses"; showAddExpenseForm = false; page = Page.DETAILS },
                     onOpenReports = { page = Page.CHARTS },
+                    onOpenFaq = { settingsSection = "FAQ"; page = Page.SETTINGS },
                     onOpenGroup = { openGroup(it) }
                 )
             }
@@ -1419,6 +1421,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, notificationGroupFlow: Mutab
                     },
                     onOpenLearning = { showLearningCenter = true },
                     onSecureAccount = { showAccountAuth = true },
+                    initialSection = settingsSection,
                     onSignOut = {
                         auth.signOut()
                         profileMobile = ""

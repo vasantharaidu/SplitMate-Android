@@ -83,7 +83,7 @@ fun panguExperienceFor(settings: PanguThemeSettings): PanguExperience {
         PanguSkin.CLEAN_LIGHT_BENTO, PanguSkin.SWISS_EDITORIAL,
         PanguSkin.SOFT_PASTEL_ELEVATED, PanguSkin.PLAYFUL_NEO_BRUTALIST,
         PanguSkin.ORGANIC_SAGE_MINIMAL, PanguSkin.EDITORIAL_LEDGER,
-        PanguSkin.FRIENDLY_CANVAS
+        PanguSkin.FRIENDLY_CANVAS, PanguSkin.WARM_CLAY
     )
     val palette = when (skin) {
         PanguSkin.CLEAN_LIGHT_BENTO -> listOf(Color(0xFFF8FAFC), Color.White, Color(0xFF269B78), Color(0xFFE8EDF1))
@@ -100,6 +100,7 @@ fun panguExperienceFor(settings: PanguThemeSettings): PanguExperience {
         PanguSkin.EDITORIAL_LEDGER -> listOf(Color(0xFFF1EEE7), Color(0xFFFAF8F2), Color(0xFF294C45), Color(0xFFD6D0C5))
         PanguSkin.NEON_PULSE -> listOf(Color(0xFF090B18), Color(0xFF171A2D), Color(0xFFFF4FD8), Color(0xFF51406D))
         PanguSkin.FRIENDLY_CANVAS -> listOf(Color(0xFFFFF5EC), Color(0xFFFFFCF8), Color(0xFF6B7FA6), Color(0xFFEEDFD3))
+        PanguSkin.WARM_CLAY -> listOf(Color(0xFFF3E6D8), Color(0xFFFFF9F1), Color(0xFF9B5C43), Color(0xFFD9BCA5))
         else -> listOf(Color(0xFF0B1120), Color(0xFF202D40), Color(0xFF22D3EE), Color(0x66FFFFFF))
     }
     val skinTypography = panguTypographyForSkin(skin)

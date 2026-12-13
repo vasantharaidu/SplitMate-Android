@@ -54,6 +54,7 @@ fun HomeDashboardSection(
     onCreateGroup: () -> Unit,
     onOpenSelectedGroup: () -> Unit,
     onOpenReports: () -> Unit,
+    onOpenFaq: () -> Unit,
     onOpenGroup: (Group) -> Unit
 ) {
     val layout = LocalPanguExperience.current.layoutStyle
@@ -162,6 +163,13 @@ fun HomeDashboardSection(
                 contentPadding = PaddingValues(20.dp),
                 tintColor = Color(0xFF3978D8)
             ) { overviewContent() }
+        }
+
+        // Fast navigation hub adapted from ContraPay's dashboard shortcuts.
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onViewGroups, modifier = Modifier.weight(1f)) { Text("Groups") }
+            OutlinedButton(onClick = onOpenReports, modifier = Modifier.weight(1f)) { Text("Reports") }
+            OutlinedButton(onClick = onOpenFaq, modifier = Modifier.weight(1f)) { Text("Help & FAQ") }
         }
 
         val netPosition = balances[currentUid] ?: 0.0
