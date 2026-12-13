@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
@@ -51,6 +52,7 @@ fun SettleUpSection(
     }
     val suggestions = if (balanceReconciles) DebtSimplifier.suggestions(members, balances) else emptyList()
     val pending = settlements.filter { it.status == "pending" }.sortedByDescending { it.createdAt }
+    val confirmedCount = settlements.count { it.status == "confirmed" }
     val layout = LocalPanguExperience.current.layoutStyle
     val cardShape = RoundedCornerShape(when (layout) {
         PanguLayoutStyle.BENTO_GRID -> 22.dp
@@ -62,7 +64,31 @@ fun SettleUpSection(
     })
     CompositionLocalProvider(LocalPanguPersona provides themeSettings.persona, LocalContentColor provides colors.onSurface) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Balance summary", style = MaterialTheme.typography.titleLarge, color = colors.onSurface)
+            Text("Settlement overview", style = MaterialTheme.typography.titleLarge, color = colors.onSurface)
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = cardShape,
+                colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant.copy(alpha = 0.52f))
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("TO SETTLE", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+                        Text(suggestions.size.toString(), style = MaterialTheme.typography.titleLarge, color = colors.primary, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("AWAITING", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+                        Text(pending.size.toString(), style = MaterialTheme.typography.titleLarge, color = colors.secondary, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("CONFIRMED", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+                        Text(confirmedCount.toString(), style = MaterialTheme.typography.titleLarge, color = colors.tertiary, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    }
+                }
+            }
+            Text("Balance summary", style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
             if (!balanceReconciles) {
                 Card(
                     Modifier.fillMaxWidth().border(1.dp, colors.error.copy(alpha = 0.35f), cardShape),
