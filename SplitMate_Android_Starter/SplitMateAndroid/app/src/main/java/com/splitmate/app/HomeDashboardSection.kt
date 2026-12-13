@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.HelpOutline
@@ -168,35 +169,45 @@ fun HomeDashboardSection(
         }
 
         // Compact icon-led shortcuts keep key destinations visible without changing navigation.
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             OutlinedButton(
                 onClick = onViewGroups,
                 modifier = Modifier.weight(1f).height(76.dp),
-                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+                contentPadding = PaddingValues(horizontal = 2.dp, vertical = 8.dp)
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Icon(Icons.Default.Groups, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Text("Groups", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                    Text("Groups", style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                }
+            }
+            Button(
+                onClick = onCreateGroup,
+                modifier = Modifier.weight(1f).height(76.dp),
+                contentPadding = PaddingValues(horizontal = 2.dp, vertical = 8.dp)
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Text("New group", style = MaterialTheme.typography.labelSmall, maxLines = 1)
                 }
             }
             OutlinedButton(
                 onClick = onOpenReports,
                 modifier = Modifier.weight(1f).height(76.dp),
-                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+                contentPadding = PaddingValues(horizontal = 2.dp, vertical = 8.dp)
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Icon(Icons.Default.Assessment, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Text("Reports", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                    Text("Reports", style = MaterialTheme.typography.labelSmall, maxLines = 1)
                 }
             }
             OutlinedButton(
                 onClick = onOpenFaq,
                 modifier = Modifier.weight(1f).height(76.dp),
-                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+                contentPadding = PaddingValues(horizontal = 2.dp, vertical = 8.dp)
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Icon(Icons.Default.HelpOutline, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Text("Help & FAQ", style = MaterialTheme.typography.labelMedium, maxLines = 2)
+                    Text("Help", style = MaterialTheme.typography.labelSmall, maxLines = 1)
                 }
             }
         }

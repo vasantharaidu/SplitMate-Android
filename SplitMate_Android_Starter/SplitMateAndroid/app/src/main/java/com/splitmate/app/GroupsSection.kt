@@ -54,7 +54,18 @@ fun GroupsSection(
         PanguLayoutStyle.CHAT_FIRST_STREAM -> 22.dp
     }
     val groupInset = if (layout == PanguLayoutStyle.COMPACT_LEDGER) 11.dp else 16.dp
-    Text("Your groups", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+        Text("Your groups", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+        Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(50)) {
+            Text(
+                "${groups.size} ${if (groups.size == 1) "group" else "groups"}",
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+    }
     Text(when (layout) { PanguLayoutStyle.BENTO_GRID -> "Your shared spaces, arranged at a glance."; PanguLayoutStyle.CHART_DASHBOARD -> "Track the activity and scale of every shared space."; PanguLayoutStyle.COLLAPSING_HERO_SHEET -> "Everything your group is sharing, together."; PanguLayoutStyle.COMPACT_LEDGER -> "A concise register of your shared spaces."; PanguLayoutStyle.SWIPE_DECK_RADIAL -> "Explore each shared space and jump back in."; PanguLayoutStyle.CHAT_FIRST_STREAM -> "Your groups, threaded like a conversation." }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Button(
         onClick = onCreateGroup,
@@ -176,11 +187,11 @@ private fun GroupLayoutCard(
             amount = null,
             status = "Active group",
             leading = {
-                Icon(
-                    Icons.Default.Groups,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(23.dp)
+                Text(
+                    item.name.trim().firstOrNull()?.uppercase() ?: "P",
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
                 )
             },
             onClick = { onOpenGroup(item) }
