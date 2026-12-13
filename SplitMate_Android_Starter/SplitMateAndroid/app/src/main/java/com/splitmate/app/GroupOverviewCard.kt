@@ -36,6 +36,80 @@ import kotlin.math.abs
 import kotlin.math.round
 
 @Composable
+fun GroupDetailHeader(
+    group: Group,
+    onShareSummary: () -> Unit,
+    onLeaveGroup: () -> Unit,
+    leaveEnabled: Boolean
+) {
+    val colors = MaterialTheme.colorScheme
+    val layout = LocalPanguExperience.current.layoutStyle
+    val shape = RoundedCornerShape(when (layout) {
+        PanguLayoutStyle.BENTO_GRID -> 24.dp
+        PanguLayoutStyle.CHART_DASHBOARD -> 16.dp
+        PanguLayoutStyle.COLLAPSING_HERO_SHEET -> 28.dp
+        PanguLayoutStyle.COMPACT_LEDGER -> 8.dp
+        PanguLayoutStyle.SWIPE_DECK_RADIAL -> 28.dp
+        PanguLayoutStyle.CHAT_FIRST_STREAM -> 22.dp
+    })
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = shape,
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
+    ) {
+        Column(
+            modifier = Modifier
+                .background(
+                    Brush.linearGradient(
+                        listOf(
+                            colors.primaryContainer.copy(alpha = 0.82f),
+                            colors.secondaryContainer.copy(alpha = 0.56f)
+                        )
+                    )
+                )
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                "YOUR SHARED SPACE",
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.primary,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                group.name,
+                style = MaterialTheme.typography.headlineSmall,
+                color = colors.onSurface,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(Icons.Default.Groups, contentDescription = null, tint = colors.primary, modifier = Modifier.size(17.dp))
+                Text(
+                    "${group.members.size} active members  •  Shared expenses and settlements",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant
+                )
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(onClick = onShareSummary, modifier = Modifier.weight(1.35f)) {
+                    Text("Share summary", maxLines = 1)
+                }
+                OutlinedButton(
+                    onClick = onLeaveGroup,
+                    enabled = leaveEnabled,
+                    modifier = Modifier.weight(1f),
+                    colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = colors.error)
+                ) {
+                    Text("Leave group", maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun GroupOverviewCard(
     group: Group,
     expenses: List<Expense>,
@@ -85,8 +159,22 @@ fun GroupOverviewCard(
                     Spacer(Modifier.weight(1f))
                     Text("${group.members.size} members", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
                 }
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(
+                        "TOTAL GROUP SPEND",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.onSurfaceVariant,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        "₹${formatPaise(totalPaise)}",
+                        style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
+                        color = colors.onSurface,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SummaryMetric(Modifier.weight(1.15f), "₹${formatPaise(totalPaise)}", "Total Spend")
                     SummaryMetric(Modifier.weight(1f), "₹${formatPaise(yourSharePaise)}", "Your Share")
                     SummaryMetric(
                         Modifier.weight(1f),

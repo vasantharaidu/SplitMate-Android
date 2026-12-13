@@ -728,9 +728,9 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, notificationGroupFlow: Mutab
                 if (g == null) { Text("Select a group."); Button(onClick = { page = Page.GROUPS }) { Text("Groups") } }
                 else {
                     if (groupSection != "Chat") {
-                    Text(g.name, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
-                    OutlinedButton(
-                        onClick = {
+                    GroupDetailHeader(
+                        group = g,
+                        onShareSummary = {
                             val debts = DebtSimplifier.suggestions(settlementMembers, balances)
                             val spendPaise = expenses.sumOf { kotlin.math.round(it.amount * 100.0).toLong() }
                             val summary = buildString {
@@ -744,13 +744,9 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, notificationGroupFlow: Mutab
                             }
                             PanguIntentHelper.shareToWhatsApp(context, summary)
                         },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("Share Group Summary on WhatsApp") }
-                    OutlinedButton(
-                        onClick = { leaveSuccessorUid = ""; activeDialog = PanguDialogState.LeaveGroup },
-                        enabled = !busy,
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("Leave this group", color = MaterialTheme.colorScheme.error) }
+                        onLeaveGroup = { leaveSuccessorUid = ""; activeDialog = PanguDialogState.LeaveGroup },
+                        leaveEnabled = !busy
+                    )
                     if (groupSection == "Overview") GroupOverviewCard(
                         group = g,
                         expenses = expenses,
