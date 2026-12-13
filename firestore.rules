@@ -408,9 +408,12 @@ service cloud.firestore {
             (request.resource.data.action == "deleted"
               && request.resource.data.keys().hasOnly([
                 "action", "actorUid", "actorName", "expenseId",
-                "expenseTitle", "amount", "category", "before", "createdAt"
+                "expenseTitle", "amount", "category", "before", "reason", "createdAt"
               ])
-              && request.resource.data.before is map)
+              && request.resource.data.before is map
+              && request.resource.data.reason is string
+              && request.resource.data.reason.size() >= 10
+              && request.resource.data.reason.size() <= 240)
             ||
             (request.resource.data.action == "edited"
               && request.resource.data.keys().hasOnly([

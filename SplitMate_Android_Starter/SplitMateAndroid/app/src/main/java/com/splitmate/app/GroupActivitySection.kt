@@ -128,11 +128,17 @@ fun GroupActivitySection(
                 add(ActivityTimelineEntry(
                     id = "expense-${event.id}",
                     timestamp = event.createdAt,
-                    category = "Expenses",
+                    category = if (event.action == "deleted") "Deleted" else "Expenses",
                     headline = "${event.actorName} $actionText",
                     summary = "${event.expenseTitle} • ${event.category}",
                     amount = "₹${"%.2f".format(event.amount)}",
-                    details = details
+                    details = details + listOf(
+                        "Expense ID: ${event.expenseId.ifBlank { "Not recorded" }}",
+                        "Activity ID: ${event.id}",
+                        "Action by: ${event.actorName} (${event.actorUid.ifBlank { "UID not recorded" }})"
+                    ) + listOfNotNull(
+                        if (event.action == "deleted") "Deletion reason: ${event.reason.ifBlank { "Reason not recorded (legacy deletion)" }}" else null
+                    )
                 ))
             }
             settlements.forEach { settlement ->
@@ -165,7 +171,7 @@ fun GroupActivitySection(
         }.sortedByDescending { it.timestamp }
     }
 
-    val filters = listOf("All", "Expenses", "Members", "Settlements", "Updates")
+    val filters = listOf("All", "Expenses", "Deleted", "Members", "Settlements", "Updates")
     var selectedFilter by remember { mutableStateOf("All") }
     val visibleEntries = if (selectedFilter == "All") entries else entries.filter { it.category == selectedFilter }
 
@@ -199,6 +205,7 @@ fun GroupActivitySection(
                     listOf(
                         "Updates" to entries.size,
                         "Expenses" to entries.count { it.category == "Expenses" },
+                        "Deleted" to entries.count { it.category == "Deleted" },
                         "Settlements" to entries.count { it.category == "Settlements" }
                     ).forEach { (label, count) ->
                         Surface(
@@ -276,6 +283,7 @@ fun GroupActivitySection(
                 var expanded by remember(entry.id) { mutableStateOf(false) }
                 val accent = when (entry.category) {
                     "Expenses" -> MaterialTheme.colorScheme.primary
+                    "Deleted" -> Color(0xFFDC5555)
                     "Members" -> MaterialTheme.colorScheme.secondary
                     "Settlements" -> Color(0xFF15966A)
                     else -> MaterialTheme.colorScheme.tertiary

@@ -87,11 +87,14 @@ class FirestoreRepository(
             ExpenseEvent(
                 id = document.id,
                 action = document.getString("action") ?: "",
+                actorUid = document.getString("actorUid") ?: "",
                 actorName = document.getString("actorName") ?: "Member",
+                expenseId = document.getString("expenseId") ?: "",
                 expenseTitle = document.getString("expenseTitle") ?: "Expense",
                 amount = document.getDouble("amount") ?: 0.0,
                 category = document.getString("category") ?: "Other",
                 createdAt = document.getLong("createdAt") ?: 0L,
+                reason = document.getString("reason") ?: "",
                 before = document.get("before") as? Map<String, Any> ?: emptyMap(),
                 after = document.get("after") as? Map<String, Any> ?: emptyMap()
             )
@@ -362,11 +365,13 @@ class FirestoreRepository(
         category: String,
         actorUid: String,
         actorName: String,
-        expenseDateMillis: Long = System.currentTimeMillis()
+        expenseDateMillis: Long = System.currentTimeMillis(),
+        operationId: String
     ) {
+        require(operationId.isNotBlank() && operationId.length <= 80) { "Expense submission reference is invalid." }
         val groupRef = firestore.collection("groups").document(groupId)
-        val expenseRef = groupRef.collection("expenses").document()
-        val eventRef = groupRef.collection("expenseEvents").document()
+        val expenseRef = groupRef.collection("expenses").document("expense_$operationId")
+        val eventRef = groupRef.collection("expenseEvents").document("add_$operationId")
         val createdAt = expenseDateMillis
         val eventCreatedAt = System.currentTimeMillis()
         val expenseData = mapOf(
@@ -389,10 +394,25 @@ class FirestoreRepository(
             "after" to expenseData,
             "createdAt" to eventCreatedAt
         )
-        firestore.batch().apply {
-            set(expenseRef, expenseData)
-            set(eventRef, eventData)
-        }.commit().await()
+        firestore.runTransaction { transaction ->
+            val existing = transaction.get(expenseRef)
+            if (existing.exists()) {
+                val sameSubmission =
+                    existing.getString("title") == title &&
+                    (existing.getDouble("amount") ?: -1.0) == amount &&
+                    existing.getString("paidBy") == paidBy &&
+                    existing.getString("category") == category &&
+                    (existing.getLong("createdAt") ?: Long.MIN_VALUE) == createdAt &&
+                    FirestoreValueParser.toDoubleMap(existing.get("shares")) == shares
+                require(sameSubmission) {
+                    "A previous save with this submission reference already exists. Reopen Add expense before creating a different entry."
+                }
+            } else {
+                transaction.set(expenseRef, expenseData)
+                transaction.set(eventRef, eventData)
+            }
+            expenseRef.id
+        }.await()
     }
 
     suspend fun updateExpense(
@@ -460,30 +480,36 @@ class FirestoreRepository(
         amount: Double,
         category: String,
         actorUid: String,
-        actorName: String
+        actorName: String,
+        reason: String
     ) {
+        require(reason.isNotBlank() && reason.trim().length in 10..240) {
+            "Explain why this expense is being deleted (10–240 characters)."
+        }
         val groupRef = firestore.collection("groups").document(groupId)
         val expenseRef = groupRef.collection("expenses").document(expenseId)
-        val currentExpense = expenseRef.get().await()
-        require(currentExpense.exists()) { "This expense has already been deleted." }
-        val before = currentExpense.data ?: error("Expense details are unavailable.")
         val eventRef = groupRef.collection("expenseEvents").document()
         val deletedAt = System.currentTimeMillis()
-        val eventData = mapOf(
-            "action" to "deleted",
-            "actorUid" to actorUid,
-            "actorName" to actorName,
-            "expenseId" to expenseId,
-            "expenseTitle" to (before["title"] as? String ?: title),
-            "amount" to (before["amount"] as? Number)?.toDouble().let { it ?: amount },
-            "category" to (before["category"] as? String ?: category),
-            "before" to before,
-            "createdAt" to deletedAt
-        )
-        firestore.batch().apply {
-            delete(expenseRef)
-            set(eventRef, eventData)
-        }.commit().await()
+        firestore.runTransaction { transaction ->
+            val currentExpense = transaction.get(expenseRef)
+            require(currentExpense.exists()) { "This expense has already been deleted." }
+            val before = currentExpense.data ?: error("Expense details are unavailable.")
+            val eventData = mapOf(
+                "action" to "deleted",
+                "actorUid" to actorUid,
+                "actorName" to actorName,
+                "expenseId" to expenseId,
+                "expenseTitle" to (before["title"] as? String ?: title),
+                "amount" to (before["amount"] as? Number)?.toDouble().let { it ?: amount },
+                "category" to (before["category"] as? String ?: category),
+                "before" to before,
+                "reason" to reason.trim(),
+                "createdAt" to deletedAt
+            )
+            transaction.delete(expenseRef)
+            transaction.set(eventRef, eventData)
+            true
+        }.await()
     }
 
     suspend fun updateCategories(groupId: String, categories: List<String>) {

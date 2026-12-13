@@ -61,11 +61,14 @@ data class MemberEvent(
 data class ExpenseEvent(
     val id: String = "",
     val action: String = "",
+    val actorUid: String = "",
     val actorName: String = "",
+    val expenseId: String = "",
     val expenseTitle: String = "",
     val amount: Double = 0.0,
     val category: String = "Other",
     val createdAt: Long = 0L,
+    val reason: String = "",
     val before: Map<String, Any> = emptyMap(),
     val after: Map<String, Any> = emptyMap()
 )

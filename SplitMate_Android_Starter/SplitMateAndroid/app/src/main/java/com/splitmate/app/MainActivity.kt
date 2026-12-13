@@ -47,6 +47,7 @@ import androidx.compose.material.icons.filled.MedicalServices
 import androidx.compose.material.icons.filled.LocalActivity
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
@@ -208,6 +209,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, notificationGroupFlow: Mutab
     var groupSection by remember { mutableStateOf("Activity") }
     var activitySection by remember { mutableStateOf("Expenses") }
     var showAddExpenseForm by remember { mutableStateOf(false) }
+    var addExpenseOperationId by rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
     var groupName by remember { mutableStateOf("") }
     val creatorDisplayName = auth.currentUser?.displayName?.takeIf { it.isNotBlank() } ?: myName.trim().ifBlank { "Member" }
     var joinCode by remember { mutableStateOf("") }
@@ -1098,6 +1100,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, notificationGroupFlow: Mutab
                             Button(
                                 onClick = {
                                     showAddExpenseForm = true
+                                    addExpenseOperationId = UUID.randomUUID().toString()
                                     if (showAddExpenseForm) {
                                         selectedMemberIds = g.members.map { it.uid }.toSet()
                                         expenseDateMillis = System.currentTimeMillis()
@@ -1233,9 +1236,10 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, notificationGroupFlow: Mutab
                                                 category = category,
                                                 actorUid = uid,
                                                 actorName = actorName,
-                                                expenseDateMillis = expenseDateMillis
+                                                expenseDateMillis = expenseDateMillis,
+                                                operationId = addExpenseOperationId
                                             )
-                                            title = ""; amountText = ""; customShares = emptyMap(); selectedMemberIds = g.members.map { it.uid }.toSet(); expenseDateMillis = System.currentTimeMillis(); showAddExpenseForm = false; refreshGroupData(g); message = "Expense saved and group activity recorded"
+                                            title = ""; amountText = ""; customShares = emptyMap(); selectedMemberIds = g.members.map { it.uid }.toSet(); expenseDateMillis = System.currentTimeMillis(); addExpenseOperationId = UUID.randomUUID().toString(); showAddExpenseForm = false; refreshGroupData(g); message = "Expense saved and group activity recorded"
                                         } catch (e: Exception) {
                                             val code = (e as? com.google.firebase.firestore.FirebaseFirestoreException)?.code?.name ?: e.javaClass.simpleName
                                             message = "Save failed [$code]. Group=${g.id}; signed-in UID=${debugAuthUid}; app UID=${uid}; payer=${debugPayerId}; members=${debugMemberIds}; split keys=${debugShareKeys}. ${e.localizedMessage}"
@@ -1801,7 +1805,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, notificationGroupFlow: Mutab
         DeleteExpenseDialog(
             expense = expense,
             busy = busy,
-            onDelete = {
+            onDelete = { deletionReason ->
                 scope.launch {
                     busy = true
                     try {
@@ -1814,7 +1818,8 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, notificationGroupFlow: Mutab
                             amount = expense.amount,
                             category = expense.category,
                             actorUid = uid,
-                            actorName = actorName
+                            actorName = actorName,
+                            reason = deletionReason
                         )
                         activeDialog = PanguDialogState.None
                         refreshGroupData(group)
