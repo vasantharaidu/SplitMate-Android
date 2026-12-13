@@ -5,6 +5,14 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // Bootstrap system administrator: verified Firebase email identity.
+    // This grants read access for administrative review, not financial write authority.
+    function isSystemAdmin() {
+      return signedIn()
+        && request.auth.token.email == "vasantharaidu@gmail.com"
+        && request.auth.token.email_verified == true;
+    }
+
     function groupPath(groupId) {
       return /databases/$(database)/documents/groups/$(groupId);
     }
@@ -260,8 +268,8 @@ service cloud.firestore {
         && request.resource.data.inviteCode is string
         && request.resource.data.memberNames is map;
 
-      allow read: if signedIn()
-        && request.auth.uid in resource.data.memberIds;
+      allow read: if isSystemAdmin()
+        || (signedIn() && request.auth.uid in resource.data.memberIds);
 
       allow update: if signedIn() && canUpdateGroup(groupId);
 
@@ -271,7 +279,7 @@ service cloud.firestore {
       // are bound to the authenticated sender; ledger commits must be paired
       // atomically with the matching expense/settlement message.
       match /messages/{messageId} {
-        allow read: if isGroupMember(groupId);
+        allow read: if isSystemAdmin() || isGroupMember(groupId);
         allow create: if isGroupMember(groupId)
           && request.resource.data.id == messageId
           && request.resource.data.senderUid == request.auth.uid
@@ -328,7 +336,7 @@ service cloud.firestore {
       }
 
       match /memberEvents/{eventId} {
-        allow read: if isGroupMember(groupId);
+        allow read: if isSystemAdmin() || isGroupMember(groupId);
         allow create: if isGroupMember(groupId)
           && getAfter(groupPath(groupId)).data.lastMembershipEventId == eventId
           && request.resource.data.keys().hasOnly([
@@ -352,7 +360,7 @@ service cloud.firestore {
       }
 
       match /expenses/{expenseId} {
-        allow read: if isGroupMember(groupId);
+        allow read: if isSystemAdmin() || isGroupMember(groupId);
 
         allow create: if isGroupMember(groupId)
           && request.resource.data.title is string
@@ -386,7 +394,7 @@ service cloud.firestore {
       }
 
       match /expenseEvents/{eventId} {
-        allow read: if isGroupMember(groupId);
+        allow read: if isSystemAdmin() || isGroupMember(groupId);
         allow create: if isGroupMember(groupId)
           && request.resource.data.actorUid == request.auth.uid
           && request.resource.data.actorName is string
@@ -427,7 +435,7 @@ service cloud.firestore {
       }
 
       match /activityEvents/{eventId} {
-        allow read: if isGroupMember(groupId);
+        allow read: if isSystemAdmin() || isGroupMember(groupId);
         allow create: if isGroupMember(groupId)
           && request.resource.data.keys().hasOnly([
             'actorUid', 'actorName', 'note', 'createdAt'
@@ -442,7 +450,7 @@ service cloud.firestore {
       }
 
       match /notificationReads/{uid} {
-        allow read: if isGroupMember(groupId) && request.auth.uid == uid;
+        allow read: if isSystemAdmin() || (isGroupMember(groupId) && request.auth.uid == uid);
         allow create, update: if isGroupMember(groupId)
           && request.auth.uid == uid
           && request.resource.data.keys().hasOnly(['uid', 'lastSeenAt'])
@@ -452,7 +460,7 @@ service cloud.firestore {
       }
 
       match /reminderSchedules/{scheduleId} {
-        allow read: if isGroupMember(groupId);
+        allow read: if isSystemAdmin() || isGroupMember(groupId);
         allow create: if isGroupMember(groupId)
           && request.resource.data.keys().hasOnly([
             'createdBy', 'targetType', 'targetUid', 'recurrence',
@@ -515,7 +523,7 @@ service cloud.firestore {
       }
 
       match /settlements/{settlementId} {
-        allow read: if isGroupMember(groupId);
+        allow read: if isSystemAdmin() || isGroupMember(groupId);
         allow create: if isGroupMember(groupId)
           && request.resource.data.fromUid is string
           && request.resource.data.toUid is string
@@ -594,7 +602,7 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
-      allow read: if signedIn() && request.auth.uid == userId;
+      allow read: if isSystemAdmin() || (signedIn() && request.auth.uid == userId);
       allow create, update: if signedIn()
         && request.auth.uid == userId
         && request.resource.data.uid == userId

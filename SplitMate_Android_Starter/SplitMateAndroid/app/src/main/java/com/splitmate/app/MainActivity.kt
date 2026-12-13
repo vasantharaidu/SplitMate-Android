@@ -445,6 +445,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, notificationGroupFlow: Mutab
                     if (last != null) { selected = last; page = Page.DETAILS; refreshGroupData(last); message = "Restored ${last.name}" }
                     else { selected = null; page = Page.HOME; message = "Signed in • No groups yet. Join or create a group." }
                 }
+                if (initialAdminView && isSystemAdmin) page = Page.ADMIN
             } catch (e: Exception) { message = "Cloud load failed; existing data is safe. ${e.localizedMessage}" }
         }
         loading = false

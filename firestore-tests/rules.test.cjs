@@ -87,6 +87,27 @@ describe("Pangu Firestore authorization", () => {
     await assertFails(getDoc(groupRef(db)));
   });
 
+  it("allows the verified system administrator to read group and settlement audit data", async () => {
+    const db = testEnv.authenticatedContext("admin-uid", {
+      email: "vasantharaidu@gmail.com",
+      email_verified: true
+    }).firestore();
+    await assertSucceeds(getDoc(groupRef(db)));
+    await assertSucceeds(getDoc(doc(db, "groups", GROUP_ID, "settlements", "audit-settlement")));
+  });
+
+  it("does not grant the system administrator ordinary group financial write access", async () => {
+    const db = testEnv.authenticatedContext("admin-uid", {
+      email: "vasantharaidu@gmail.com",
+      email_verified: true
+    }).firestore();
+    await assertFails(setDoc(doc(db, "groups", GROUP_ID, "settlements", "admin-created"), {
+      fromUid: "member", fromName: "Member", toUid: "owner", toName: "Owner",
+      amount: 100, recordedBy: "admin-uid", requestedByUid: "admin-uid",
+      status: "pending", createdAt: Date.now()
+    }));
+  });
+
   it("denies joining without an invitation claim", async () => {
     const db = testEnv.authenticatedContext("new-user").firestore();
     const batch = writeBatch(db);
