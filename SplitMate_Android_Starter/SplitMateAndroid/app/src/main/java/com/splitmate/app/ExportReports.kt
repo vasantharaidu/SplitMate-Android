@@ -23,10 +23,13 @@ private fun reportMembers(
 ): List<MemberReport> = members.map { member ->
     val paid = expenses.filter { it.paidBy == member.uid }.sumOf { it.amount }
     val share = expenses.sumOf { it.shares[member.uid] ?: 0.0 }
-    val settlementAdjustment = settlements.sumOf { settlement ->
-        (if (settlement.fromUid == member.uid) settlement.amount else 0.0) -
-            (if (settlement.toUid == member.uid) settlement.amount else 0.0)
-    }
+    // Only confirmed payments change balances. Pending requests are not money received.
+    val settlementAdjustment = settlements.asSequence()
+        .filter { it.status == "confirmed" }
+        .sumOf { settlement ->
+            (if (settlement.fromUid == member.uid) settlement.amount else 0.0) -
+                (if (settlement.toUid == member.uid) settlement.amount else 0.0)
+        }
     // Positive = receives money; negative = owes money, matching live balances.
     MemberReport(member, paid, share, paid - share + settlementAdjustment)
 }
@@ -82,7 +85,8 @@ internal fun buildPanguCsv(
     rows.add(emptyList())
     rows.add(listOf("FINAL SUMMARY"))
     rows.add(listOf("Total group expenses", money(totalExpenses)))
-    rows.add(listOf("Recorded settlements", money(settlements.sumOf { it.amount })))
+    rows.add(listOf("Confirmed settlements", money(settlements.filter { it.status == "confirmed" }.sumOf { it.amount })))
+    rows.add(listOf("Pending settlement requests", money(settlements.filter { it.status == "pending" }.sumOf { it.amount })))
     rows.add(listOf("Outstanding to settle", money(pending)))
     rows.add(emptyList())
     rows.add(listOf("Member", "Total paid", "Expense share", "Net balance", "Status"))
@@ -137,7 +141,8 @@ internal fun buildPanguXlsx(
     row("")
     row("FINAL SUMMARY", style = 3)
     row("Total group expenses", money(totalExpenses), style = 4)
-    row("Recorded settlements", money(settlements.sumOf { it.amount }))
+    row("Confirmed settlements", money(settlements.filter { it.status == "confirmed" }.sumOf { it.amount }))
+    row("Pending settlement requests", money(settlements.filter { it.status == "pending" }.sumOf { it.amount }))
     row("Outstanding to settle", money(pending), style = 4)
     row("")
     row("Member", "Total paid", "Expense share", "Net balance", "Status", style = 2)
@@ -309,7 +314,8 @@ internal fun buildPanguPdf(
     val totalExpenses = expenses.sumOf { it.amount }
     val pending = reports.sumOf { (-it.net).coerceAtLeast(0.0) }
     canvas.drawText("Total group expenses: ₹${money(totalExpenses)}", left + 5f, y, boldPaint); y += 17f
-    canvas.drawText("Recorded settlements: ₹${money(settlements.sumOf { it.amount })}", left + 5f, y, bodyPaint); y += 17f
+    canvas.drawText("Confirmed settlements: ₹${money(settlements.filter { it.status == "confirmed" }.sumOf { it.amount })}", left + 5f, y, bodyPaint); y += 17f
+    canvas.drawText("Pending settlement requests: ₹${money(settlements.filter { it.status == "pending" }.sumOf { it.amount })}", left + 5f, y, bodyPaint); y += 17f
     canvas.drawText("Outstanding to settle: ₹${money(pending)}", left + 5f, y, boldPaint); y += 22f
     canvas.drawText("MEMBER", left + 5f, y, boldPaint)
     canvas.drawText("TOTAL PAID", left + 205f, y, boldPaint)
