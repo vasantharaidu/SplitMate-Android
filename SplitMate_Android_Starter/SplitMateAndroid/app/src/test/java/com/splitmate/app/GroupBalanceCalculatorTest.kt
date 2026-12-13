@@ -93,6 +93,18 @@ class GroupBalanceCalculatorTest {
     }
 
     @Test
+    fun individualBalanceIgnoresUnconfirmedSettlementRequests() {
+        val expenses = listOf(
+            Expense(amount = 100.0, paidBy = "payer", shares = mapOf("payer" to 40.0, "debtor" to 60.0))
+        )
+        val pending = listOf(
+            Settlement(fromUid = "debtor", toUid = "payer", amount = 25.0, status = "pending")
+        )
+        assertEquals(-60.0, GroupBalanceCalculator.balanceFor("debtor", expenses, pending), 0.001)
+        assertEquals(60.0, GroupBalanceCalculator.balanceFor("payer", expenses, pending), 0.001)
+    }
+
+    @Test
     fun groupLedgerRetainsFormerMemberBalances() {
         val active = Friend("active", "Active")
         val former = Friend("former", "Former")

@@ -38,7 +38,7 @@ object GroupBalanceCalculator {
             if (expense.paidBy == uid) balance += expense.amount
             balance -= expense.shares[uid] ?: 0.0
         }
-        settlements.forEach { settlement ->
+        settlements.filter { it.status == "confirmed" }.forEach { settlement ->
             if (settlement.fromUid == uid) balance += settlement.amount
             if (settlement.toUid == uid) balance -= settlement.amount
         }
