@@ -21,9 +21,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.pullrefresh.PullRefreshIndicator
-import androidx.compose.material.pullrefresh.pullRefresh
-import androidx.compose.material.pullrefresh.rememberPullRefreshState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.Refresh
@@ -630,18 +627,18 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, notificationGroupFlow: Mutab
         darkTheme = MaterialTheme.colorScheme.background.red < 0.2f
     ) {
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        val pullRefreshState = rememberPullRefreshState(
-            refreshing = syncing,
-            onRefresh = { scope.launch { syncNow() } }
-        )
+        // Keep the Android notification-shade edge gesture free; use the explicit Sync action below.
         Box(
-            modifier = Modifier.weight(1f).fillMaxWidth().pullRefresh(pullRefreshState)
+            modifier = Modifier.weight(1f).fillMaxWidth()
         ) {
         Column(
             Modifier.fillMaxHeight().widthIn(max = 1120.dp).fillMaxWidth()
                 .align(Alignment.TopCenter)
                 .then(if (page == Page.DETAILS && groupSection == "Chat") Modifier else Modifier.verticalScroll(rememberScrollState()))
-                .padding(if (page == Page.DETAILS && groupSection == "Chat") PaddingValues(horizontal = 4.dp, vertical = 4.dp) else PaddingValues(horizontal = 18.dp, vertical = 16.dp)),
+                .padding(
+                    if (page == Page.DETAILS && groupSection == "Chat") PaddingValues(horizontal = 4.dp, vertical = 4.dp)
+                    else PaddingValues(start = 18.dp, top = if (page == Page.HOME) 24.dp else 16.dp, end = 18.dp, bottom = 16.dp)
+                ),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
         val isMessengerScreen = page == Page.DETAILS && groupSection == "Chat"
@@ -1631,11 +1628,6 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, notificationGroupFlow: Mutab
         }
         }
         }
-            PullRefreshIndicator(
-                refreshing = syncing,
-                state = pullRefreshState,
-                modifier = Modifier.align(Alignment.TopCenter)
-            )
         }
 
         if (page != Page.ADMIN) PanguBottomNavigation(
