@@ -409,11 +409,35 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, notificationGroupFlow: Mutab
             try {
                 uid = auth.currentUser?.uid ?: error("No signed-in account")
                 val signedInUser = auth.currentUser
+                val userProfilePrefs = prefs.getString("display_name_$uid", "").orEmpty()
+                val profileRef = db.collection("users").document(uid)
+                val existingProfile = profileRef.get().await()
+                if (!existingProfile.exists()) {
+                    val now = System.currentTimeMillis()
+                    val baselineName = signedInUser?.displayName?.takeIf { it.isNotBlank() }
+                        ?: userProfilePrefs.takeIf { it.isNotBlank() }
+                        ?: ""
+                    profileRef.set(
+                        mapOf(
+                            "uid" to uid,
+                            "displayName" to baselineName,
+                            "email" to signedInUser?.email.orEmpty(),
+                            "mobileNumber" to signedInUser?.phoneNumber.orEmpty(),
+                            "mobileVerified" to false,
+                            "dateOfBirth" to "",
+                            "emailVerified" to (signedInUser?.isEmailVerified == true),
+                            "createdAt" to now,
+                            "updatedAt" to now
+                        )
+                    ).await()
+                }
                 val latestFcmToken = context.getSharedPreferences("pangu_prefs", android.content.Context.MODE_PRIVATE).getString("fcm_token", null)
                 if (!latestFcmToken.isNullOrBlank()) {
-                    db.collection("users").document(uid).set(mapOf("fcm_token" to latestFcmToken), SetOptions.merge()).await()
+                    // Token registration is optional and must never prevent the signed-in user reaching Home.
+                    runCatching {
+                        profileRef.set(mapOf("fcm_token" to latestFcmToken, "updatedAt" to System.currentTimeMillis()), SetOptions.merge()).await()
+                    }
                 }
-                val userProfilePrefs = prefs.getString("display_name_$uid", "").orEmpty()
                 myName = signedInUser?.displayName?.takeIf { it.isNotBlank() }
                     ?: userProfilePrefs.takeIf { it.isNotBlank() }
                     ?: ""
