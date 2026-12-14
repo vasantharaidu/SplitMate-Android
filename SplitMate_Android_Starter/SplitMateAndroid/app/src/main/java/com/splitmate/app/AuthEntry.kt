@@ -23,9 +23,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import java.util.concurrent.TimeUnit
 
-private const val PANGU_SYSTEM_ADMIN_EMAIL = "vasantharaidu@gmail.com"
+internal const val PANGU_SYSTEM_ADMIN_EMAIL = "vasantharaidu@gmail.com"
 
-private fun isPanguSystemAdmin(user: com.google.firebase.auth.FirebaseUser?): Boolean =
+internal fun isPanguSystemAdmin(user: com.google.firebase.auth.FirebaseUser?): Boolean =
     user != null && !user.isAnonymous && user.isEmailVerified &&
         user.email.equals(PANGU_SYSTEM_ADMIN_EMAIL, ignoreCase = true)
 

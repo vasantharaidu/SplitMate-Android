@@ -26,13 +26,14 @@ import java.util.concurrent.TimeUnit
 fun AuthScreen(
     auth: FirebaseAuth,
     linkExisting: Boolean,
-    onAuthenticated: (String) -> Unit,
+    onAuthenticated: (String, Boolean) -> Unit,
     onCancelLink: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val activity = context as? Activity
     val scope = rememberCoroutineScope()
     var createAccount by remember { mutableStateOf(false) }
+    var loginView by remember { mutableStateOf("User") }
     var method by remember { mutableStateOf("Email") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -56,7 +57,7 @@ fun AuthScreen(
                 } else {
                     auth.signInWithCredential(credential).await()
                 }
-                onAuthenticated(result.user?.uid ?: auth.currentUser?.uid ?: throw IllegalStateException("Authentication returned no user"))
+                onAuthenticated(result.user?.uid ?: auth.currentUser?.uid ?: throw IllegalStateException("Authentication returned no user"), false)
             } catch (e: Exception) {
                 error = e.localizedMessage ?: "Could not authenticate. Please try again."
             } finally {
@@ -73,7 +74,14 @@ fun AuthScreen(
                 auth.currentUser?.reload()?.await()
                 val user = auth.currentUser
                 if (user?.isEmailVerified == true) {
-                    onAuthenticated(user.uid)
+                    if (loginView == "Admin" && !isPanguSystemAdmin(user)) {
+                        auth.signOut()
+                        awaitingEmailVerification = false
+                        verificationEmail = ""
+                        error = "This verified account is not authorised for Pangu Admin Login. Choose User Login or contact the system owner."
+                    } else {
+                        onAuthenticated(user.uid, loginView == "Admin")
+                    }
                 } else {
                     info = "Email is not verified yet. Open the link in your inbox, then try again."
                 }
@@ -154,14 +162,42 @@ fun AuthScreen(
                         }
                     } else {
                         if (!linkExisting) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilterChip(selected = !createAccount, onClick = { createAccount = false }, label = { Text("Sign in") })
-                                FilterChip(selected = createAccount, onClick = { createAccount = true }, label = { Text("Create account") })
+                            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                                listOf("User", "Admin").forEachIndexed { index, value ->
+                                    SegmentedButton(
+                                        selected = loginView == value,
+                                        onClick = {
+                                            loginView = value
+                                            if (value == "Admin") {
+                                                method = "Email"
+                                                createAccount = false
+                                                verificationId = null
+                                            }
+                                            error = ""
+                                            info = ""
+                                        },
+                                        shape = SegmentedButtonDefaults.itemShape(index, 2)
+                                    ) { Text(if (value == "Admin") "Admin Login" else "User Login") }
+                                }
+                            }
+                            if (loginView == "User") {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    FilterChip(selected = !createAccount, onClick = { createAccount = false }, label = { Text("Sign in") })
+                                    FilterChip(selected = createAccount, onClick = { createAccount = true }, label = { Text("Create account") })
+                                }
+                            } else {
+                                Text(
+                                    "Use the authorised, verified administrator email. You can still choose User Login with this same account for everyday Pangu use.",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
                             }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilterChip(selected = method == "Email", onClick = { method = "Email"; error = "" }, label = { Text("Email") })
-                            FilterChip(selected = method == "Mobile", onClick = { method = "Mobile"; error = "" }, label = { Text("Mobile OTP") })
+                            if (linkExisting || loginView == "User") {
+                                FilterChip(selected = method == "Mobile", onClick = { method = "Mobile"; error = "" }, label = { Text("Mobile OTP") })
+                            }
                         }
                         if (method == "Email") {
                             OutlinedTextField(email, { email = it }, label = { Text("Email address") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
@@ -188,6 +224,9 @@ fun AuthScreen(
                                     scope.launch {
                                         busy = true; error = ""; info = ""
                                         try {
+                                            if (loginView == "Admin" && !email.trim().equals(PANGU_SYSTEM_ADMIN_EMAIL, ignoreCase = true)) {
+                                                throw IllegalStateException("Use the authorised administrator email for Admin Login.")
+                                            }
                                             val credential = EmailAuthProvider.getCredential(email.trim(), password)
                                             val current = auth.currentUser
                                             val result = if (linkExisting && current?.isAnonymous == true) {
@@ -200,7 +239,12 @@ fun AuthScreen(
                                             val user = result.user ?: throw IllegalStateException("Authentication returned no user.")
                                             user.reload().await()
                                             if (auth.currentUser?.isEmailVerified == true) {
-                                                onAuthenticated(user.uid)
+                                                if (loginView == "Admin" && !isPanguSystemAdmin(auth.currentUser)) {
+                                                    auth.signOut()
+                                                    error = "This verified account is not authorised for Pangu Admin Login. Choose User Login or contact the system owner."
+                                                } else {
+                                                    onAuthenticated(user.uid, loginView == "Admin")
+                                                }
                                             } else {
                                                 user.sendEmailVerification().await()
                                                 verificationEmail = user.email.orEmpty()
@@ -213,7 +257,7 @@ fun AuthScreen(
                                     }
                                 },
                                 modifier = Modifier.fillMaxWidth()
-                            ) { Text(if (linkExisting) "Link email account" else if (createAccount) "Create account" else "Sign in") }
+                            ) { Text(if (linkExisting) "Link email account" else if (createAccount) "Create account" else if (loginView == "Admin") "Admin sign in" else "Sign in") }
                         } else {
                             OutlinedTextField(phone, { phone = it }, label = { Text("Mobile number with country code") }, placeholder = { Text("+919876543210") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                             if (verificationId == null) {

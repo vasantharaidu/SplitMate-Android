@@ -203,6 +203,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, notificationGroupFlow: Mutab
     var editExpenseDate by remember { mutableStateOf(System.currentTimeMillis()) }
     var leaveSuccessorUid by remember { mutableStateOf("") }
     var categories by remember { mutableStateOf(baseCategories) }
+    var adminSession by remember { mutableStateOf(initialAdminView && isSystemAdmin) }
     var page by remember { mutableStateOf(if (initialAdminView && isSystemAdmin) Page.ADMIN else Page.HOME) }
     var settingsSection by remember { mutableStateOf("Profile") }
     var groupSection by remember { mutableStateOf("Activity") }
@@ -503,7 +504,16 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, notificationGroupFlow: Mutab
         AuthScreen(
             auth = auth,
             linkExisting = showAccountAuth,
-            onAuthenticated = { newUid -> uid = newUid; signedIn = true; showAccountAuth = false; loading = true },
+            onAuthenticated = { newUid, requestedAdminView ->
+                uid = newUid
+                if (!showAccountAuth) {
+                    adminSession = requestedAdminView
+                    page = if (requestedAdminView) Page.ADMIN else Page.HOME
+                }
+                signedIn = true
+                showAccountAuth = false
+                loading = true
+            },
             onCancelLink = { showAccountAuth = false }
         )
         return
@@ -635,26 +645,6 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, notificationGroupFlow: Mutab
                 }
             }
         )
-        if (isSystemAdmin) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                SingleChoiceSegmentedButtonRow {
-                    SegmentedButton(
-                        selected = page != Page.ADMIN,
-                        onClick = { if (page == Page.ADMIN) page = Page.HOME },
-                        shape = SegmentedButtonDefaults.itemShape(0, 2)
-                    ) { Text("User View") }
-                    SegmentedButton(
-                        selected = page == Page.ADMIN,
-                        onClick = { page = Page.ADMIN },
-                        shape = SegmentedButtonDefaults.itemShape(1, 2)
-                    ) { Text("Admin View") }
-                }
-            }
-        }
         OutlinedButton(
             onClick = { scope.launch { syncNow() } },
             enabled = !syncing && !loading && !busy,
@@ -1368,10 +1358,14 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, notificationGroupFlow: Mutab
             }
 
             Page.ADMIN -> {
-                AdminCenterSection(
-                    adminEmail = auth.currentUser?.email.orEmpty(),
-                    onOpenUserView = { page = Page.HOME }
-                )
+                if (adminSession) {
+                    AdminCenterSection(
+                        adminEmail = auth.currentUser?.email.orEmpty(),
+                        onOpenUserView = { adminSession = false; page = Page.HOME }
+                    )
+                } else {
+                    page = Page.HOME
+                }
             }
 
             Page.SETTINGS -> {
@@ -1451,6 +1445,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, notificationGroupFlow: Mutab
                     initialSection = settingsSection,
                     onSignOut = {
                         auth.signOut()
+                        adminSession = false
                         profileMobile = ""
                         profileDob = ""
                         profileUpiId = ""
@@ -1483,6 +1478,7 @@ fun PanguApp(inviteFlow: MutableStateFlow<String?>, notificationGroupFlow: Mutab
                                 db.collection("users").document(uid).delete().await()
                                 prefs.edit().remove("profile_photo_uri_$uid").remove("profile_mobile_$uid").remove("profile_dob_$uid").apply()
                                 user.delete().await()
+                                adminSession = false
                                 prefs.edit().remove("display_name_$uid").remove("profile_photo_uri_$uid").remove("profile_mobile_$uid").remove("profile_dob_$uid").apply()
                                 uid = ""
                                 signedIn = false
