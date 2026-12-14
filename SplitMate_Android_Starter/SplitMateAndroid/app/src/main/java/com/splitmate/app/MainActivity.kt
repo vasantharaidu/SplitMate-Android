@@ -115,7 +115,6 @@ class MainActivity : ComponentActivity() {
         invite.value = intent?.data?.getQueryParameter("code")
         notificationGroup.value = intent?.data?.takeIf { it.scheme == "pangu" && it.host == "group" }?.lastPathSegment ?: intent?.getStringExtra("groupId")
         FirebaseApp.initializeApp(this)
-        PanguChatRepository.configurePersistentCache()
         setContent {
             val preferences = getSharedPreferences("pangu_preferences", android.content.Context.MODE_PRIVATE)
             val themeSettings by PanguThemeSettingsStore.settings(this@MainActivity)

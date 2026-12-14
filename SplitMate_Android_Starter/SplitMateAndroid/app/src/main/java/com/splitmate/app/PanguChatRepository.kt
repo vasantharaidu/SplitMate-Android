@@ -2,7 +2,6 @@ package com.splitmate.app
 
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.PersistentCacheSettings
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.Source
 import kotlinx.coroutines.channels.awaitClose
@@ -226,13 +225,6 @@ class PanguChatRepository(private val db: FirebaseFirestore = FirebaseFirestore.
             if (k is String && v is Boolean) k to v else null
         }?.toMap() ?: emptyMap()
 
-    companion object {
-        /** Invoke once after FirebaseApp.initializeApp and before any Firestore instance is used. */
-        fun configurePersistentCache() {
-            val firestore = FirebaseFirestore.getInstance()
-            firestore.firestoreSettings = com.google.firebase.firestore.FirebaseFirestoreSettings.Builder()
-                .setLocalCacheSettings(PersistentCacheSettings.newBuilder().build())
-                .build()
-        }
-    }
+    // Firestore's Android SDK already enables its persistent local cache by default.
+    // Do not mutate Firestore settings at runtime: other app components may have started it.
 }
